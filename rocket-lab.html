@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rocket Lab</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#8fd3ff;
+    font-family:'Fredoka',system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none}
+  canvas#game{display:block;width:100vw;height:100vh}
+  /* no backdrop-filter anywhere over the canvas: it is very slow on the Mac mini's GPU */
+  .panel{background:rgba(18,24,56,.78);border:2px solid rgba(255,255,255,.22);border-radius:20px;
+    box-shadow:0 8px 28px rgba(0,0,0,.25)}
+  .fade{transition:opacity .4s, transform .4s}
+  .hidden{opacity:0;pointer-events:none}
+
+  #title{position:fixed;top:18px;left:22px;z-index:10;font-size:30px;font-weight:700;letter-spacing:1px;
+    text-shadow:0 3px 0 rgba(0,0,0,.25)}
+  #title small{display:block;font-size:13px;font-weight:500;letter-spacing:3px;opacity:.85}
+  #topbar{position:fixed;top:18px;right:22px;z-index:20;display:flex;gap:10px;align-items:center}
+  #back{color:#fff;text-decoration:none;font-size:15px;font-weight:600;letter-spacing:1px;padding:12px 16px;
+    border-radius:12px;background:rgba(20,24,48,.72);border:1px solid rgba(255,255,255,.3)}
+  #back:hover{background:rgba(60,70,140,.85)}
+
+  /* build panel */
+  #build{position:fixed;left:22px;top:50%;transform:translateY(-50%);z-index:10;padding:14px 16px;width:300px}
+  #build.hidden{transform:translate(-40px,-50%)}
+  .row{margin:6px 0 12px}
+  .row .lbl{font-size:14px;font-weight:600;letter-spacing:3px;opacity:.8;margin:0 0 6px 4px}
+  .opts{display:flex;gap:8px}
+  .opt{flex:1;min-height:66px;border-radius:14px;border:3px solid rgba(255,255,255,.15);background:rgba(255,255,255,.1);
+    color:#fff;font:600 24px 'Fredoka',sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;
+    gap:1px;padding:4px;transition:transform .12s, background .12s, border-color .12s}
+  .opt:hover{background:rgba(255,255,255,.2);transform:scale(1.04)}
+  .opt.sel{border-color:#ffd23f;background:rgba(255,210,63,.25);box-shadow:0 0 0 3px rgba(255,210,63,.25)}
+  .opt.small{font-size:18px}
+  .opt svg{width:44px;height:54px}
+  .swatch{flex:1;height:52px;border-radius:50%;max-width:52px}
+  .swatch.sel{box-shadow:0 0 0 4px #ffd23f}
+
+  #launch{position:fixed;left:50%;bottom:34px;transform:translateX(-50%);z-index:10;font:700 38px 'Fredoka',sans-serif;
+    letter-spacing:2px;color:#fff;padding:16px 46px;border-radius:999px;border:4px solid #fff;cursor:pointer;
+    background:linear-gradient(180deg,#ff7a3d,#e8361f);box-shadow:0 10px 0 #9c2412,0 14px 30px rgba(0,0,0,.3);
+    animation:pulse 1.6s ease-in-out infinite}
+  #launch:active{transform:translate(-50%,6px);box-shadow:0 4px 0 #9c2412}
+  #launch.hidden{animation:none}
+  @keyframes pulse{0%,100%{scale:1}50%{scale:1.06}}
+
+  /* altitude ladder */
+  #ladder{position:fixed;right:22px;top:50%;transform:translateY(-50%);z-index:10;width:112px;height:min(62vh,520px);padding:10px 8px}
+  #ladder .track{position:absolute;left:50%;top:34px;bottom:34px;width:6px;margin-left:-3px;border-radius:3px;
+    background:linear-gradient(180deg,#9aa8ff,#ffffff)}
+  .rung{position:absolute;left:0;right:0;height:56px;margin-top:-28px;display:flex;align-items:center;justify-content:center}
+  .rung .ic{font-size:38px;line-height:1;filter:drop-shadow(0 2px 2px rgba(0,0,0,.3));z-index:1;cursor:default}
+  .rung .badge{position:absolute;font-size:22px;line-height:1;transition:opacity .3s}
+  .rung .guess{left:6px}
+  .rung .last{right:6px}
+  .rung.hit .ic{animation:hit .6s ease-out 3}
+  @keyframes hit{50%{transform:scale(1.5)}}
+  #marker{position:absolute;left:50%;width:34px;height:34px;margin:-17px 0 0 -17px;font-size:28px;z-index:2;
+    transform:rotate(-45deg);filter:drop-shadow(0 0 6px rgba(255,200,80,.9))}
+
+  /* predict overlay */
+  #predict{position:fixed;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center;padding-bottom:40px}
+  #predict .box{padding:18px 26px 20px;text-align:center}
+  #predict h2{margin:0 0 12px;font-size:32px}
+  #predict .choices{display:flex;gap:12px;justify-content:center}
+  #predict .choice{width:104px;height:104px;border-radius:20px;border:3px solid rgba(255,255,255,.25);background:rgba(255,255,255,.12);
+    color:#fff;cursor:pointer;font:600 14px 'Fredoka',sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+  #predict .choice span{font-size:48px;line-height:1}
+  #predict .choice:hover{background:rgba(255,255,255,.25);transform:scale(1.06)}
+  #predict .skip{margin-top:14px;font:600 18px 'Fredoka',sans-serif;color:#fff;background:none;border:2px solid rgba(255,255,255,.5);
+    border-radius:999px;padding:8px 22px;cursor:pointer}
+
+  #count{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:25;font-size:180px;font-weight:700;
+    text-shadow:0 8px 0 rgba(0,0,0,.25),0 0 40px rgba(255,180,60,.8);pointer-events:none;opacity:0}
+  #count.show{animation:pop .9s ease-out}
+  @keyframes pop{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}25%{opacity:1;transform:translate(-50%,-50%) scale(1.1)}
+    80%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1)}}
+
+  #bubble{position:fixed;left:50%;top:15%;transform:translateX(-50%);z-index:25;max-width:min(760px,80vw);text-align:center;
+    font-size:30px;font-weight:600;padding:14px 28px;pointer-events:none;opacity:0;transition:opacity .3s}
+  #bubble.show{opacity:1}
+
+  /* mission log */
+  #log{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:10;display:flex;gap:8px;width:calc(100vw - 600px);
+    justify-content:center;overflow:hidden;flex-wrap:nowrap}
+  .entry{padding:6px 10px;border-radius:12px;background:rgba(18,24,56,.7);border:1px solid rgba(255,255,255,.2);
+    font-size:15px;display:flex;align-items:center;gap:4px;white-space:nowrap}
+  .entry .dot{width:12px;height:12px;border-radius:50%;display:inline-block;margin-right:2px}
+  .entry .res{font-size:22px;margin-left:4px}
+  .entry.newest{border-color:#ffd23f}
+
+  /* session end */
+  #done{position:fixed;inset:0;z-index:35;display:flex;align-items:center;justify-content:center;background:rgba(8,10,30,.55)}
+  #done .box{padding:28px 36px;text-align:center;max-width:560px}
+  #done h2{margin:0 0 8px;font-size:34px}
+  #done p{margin:0 0 18px;font-size:22px;opacity:.9}
+  .bigbtn{font:700 22px 'Fredoka',sans-serif;color:#fff;padding:12px 26px;border-radius:999px;border:3px solid #fff;cursor:pointer;
+    background:#2f6fe0;margin:0 6px;text-decoration:none;display:inline-block}
+  .bigbtn.alt{background:transparent}
+
+  #fps{position:fixed;bottom:10px;right:12px;z-index:50;display:none;font:13px monospace;padding:4px 8px;border-radius:6px;
+    background:rgba(0,0,0,.55);color:#bfffbf}
+  #toast{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);z-index:50;opacity:0;transition:opacity .3s;font-size:14px;
+    padding:6px 14px;border-radius:8px;background:rgba(0,0,0,.6);pointer-events:none}
+  #loading{position:fixed;inset:0;z-index:200;background:#8fd3ff;display:flex;align-items:center;justify-content:center;
+    font-size:34px;font-weight:700;transition:opacity .5s}
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script src="speak.js"></script>
+<script src="parent-card.js"></script>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="title">ROCKET LAB<small>BUILD · GUESS · LAUNCH</small></div>
+<div id="topbar"><a id="back" href="index.html">← ARCADE</a></div>
+<div id="log"></div>
+
+<div id="build" class="panel fade">
+  <div class="row"><div class="lbl">FUEL</div><div class="opts" data-part="fuel">
+    <button class="opt" data-v="1">⛽</button><button class="opt" data-v="2">⛽⛽</button><button class="opt small" data-v="3">⛽⛽⛽</button>
+  </div></div>
+  <div class="row"><div class="lbl">ENGINES</div><div class="opts" data-part="engines">
+    <button class="opt" data-v="1">🔥</button><button class="opt" data-v="2">🔥🔥</button><button class="opt small" data-v="3">🔥🔥🔥</button>
+  </div></div>
+  <div class="row"><div class="lbl">FINS</div><div class="opts" data-part="fins">
+    <button class="opt" data-v="1" title="fins on"><svg viewBox="0 0 44 54"><path d="M22 2 L30 14 L30 42 L14 42 L14 14 Z" fill="#fff"/><path d="M14 30 L4 46 L14 42 Z M30 30 L40 46 L30 42 Z" fill="#ffd23f"/><path d="M17 42 L20 50 L24 50 L27 42 Z" fill="#ff8a3d"/></svg></button>
+    <button class="opt" data-v="0" title="no fins"><svg viewBox="0 0 44 54"><path d="M22 2 L30 14 L30 42 L14 42 L14 14 Z" fill="#fff"/><path d="M17 42 L20 50 L24 50 L27 42 Z" fill="#ff8a3d"/></svg></button>
+  </div></div>
+  <div class="row" style="margin-bottom:4px"><div class="lbl">COLOUR</div><div class="opts" data-part="color">
+    <button class="opt swatch" data-v="red" style="background:#e63946"></button>
+    <button class="opt swatch" data-v="blue" style="background:#2f6fe0"></button>
+    <button class="opt swatch" data-v="yellow" style="background:#ffc83d"></button>
+    <button class="opt swatch" data-v="green" style="background:#2bb673"></button>
+  </div></div>
+</div>
+
+<button id="launch" class="fade">🚀 LAUNCH</button>
+
+<div id="ladder" class="panel"><div class="track"></div><div id="marker">🚀</div></div>
+
+<div id="predict" class="hidden fade"><div class="box panel">
+  <h2>How high will it go? 🤔</h2>
+  <div class="choices"></div>
+  <button class="skip">Let's see!</button>
+</div></div>
+
+<div id="count"></div>
+<div id="bubble" class="panel"></div>
+
+<div id="done" class="hidden fade"><div class="box panel">
+  <h2>Super experimenting! 🎈</h2>
+  <p>Now let's make a real balloon rocket on a string. Big balloon or small balloon: which goes farther?</p>
+  <button class="bigbtn" id="more">One more launch</button>
+  <a class="bigbtn alt" href="index.html">Arcade</a>
+</div></div>
+
+<div id="fps"></div>
+<div id="toast"></div>
+<div id="loading">🚀 Getting the rocket ready…</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+/* =========================================================
+   Rocket Lab: build a rocket, guess how high it goes, launch,
+   change one thing, launch again. A toddler-sized fair test.
+   No fail states: every rocket flies, then floats home on a parachute.
+   ========================================================= */
+
+const $ = id => document.getElementById(id);
+const Speak = window.Speak;
+const say = (t) => Speak.speak(t);
+
+// ---------- the science (deliberately simple and monotonic) ----------
+// level 1..5 = tree, clouds, airplane, space, Moon
+function levelFor(c) { return Math.max(1, Math.min(5, c.fuel + c.engines - 1 - (c.fins ? 0 : 1))); }
+
+const LANDMARKS = [
+  { icon: '🌳', name: 'tree',     to: 'the top of the tree',         alt: 8   },
+  { icon: '☁️', name: 'clouds',   to: 'the clouds',                  alt: 38  },
+  { icon: '✈️', name: 'airplane', to: 'the airplane',                alt: 78  },
+  { icon: '✨', name: 'space',    to: 'space',                       alt: 130 },
+  { icon: '🌙', name: 'Moon',     to: 'the Moon',                    alt: 200 },
+];
+const PASS_ALT = [15, 47, 88, 112];               // crossing these during ascent triggers a call-out
+const PASS_LINE = ['Past the tree!', 'Through the clouds!', 'Past the airplane!', 'Into space!'];
+const ASCENT_T = [3.2, 4.4, 5.4, 6.4, 7.4];
+const DESCENT_T = [3.0, 3.8, 4.4, 5.0, 5.6];
+const REACHED = [
+  'It went up to the top of the tree!',
+  'It went up to the clouds!',
+  'It went as high as the airplane!',
+  'It went all the way to space!',
+  'It went all the way to the Moon! Wow!',
+];
+
+// ---------- renderer ----------
+const canvas = $('game');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+/* Quality, same approach as Gap Jumper. The 2014 Mac mini (Intel Iris 5100) starts on LOW;
+   Q cycles levels by hand (saved), Shift+A goes back to automatic, F shows the fps.
+   Automatic mode steps down a level if the frame rate stays under 42. */
+const QUALITY = {
+  low:    { label: 'LOW',    pr: 1,   post: false, samples: 0, particles: 0.5 },
+  medium: { label: 'MEDIUM', pr: 1,   post: true,  samples: 2, particles: 1   },
+  high:   { label: 'HIGH',   pr: 1.5, post: true,  samples: 4, particles: 1.5 },
+};
+const LEVELS = ['low', 'medium', 'high'];
+function detectQuality() {
+  const saved = localStorage.getItem('rocketlab.quality');
+  if (saved && QUALITY[saved]) return { name: saved, manual: true };
+  const gl = renderer.getContext();
+  const ext = gl.getExtension('WEBGL_debug_renderer_info');
+  const gpu = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+  return { name: /intel|swiftshader|llvmpipe/i.test(gpu) ? 'low' : 'medium', manual: false, gpu };
+}
+const detected = detectQuality();
+let qName = detected.name, Q = QUALITY[qName], qManual = detected.manual;
+renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pr));
+
+const scene = new THREE.Scene();
+const SKY_STOPS = [[0, 0x8fd3ff], [60, 0x5fa8ee], [105, 0x24418f], [140, 0x070b22], [400, 0x03040f]];
+const skyColor = new THREE.Color(0x8fd3ff);
+scene.background = skyColor;
+scene.fog = new THREE.Fog(0x8fd3ff, 70, 300);
+
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 2000);
+
+scene.add(new THREE.HemisphereLight(0xdff2ff, 0x557a3a, 1.4));
+const sunLight = new THREE.DirectionalLight(0xfff1dc, 2.2);
+sunLight.position.set(30, 60, 40);
+scene.add(sunLight);
+
+// ---------- helpers ----------
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const lambert = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
+
+// ---------- ground & launch site ----------
+const ground = new THREE.Mesh(new THREE.CircleGeometry(500, 48), lambert(0x6cc04a));
+ground.rotation.x = -Math.PI / 2; scene.add(ground);
+for (let i = 0; i < 9; i++) {           // distant hills
+  const a = i / 9 * Math.PI * 2 + 0.3, r = rand(150, 220);
+  const h = new THREE.Mesh(new THREE.SphereGeometry(rand(30, 55), 16, 8), lambert(i % 2 ? 0x5aaa3e : 0x4e9a38));
+  h.scale.y = rand(0.25, 0.4); h.position.set(Math.cos(a) * r, 0, Math.sin(a) * r - 40); scene.add(h);
+}
+const pad = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.8, 0.5, 24), lambert(0x9aa1ad));
+pad.position.y = 0.25; scene.add(pad);
+const ring = new THREE.Mesh(new THREE.RingGeometry(1.6, 1.9, 32), lambert(0xffd23f));
+ring.rotation.x = -Math.PI / 2; ring.position.y = 0.51; scene.add(ring);
+// launch tower
+const tower = new THREE.Group();
+const steel = lambert(0xd9483b);
+for (let i = 0; i < 9; i++) {
+  const seg = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.95, 0.7), lambert(i % 2 ? 0xd9483b : 0xf1f1f1));
+  seg.position.y = 0.5 + i * 0.95 + 0.475; tower.add(seg);
+}
+const arm = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.25, 0.4), steel); arm.position.set(0.9, 6.6, 0); tower.add(arm);
+tower.position.set(-3.6, 0, 0); scene.add(tower);
+
+function makeTree(h, x, z) {
+  const t = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(h * 0.04, h * 0.06, h * 0.35, 8), lambert(0x8a5a32));
+  trunk.position.y = h * 0.175; t.add(trunk);
+  for (let i = 0; i < 3; i++) {
+    const c = new THREE.Mesh(new THREE.ConeGeometry(h * (0.3 - i * 0.06), h * 0.38, 10), lambert(0x2f8f3a));
+    c.position.y = h * (0.42 + i * 0.2); t.add(c);
+  }
+  t.position.set(x, 0, z); scene.add(t); return t;
+}
+makeTree(14.5, -8, -4);                  // the landmark tree, the first rung of the ladder
+for (let i = 0; i < 14; i++) {     // background trees, kept out of the camera's side of the pad
+  const a = rand(Math.PI * 1.05, Math.PI * 1.95), r = rand(18, 60);
+  makeTree(rand(4, 8), Math.cos(a) * r, Math.sin(a) * r - 6);
+}
+{ // a little house
+  const house = new THREE.Group();
+  const walls = new THREE.Mesh(new THREE.BoxGeometry(4, 3, 3.4), lambert(0xfff3d6)); walls.position.y = 1.5; house.add(walls);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(3.3, 2, 4), lambert(0xc0392b)); roof.position.y = 4; roof.rotation.y = Math.PI / 4; house.add(roof);
+  const door = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.6, 0.1), lambert(0x6b4226)); door.position.set(0, 0.8, 1.72); house.add(door);
+  house.position.set(9, 0, -7); house.rotation.y = -0.4; scene.add(house);
+}
+
+// ---------- clouds ----------
+const cloudMat = lambert(0xffffff, { flatShading: true });
+const puff = new THREE.IcosahedronGeometry(1, 1);
+function makeCloud(x, y, z, s) {
+  const c = new THREE.Group();
+  for (let i = 0; i < 5; i++) {
+    const p = new THREE.Mesh(puff, cloudMat);
+    p.position.set((i - 2) * 1.6 + rand(-.4, .4), rand(-.3, .6), rand(-.6, .6));
+    p.scale.setScalar(rand(1.3, 2.2)); c.add(p);
+  }
+  c.position.set(x, y, z); c.scale.setScalar(s); scene.add(c); return c;
+}
+const clouds = [];
+for (let i = 0; i < 12; i++) clouds.push(makeCloud(rand(-40, 40), rand(38, 47), rand(-40, -6), rand(1, 1.8)));
+clouds.push(makeCloud(-9, 42, 5, 1.1), makeCloud(10, 44, 3, 1.2));
+for (let i = 0; i < 6; i++) clouds.push(makeCloud(rand(-60, 60), rand(18, 28), rand(-80, -40), rand(1.2, 2)));
+
+// ---------- airplane ----------
+const plane = new THREE.Group();
+{
+  const white = lambert(0xffffff), blue = lambert(0x2f6fe0);
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.45, 7, 12), white); body.rotation.z = Math.PI / 2; plane.add(body);
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 8), white); nose.position.x = 3.5; plane.add(nose);
+  const wing = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.12, 8), blue); wing.position.x = 0.3; plane.add(wing);
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.8, 0.12), blue); tail.position.set(-3.1, 0.9, 0); plane.add(tail);
+  const stab = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.1, 2.8), blue); stab.position.set(-3.1, 0.2, 0); plane.add(stab);
+  for (let i = 0; i < 6; i++) {
+    const w = new THREE.Mesh(new THREE.CircleGeometry(0.16, 8), lambert(0x24418f));
+    w.position.set(2 - i * 0.8, 0.15, 0.53); plane.add(w);
+  }
+}
+plane.position.set(-40, 84, -7); scene.add(plane);
+let planeX = -40;
+
+// ---------- space: stars, satellite, Moon ----------
+const starGeo = new THREE.BufferGeometry();
+{
+  const n = 1400, p = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const v = new THREE.Vector3().randomDirection(); if (v.y < -0.2) v.y = -v.y;
+    v.multiplyScalar(rand(400, 600)); p.set([v.x, v.y + 150, v.z], i * 3);
+  }
+  starGeo.setAttribute('position', new THREE.BufferAttribute(p, 3));
+}
+const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false });
+const stars = new THREE.Points(starGeo, starMat); scene.add(stars);
+
+const sat = new THREE.Group();
+{
+  const gold = lambert(0xe8b33a), panel = lambert(0x24418f);
+  sat.add(new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.4, 1.4), gold));
+  for (const s of [-1, 1]) {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.05, 1.2), panel); p.position.x = s * 2.4; sat.add(p);
+  }
+  const dish = new THREE.Mesh(new THREE.ConeGeometry(0.6, 0.5, 12, 1, true), lambert(0xeeeeee, { side: THREE.DoubleSide }));
+  dish.position.y = 0.95; sat.add(dish);
+}
+sat.position.set(11, 136, -10); scene.add(sat);
+
+function moonTexture() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+  const g = c.getContext('2d'); g.fillStyle = '#c9c9c9'; g.fillRect(0, 0, 256, 128);
+  for (let i = 0; i < 70; i++) {
+    const x = Math.random() * 256, y = Math.random() * 128, r = Math.random() * 10 + 2;
+    g.fillStyle = `rgba(90,90,100,${0.15 + Math.random() * 0.25})`;
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const moon = new THREE.Mesh(new THREE.SphereGeometry(15, 32, 16),
+  new THREE.MeshLambertMaterial({ map: moonTexture(), emissive: 0x333338, fog: false }));
+moon.position.set(-28, 214, -42); scene.add(moon);
+
+// ---------- particles (flame + smoke) ----------
+const PART_VS = `
+  attribute float size; attribute float alpha; attribute vec3 tint;
+  varying float vA; varying vec3 vC; uniform float uScale;
+  void main(){ vA = alpha; vC = tint; vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    gl_PointSize = size * uScale / -mv.z; gl_Position = projectionMatrix * mv; }`;
+const PART_FS = `
+  varying float vA; varying vec3 vC;
+  void main(){ float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.0, d) * vA;
+    if (a < 0.01) discard; gl_FragColor = vec4(vC, a); }`;
+class Particles {
+  constructor(max, additive) {
+    this.max = max; this.i = 0;
+    this.pos = new Float32Array(max * 3); this.vel = new Float32Array(max * 3);
+    this.life = new Float32Array(max); this.maxLife = new Float32Array(max).fill(1);
+    this.s0 = new Float32Array(max); this.s1 = new Float32Array(max);
+    this.c0 = new Float32Array(max * 3); this.c1 = new Float32Array(max * 3); this.a0 = new Float32Array(max);
+    this.drag = new Float32Array(max);
+    const g = new THREE.BufferGeometry();
+    this.aPos = new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage);
+    this.aSize = new THREE.BufferAttribute(new Float32Array(max), 1).setUsage(THREE.DynamicDrawUsage);
+    this.aAlpha = new THREE.BufferAttribute(new Float32Array(max), 1).setUsage(THREE.DynamicDrawUsage);
+    this.aTint = new THREE.BufferAttribute(new Float32Array(max * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('position', this.aPos); g.setAttribute('size', this.aSize);
+    g.setAttribute('alpha', this.aAlpha); g.setAttribute('tint', this.aTint);
+    this.mat = new THREE.ShaderMaterial({
+      uniforms: { uScale: { value: 300 } }, vertexShader: PART_VS, fragmentShader: PART_FS,
+      transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+    });
+    this.points = new THREE.Points(g, this.mat); this.points.frustumCulled = false; scene.add(this.points);
+  }
+  emit(p, v, life, s0, s1, c0, c1, a0, drag = 0) {
+    const i = this.i; this.i = (this.i + 1) % this.max;
+    this.pos.set([p.x, p.y, p.z], i * 3); this.vel.set([v.x, v.y, v.z], i * 3);
+    this.life[i] = life; this.maxLife[i] = life; this.s0[i] = s0; this.s1[i] = s1;
+    this.c0.set([c0.r, c0.g, c0.b], i * 3); this.c1.set([c1.r, c1.g, c1.b], i * 3); this.a0[i] = a0; this.drag[i] = drag;
+  }
+  update(dt) {
+    const sz = this.aSize.array, al = this.aAlpha.array, ti = this.aTint.array;
+    for (let i = 0; i < this.max; i++) {
+      if (this.life[i] <= 0) { al[i] = 0; continue; }
+      this.life[i] -= dt;
+      const k = 1 - clamp(this.life[i] / this.maxLife[i], 0, 1), d = Math.exp(-this.drag[i] * dt);
+      for (let j = 0; j < 3; j++) {
+        this.vel[i * 3 + j] *= d; this.pos[i * 3 + j] += this.vel[i * 3 + j] * dt;
+        ti[i * 3 + j] = lerp(this.c0[i * 3 + j], this.c1[i * 3 + j], k);
+      }
+      sz[i] = lerp(this.s0[i], this.s1[i], k); al[i] = this.a0[i] * (1 - k) * Math.min(1, k * 8 + 0.2);
+    }
+    this.aPos.needsUpdate = this.aSize.needsUpdate = this.aAlpha.needsUpdate = this.aTint.needsUpdate = true;
+  }
+}
+const flame = new Particles(900, true);
+const smoke = new Particles(700, false);
+const C = hex => new THREE.Color(hex);
+const FLAME_A = C(0xfff2a8).multiplyScalar(1.6), FLAME_B = C(0xff3d00).multiplyScalar(0.6);
+const SMOKE_A = C(0xf2f2f2), SMOKE_B = C(0xb9c0c9);
+
+// ---------- the rocket ----------
+const COLORS = { red: 0xe63946, blue: 0x2f6fe0, yellow: 0xffc83d, green: 0x2bb673 };
+const COLOR_NAME = { red: 'red', blue: 'blue', yellow: 'yellow', green: 'green' };
+const rocket = new THREE.Group(); scene.add(rocket);
+const rocketBody = new THREE.Group(); rocket.add(rocketBody);
+let nozzles = [], rocketHeight = 6;
+const finShape = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(1.0, -0.5), new THREE.Vector2(1.0, 0.1), new THREE.Vector2(0, 1.7)]);
+const finGeo = new THREE.ExtrudeGeometry(finShape, { depth: 0.1, bevelEnabled: false }); finGeo.translate(0, 0, -0.05);
+
+function buildRocket(cfg) {
+  rocketBody.clear();
+  const body = new THREE.MeshStandardMaterial({ color: COLORS[cfg.color], roughness: 0.45, metalness: 0.1 });
+  const white = new THREE.MeshStandardMaterial({ color: 0xf6f6f6, roughness: 0.5 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x3a3e48, roughness: 0.35, metalness: 0.7 });
+  const R = 0.75, TANK = 1.55, ENG = 0.7;
+  const spots = cfg.engines === 1 ? [[0, 0]] : cfg.engines === 2 ? [[-0.36, 0], [0.36, 0]] : [[0, 0.4], [-0.36, -0.22], [0.36, -0.22]];
+  nozzles = [];
+  for (const [x, z] of spots) {
+    const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.33, ENG, 16, 1, true), dark);
+    bell.material.side = THREE.DoubleSide; bell.position.set(x, ENG / 2, z); rocketBody.add(bell);
+    nozzles.push(new THREE.Vector3(x, 0, z));
+  }
+  let y = ENG;
+  const plate = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.92, R * 0.8, 0.18, 24), dark);
+  plate.position.y = y + 0.09; rocketBody.add(plate); y += 0.18;
+  const base = y;
+  for (let i = 0; i < cfg.fuel; i++) {
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(R, R, TANK, 28), i % 2 ? white : body);
+    tank.position.y = y + TANK / 2; rocketBody.add(tank);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(R * 1.02, R * 1.02, 0.12, 28), i % 2 ? body : white);
+    band.position.y = y + TANK - 0.06; rocketBody.add(band);
+    y += TANK;
+  }
+  // porthole on the top tank
+  const win = new THREE.Mesh(new THREE.CircleGeometry(0.28, 20), new THREE.MeshStandardMaterial({ color: 0x9fdcff, emissive: 0x1d4f7a, roughness: 0.1 }));
+  win.position.set(0, y - TANK / 2, R + 0.01); rocketBody.add(win);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.05, 8, 24), dark); rim.position.copy(win.position); rocketBody.add(rim);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(R, 1.6, 28), body); nose.position.y = y + 0.8; rocketBody.add(nose);
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 8), white); tip.position.y = y + 1.6; rocketBody.add(tip);
+  rocketHeight = y + 1.7;
+  if (cfg.fins) {
+    for (let k = 0; k < 3; k++) {
+      const pivot = new THREE.Group(); pivot.rotation.y = k * Math.PI * 2 / 3 + Math.PI / 2;
+      const fin = new THREE.Mesh(finGeo, body); fin.position.set(R * 0.9, base, 0); pivot.add(fin); rocketBody.add(pivot);
+    }
+  }
+  rocket.userData.pop = 0.35;  // bounce when rebuilt
+}
+
+// ---------- parachute ----------
+const chute = new THREE.Group();
+{
+  const canopy = new THREE.Mesh(new THREE.SphereGeometry(2.6, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+    new THREE.MeshLambertMaterial({ color: 0xff5a5a, side: THREE.DoubleSide }));
+  canopy.scale.y = 0.6; canopy.position.y = 3.2; chute.add(canopy);
+  const stripe = new THREE.Mesh(new THREE.SphereGeometry(2.62, 16, 8, 0, Math.PI * 2, 0.55, 0.35),
+    new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }));
+  stripe.scale.y = 0.6; stripe.position.y = 3.2; chute.add(stripe);
+  const pts = [];
+  for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; pts.push(0, 0, 0, Math.cos(a) * 2.5, 3.2, Math.sin(a) * 2.5); }
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  chute.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x555555 })));
+}
+chute.visible = false; scene.add(chute);
+
+// ---------- post-processing ----------
+let composer = null;
+function buildComposer() {
+  if (composer) { composer.dispose(); composer = null; }
+  if (!Q.post) return;
+  const rt = new THREE.WebGLRenderTarget(innerWidth * renderer.getPixelRatio(), innerHeight * renderer.getPixelRatio(), { type: THREE.HalfFloatType, samples: Q.samples });
+  composer = new EffectComposer(renderer, rt);
+  composer.addPass(new RenderPass(scene, camera));
+  composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.7, 0.5, 0.9));
+  composer.addPass(new OutputPass());
+}
+buildComposer();
+function particleScale() { return innerHeight * renderer.getPixelRatio() * 0.9; }
+function applyQuality(name, why) {
+  qName = name; Q = QUALITY[name];
+  renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pr)); renderer.setSize(innerWidth, innerHeight);
+  flame.mat.uniforms.uScale.value = smoke.mat.uniforms.uScale.value = particleScale();
+  buildComposer(); perf.since = performance.now();
+  toast(`Quality: ${Q.label}${why ? ' (' + why + ')' : ''}`);
+}
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight); if (composer) composer.setSize(innerWidth, innerHeight);
+  flame.mat.uniforms.uScale.value = smoke.mat.uniforms.uScale.value = particleScale();
+});
+flame.mat.uniforms.uScale.value = smoke.mat.uniforms.uScale.value = particleScale();
+
+// ---------- sound effects (share the voice's AudioContext) ----------
+const AC = () => Speak.audio();
+function blip(freq, dur = 0.12, type = 'triangle', vol = 0.18) {
+  try {
+    const ac = AC(); if (ac.state !== 'running') return;
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.value = freq; o.connect(g); g.connect(ac.destination);
+    const t = ac.currentTime; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.start(t); o.stop(t + dur + 0.02);
+  } catch (e) {}
+}
+let rumble = null;
+function rumbleOn() {
+  try {
+    const ac = AC(); if (ac.state !== 'running' || rumble) return;
+    const len = ac.sampleRate * 2, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+    let last = 0; for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }
+    const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
+    const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 500;
+    const g = ac.createGain(); g.gain.value = 0;
+    src.connect(f); f.connect(g); g.connect(ac.destination); src.start();
+    g.gain.linearRampToValueAtTime(0.5, ac.currentTime + 0.6);
+    rumble = { src, g };
+  } catch (e) {}
+}
+function rumbleOff(fade = 0.8) {
+  if (!rumble) return; const { src, g } = rumble; rumble = null;
+  try { const t = AC().currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + fade); src.stop(t + fade + 0.05); } catch (e) {}
+}
+
+// ---------- UI ----------
+function toast(text) { const t = $('toast'); t.textContent = text; t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.opacity = 0, 1800); }
+let bubbleTimer = 0;
+function bubble(text, secs = 3) { const b = $('bubble'); b.textContent = text; b.classList.add('show'); bubbleTimer = secs; }
+
+const cfg = { fuel: 1, engines: 1, fins: 1, color: 'red' };
+function syncButtons() {
+  document.querySelectorAll('#build .opts').forEach(group => {
+    const part = group.dataset.part;
+    group.querySelectorAll('.opt').forEach(b => b.classList.toggle('sel', String(cfg[part]) === b.dataset.v));
+  });
+}
+const PART_LINES = {
+  fuel: v => ['One fuel tank.', 'Two fuel tanks.', 'Three fuel tanks!'][v - 1],
+  engines: v => ['One engine.', 'Two engines.', 'Three engines!'][v - 1],
+  fins: v => v ? 'Fins on!' : 'No fins!',
+  color: v => `A ${COLOR_NAME[v]} rocket!`,
+};
+document.querySelectorAll('#build .opts').forEach(group => {
+  group.addEventListener('click', e => {
+    const b = e.target.closest('.opt'); if (!b || S.mode !== 'build') return;
+    const part = group.dataset.part, v = part === 'color' ? b.dataset.v : +b.dataset.v;
+    blip(part === 'color' ? 660 : 440 + (+v) * 110);
+    if (cfg[part] === v) { say(PART_LINES[part](v)); return; }
+    cfg[part] = v; syncButtons(); buildRocket(cfg); say(PART_LINES[part](v));
+  });
+});
+
+// ladder: altitude → position on the ladder (piecewise through the landmarks)
+const ladder = $('ladder');
+const rungs = LANDMARKS.map((L, i) => {
+  const r = document.createElement('div'); r.className = 'rung';
+  r.innerHTML = `<span class="badge guess"></span><span class="ic" title="${L.name}">${L.icon}</span><span class="badge last"></span>`;
+  ladder.appendChild(r); return r;
+});
+function ladderFrac(alt) {   // 0 = ground, 1 = Moon
+  const pts = [0, ...LANDMARKS.map(L => L.alt + 6)];
+  if (alt <= 0) return 0;
+  for (let i = 1; i < pts.length; i++) if (alt <= pts[i]) return (i - 1 + (alt - pts[i - 1]) / (pts[i] - pts[i - 1])) / (pts.length - 1);
+  return 1;
+}
+function layoutLadder() {
+  const h = ladder.clientHeight, top = 34, bot = h - 34;
+  rungs.forEach((r, i) => r.style.top = (bot - (bot - top) * ((i + 1) / LANDMARKS.length)) + 'px');
+  return { top, bot };
+}
+let ladderBox = layoutLadder(); addEventListener('resize', () => ladderBox = layoutLadder());
+function setMarker(alt) { $('marker').style.top = (ladderBox.bot - (ladderBox.bot - ladderBox.top) * ladderFrac(alt)) + 'px'; }
+function setBadges() {
+  rungs.forEach((r, i) => {
+    r.querySelector('.guess').textContent = S.guess === i + 1 && S.mode !== 'build' ? '🤔' : '';
+    const prev = S.log[S.log.length - 1];
+    r.querySelector('.last').textContent = prev && prev.level === i + 1 ? (S.mode === 'build' ? '🚩' : '') : '';
+  });
+}
+
+// predict overlay
+const choices = document.querySelector('#predict .choices');
+LANDMARKS.forEach((L, i) => {
+  const b = document.createElement('button'); b.className = 'choice';
+  b.innerHTML = `<span>${L.icon}</span>${L.name}`; b.addEventListener('click', () => makeGuess(i + 1));
+  choices.appendChild(b);
+});
+document.querySelector('#predict .skip').addEventListener('click', () => makeGuess(null));
+
+// mission log
+function renderLog() {
+  const el = $('log'); el.innerHTML = '';
+  S.log.slice(-6).reverse().forEach((e, idx) => {   // newest first, so it never gets cut off
+    const d = document.createElement('div'); d.className = 'entry' + (idx === 0 ? ' newest' : '');
+    d.innerHTML = `<span class="dot" style="background:#${COLORS[e.cfg.color].toString(16).padStart(6, '0')}"></span>` +
+      `⛽${e.cfg.fuel} 🔥${e.cfg.engines} ${e.cfg.fins ? '▲' : '–'} <span class="res">${LANDMARKS[e.level - 1].icon}</span>`;
+    el.appendChild(d);
+  });
+}
+
+// ---------- parent card ----------
+ParentCard.mount({
+  container: $('topbar'),
+  title: 'Rocket Lab',
+  goal: 'Cause and effect and a first "fair test": change one thing and see what happens.',
+  say: ['"Which part will make it go highest?"', '"What did you change?"', '"Why do you think it went higher this time?"', '"What if we take the fins off?"'],
+  focus: 'The one part he changed and the height it reached. Point at the ladder and the 🚩 from last time: "Last time here, now here!" The colour is a trick: it never changes the height. Let him discover that.',
+  keepGoing: ['"Can you build the rocket that goes to the Moon?"', 'Let him build a "silly" rocket on purpose and predict what happens.', 'You build one, he builds one, then compare.'],
+  offScreen: 'A balloon rocket on a string across the room (straw + tape + balloon). Big balloon vs small balloon: which goes farther?',
+  words: ['fuel', 'engine', 'fins', 'nose', 'launch', 'countdown', 'higher', 'lower', 'heavy', 'light'],
+  onOpen: () => { S.paused = true; Speak.stop(); rumbleOff(0.2); },
+  onClose: () => { S.paused = false; if (S.mode === 'ascent' && S.t < S.burn) rumbleOn(); },
+});
+
+// ---------- game state ----------
+const S = {
+  mode: 'build', t: 0, y: 0, apex: 8, level: 1, guess: null, burn: 0, passed: 0,
+  log: [], paused: false, time: 0, launches: 0, wobbledSaid: false, camY: 3.5,
+};
+window.__rl = { S, cfg, get quality() { return qName; }, gpu: detected.gpu };
+
+function show(el, on) { $(el).classList.toggle('hidden', !on); }
+function setMode(m) {
+  S.mode = m; S.t = 0;
+  show('build', m === 'build'); show('launch', m === 'build'); show('predict', m === 'predict');
+  setBadges();
+}
+
+function startLaunch() {
+  if (S.mode !== 'build') return;
+  blip(520); setMode('predict');
+  say('How high will it go? Make a guess!');
+}
+function makeGuess(g) {
+  if (S.mode !== 'predict') return;
+  S.guess = g; blip(g ? 500 + g * 80 : 500);
+  S.level = levelFor(cfg); S.apex = LANDMARKS[S.level - 1].alt;
+  setMode('countdown'); setBadges();
+  say(g ? `You think it will go to ${LANDMARKS[g - 1].to}. Let's find out! Three, two, one, blast off!` : 'Three, two, one, blast off!');
+  S.countN = 0;
+}
+$('launch').addEventListener('click', startLaunch);
+$('more').addEventListener('click', () => { show('done', false); });
+
+function describeChanges(prev, cur) {
+  const ch = [];
+  if (cur.fuel > prev.fuel) ch.push('You added more fuel'); else if (cur.fuel < prev.fuel) ch.push('You took away some fuel');
+  if (cur.engines > prev.engines) ch.push('You added more engines'); else if (cur.engines < prev.engines) ch.push('You took away an engine');
+  if (cur.fins && !prev.fins) ch.push('You put the fins on'); else if (!cur.fins && prev.fins) ch.push('You took the fins off');
+  if (cur.color !== prev.color) ch.push('You changed the colour');
+  return ch;
+}
+function apexLine() {
+  const g = S.guess, lv = S.level;
+  let line = REACHED[lv - 1];
+  if (g === lv) line += ' Just like you guessed!';
+  else if (g && lv > g) line += ' Higher than you guessed! Surprise!';
+  else if (g && lv < g) line += ' Not as high as you guessed. Surprise!';
+  return line;
+}
+function landedLine() {
+  const prev = S.log[S.log.length - 2], cur = S.log[S.log.length - 1];
+  if (!prev) {
+    let l = 'Safe landing! Now change one thing, and launch again.';
+    if (!cur.cfg.fins) l = 'Safe landing! It wobbled without fins. Change one thing, and launch again.';
+    return l;
+  }
+  const ch = describeChanges(prev.cfg, cur.cfg);
+  const out = cur.level > prev.level ? 'and it went higher!' : cur.level < prev.level ? "and it didn't go as high!" : 'and it went just as high!';
+  if (ch.length === 0) return `Same rocket, same height! What will you change?`;
+  if (ch.length > 1) return `You changed lots of things, ${out} Which change did that? Try changing just one thing.`;
+  let l = `${ch[0]}, ${out}`;
+  if (ch[0] === 'You changed the colour' && cur.level === prev.level) l += " The colour doesn't change how high it goes!";
+  else if (ch[0] === 'You put the fins on') l += ' Fins help it fly straight.';
+  else if (ch[0] === 'You took the fins off') l += ' Look how it wobbled!';
+  return l + ' What will you change next?';
+}
+
+// ---------- keyboard ----------
+addEventListener('keydown', e => {
+  if (ParentCard.isOpen()) return;
+  if (e.code === 'Space' || e.code === 'Enter') {
+    e.preventDefault();
+    if (!$('done').classList.contains('hidden')) { show('done', false); return; }
+    if (S.mode === 'build') startLaunch(); else if (S.mode === 'predict') makeGuess(null);
+  }
+  else if (/^Digit[1-5]$/.test(e.code) && S.mode === 'predict') makeGuess(+e.code.slice(5));
+  else if (e.code === 'Escape') location.href = 'index.html';
+  else if (e.code === 'KeyQ') {
+    const next = LEVELS[(LEVELS.indexOf(qName) + 1) % LEVELS.length];
+    qManual = true; localStorage.setItem('rocketlab.quality', next); applyQuality(next);
+  }
+  else if (e.code === 'KeyA' && e.shiftKey) { qManual = false; localStorage.removeItem('rocketlab.quality'); applyQuality(detectQuality().name, 'auto'); }
+  else if (e.code === 'KeyF') { perf.show = !perf.show; $('fps').style.display = perf.show ? 'block' : 'none'; }
+});
+
+// ---------- simulation ----------
+const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
+function emitExhaust(dt, power) {
+  const rate = 110 * Q.particles * power;   // particles per second per nozzle
+  for (const n of nozzles) {
+    let count = rate * dt; count = Math.floor(count) + (Math.random() < count % 1 ? 1 : 0);
+    for (let k = 0; k < count; k++) {
+      tmp.copy(n).applyMatrix4(rocketBody.matrixWorld);
+      tmp.x += rand(-.08, .08); tmp.z += rand(-.08, .08);
+      tmp2.set(rand(-.8, .8), -rand(9, 13), rand(-.8, .8));
+      flame.emit(tmp, tmp2, rand(0.18, 0.32), 1.1, 0.4, FLAME_A, FLAME_B, 1, 1.5);
+      if (Math.random() < 0.35) {
+        tmp2.set(rand(-1, 1), -rand(2, 4), rand(-1, 1));
+        smoke.emit(tmp, tmp2, rand(1.6, 2.6), 1.2, 4.5, SMOKE_A, SMOKE_B, 0.55, 0.8);
+      }
+    }
+  }
+}
+function emitPadSmoke(dt, power) {
+  let count = 70 * Q.particles * power * dt; count = Math.floor(count) + (Math.random() < count % 1 ? 1 : 0);
+  for (let k = 0; k < count; k++) {
+    const a = rand(0, Math.PI * 2), sp = rand(4, 9);
+    tmp.set(Math.cos(a) * 1.5, 0.6, Math.sin(a) * 1.5);
+    tmp2.set(Math.cos(a) * sp, rand(0.3, 1.5), Math.sin(a) * sp);
+    smoke.emit(tmp, tmp2, rand(1.8, 3), 2.5, 7, SMOKE_A, SMOKE_B, 0.7, 1.1);
+  }
+}
+
+function update(dt) {
+  S.t += dt; S.time += dt;
+  const fins = !!cfg.fins;
+  switch (S.mode) {
+    case 'build':
+      S.y = 0; rocket.rotation.set(0, Math.sin(S.time * 0.5) * 0.4, 0); rocket.position.set(0, 0.5, 0);
+      if (S.time % 4 < dt && Math.random() < 0.5) emitPadSmoke(0.05, 1);   // a little steam on the pad
+      break;
+    case 'countdown': {
+      const n = Math.floor(S.t / 0.95);
+      if (n > S.countN - 1 && n < 3) { S.countN = n + 1; const c = $('count'); c.textContent = 3 - n; c.classList.remove('show'); void c.offsetWidth; c.classList.add('show'); blip(620, 0.18, 'square', 0.12); }
+      rocket.rotation.y *= 0.9;
+      if (S.t > 1.2) emitExhaust(dt, smooth(1.2, 2.85, S.t) * 0.5);
+      emitPadSmoke(dt, smooth(1.5, 2.85, S.t));
+      if (S.t >= 2.85) {
+        const c = $('count'); c.textContent = '🚀'; c.classList.remove('show'); void c.offsetWidth; c.classList.add('show');
+        blip(940, 0.4, 'square', 0.12); rumbleOn(); S.launches++;
+        S.burn = ASCENT_T[S.level - 1] * 0.75; S.passed = 0; setMode('ascent');
+      }
+      break;
+    }
+    case 'ascent': {
+      const T = ASCENT_T[S.level - 1], u = clamp(S.t / T, 0, 1);
+      // speeds up off the pad, then coasts to a stop at the top
+      S.y = S.apex * easeInOut(u);
+      const wob = fins ? 0.02 : 0.22 * Math.min(1, S.y / 4);
+      rocket.position.set(Math.sin(S.t * 3.4) * (fins ? 0 : 0.6) * Math.min(1, S.y / 5), 0.5 + S.y, 0);
+      rocket.rotation.set(0, 0, Math.sin(S.t * 7.5) * wob);
+      if (S.t < S.burn) { emitExhaust(dt, 1); if (S.y < 6) emitPadSmoke(dt, 1.4); }
+      else if (rumble) { rumbleOff(); }
+      while (S.passed < S.level - 1 && S.y > PASS_ALT[S.passed]) {
+        bubble(PASS_LINE[S.passed], 1.6); say(PASS_LINE[S.passed]); blip(780 + S.passed * 120, 0.15);
+        S.passed++;
+      }
+      if (u >= 1) {
+        rumbleOff(0.3); setMode('apex');
+        const r = rungs[S.level - 1]; r.classList.remove('hit'); void r.offsetWidth; r.classList.add('hit');
+        if (S.level === 3) planeX = -26;    // fly the airplane past right now
+        const line = apexLine(); bubble(line, 4); say(line);
+        S.log.push({ cfg: { ...cfg }, level: S.level, guess: S.guess }); renderLog();
+        [523, 659, 784].forEach((f, i) => setTimeout(() => blip(f, 0.25, 'triangle', 0.15), i * 120));
+      }
+      break;
+    }
+    case 'apex':
+      rocket.rotation.z *= 0.92; rocket.position.x *= 0.95;
+      rocket.position.y = 0.5 + S.apex + Math.sin(S.t * 2) * 0.15;
+      if (S.t > 3.4) {
+        setMode('descent'); chute.visible = true; chute.scale.setScalar(0.01); blip(300, 0.25, 'sawtooth', 0.08);
+        S.descFrom = rocket.position.y - 0.5; S.descX = rocket.position.x;
+      }
+      break;
+    case 'descent': {
+      const T = DESCENT_T[S.level - 1], u = clamp(S.t / T, 0, 1);
+      S.y = S.descFrom * (1 - easeInOut(u));
+      rocket.position.set(S.descX * (1 - u) + Math.sin(S.t * 1.3) * 0.4 * (1 - u), 0.5 + S.y, 0);
+      rocket.rotation.set(0, S.t * 0.3, Math.sin(S.t * 1.6) * 0.06 * (1 - u));
+      chute.scale.setScalar(Math.min(1, chute.scale.x + dt * 2.5));
+      if (u >= 1) {
+        chute.visible = false; rocket.position.set(0, 0.5, 0); rocket.rotation.set(0, 0, 0);
+        blip(180, 0.25, 'sine', 0.3); emitPadSmoke(0.4, 1);
+        setMode('landed'); const line = landedLine(); bubble(line, 5); say(line);
+      }
+      break;
+    }
+    case 'landed':
+      if (S.t > 1.2) {
+        S.guess = null; setMode('build');
+        if (S.launches > 0 && S.launches % 8 === 0) {
+          show('done', true);
+          setTimeout(() => say("Super experimenting! Now let's make a real balloon rocket!"), 2600);
+        }
+      }
+      break;
+  }
+  chute.position.copy(rocket.position).add(tmp.set(0, rocketHeight - 0.2, 0));
+  chute.rotation.copy(rocket.rotation);
+
+  // the world
+  planeX += dt * 7; if (planeX > 45) planeX = -45;
+  plane.position.x = planeX; plane.position.y = 84 + Math.sin(S.time * 0.7) * 0.4;
+  sat.rotation.y += dt * 0.25; sat.rotation.z = Math.sin(S.time * 0.4) * 0.1;
+  for (let i = 0; i < clouds.length; i++) { const c = clouds[i]; c.position.x += dt * (0.4 + (i % 3) * 0.15); if (c.position.x > 60) c.position.x = -60; }
+  if (rocket.userData.pop > 0) { rocket.userData.pop = Math.max(0, rocket.userData.pop - dt); const p = rocket.userData.pop / 0.35; rocketBody.scale.setScalar(1 + Math.sin(p * Math.PI) * 0.12); }
+  flame.update(dt); smoke.update(dt);
+
+  // sky darkens with altitude, stars come out
+  const alt = Math.max(0, camera.position.y);
+  for (let i = 1; i < SKY_STOPS.length; i++) {
+    if (alt <= SKY_STOPS[i][0] || i === SKY_STOPS.length - 1) {
+      const [a0, c0] = SKY_STOPS[i - 1], [a1, c1] = SKY_STOPS[i];
+      skyColor.setHex(c0).lerp(tmpColor.setHex(c1), clamp((alt - a0) / (a1 - a0), 0, 1)); break;
+    }
+  }
+  scene.fog.color.copy(skyColor);
+  starMat.opacity = smooth(95, 135, alt);
+  setMarker(rocket.position.y - 0.5);
+  if (bubbleTimer > 0) { bubbleTimer -= dt; if (bubbleTimer <= 0) $('bubble').classList.remove('show'); }
+
+  // camera
+  const flying = S.mode !== 'build' && S.mode !== 'predict' && S.mode !== 'countdown';
+  if (!flying) {
+    const a = Math.sin(S.time * 0.25) * 0.35;
+    tmp.set(Math.sin(a) * 15 + 1.5, 5.2, Math.cos(a) * 15);
+    S.camY = lerp(S.camY, 4, Math.min(1, dt * 2));
+    camera.position.lerp(tmp, Math.min(1, dt * 2)); camera.lookAt(0.8, S.camY, 0);
+  } else {
+    const ry = rocket.position.y;
+    const near = S.mode === 'apex' && S.level === 5;
+    // x/z ease in; y tracks the rocket exactly, so a fast rocket never leaves the frame
+    tmp.set(near ? 6 : 3.5, 0, near ? 20 : 16 + Math.min(4, ry / 20));
+    camera.position.x = lerp(camera.position.x, tmp.x, Math.min(1, dt * 4));
+    camera.position.z = lerp(camera.position.z, tmp.z, Math.min(1, dt * 4));
+    const k = S.mode === 'ascent' && S.t < 0.6 ? Math.min(1, dt * 6) : 1;   // smooth hand-off from the pad view
+    camera.position.y = lerp(camera.position.y, Math.max(2.5, ry - 1.2), k);
+    S.camY = lerp(S.camY, Math.max(4, ry + 2.2), k);
+    camera.lookAt(near ? -3 : 0.5, S.camY + (near ? 2 : 0), 0);
+  }
+}
+const tmpColor = new THREE.Color();
+
+// ---------- loop ----------
+const clock = new THREE.Clock();
+const perf = { t0: performance.now(), frames: 0, since: performance.now(), show: false };
+function trackPerf() {
+  const now = performance.now(); perf.frames++;
+  if (now - perf.t0 < 2000) return;
+  const fps = perf.frames * 1000 / (now - perf.t0); perf.t0 = now; perf.frames = 0;
+  $('fps').textContent = `${fps.toFixed(0)} fps · ${Q.label}`;
+  if (!qManual && fps < 42 && now - perf.since > 3000 && document.visibilityState === 'visible') {
+    const i = LEVELS.indexOf(qName); if (i > 0) applyQuality(LEVELS[i - 1], 'auto');
+  }
+}
+function frame() {
+  requestAnimationFrame(frame);
+  const dt = Math.min(clock.getDelta(), 1 / 20);
+  trackPerf();
+  if (!S.paused) update(dt);
+  if (composer) composer.render(dt); else renderer.render(scene, camera);
+}
+
+// debugging: advance the game by `secs` without waiting for real frames (e.g. __rl.step(3))
+window.__rl.step = (secs) => { for (let t = 0; t < secs; t += 1 / 30) update(1 / 30); if (composer) composer.render(0); else renderer.render(scene, camera); return S.mode; };
+
+buildRocket(cfg); syncButtons(); setMode('build'); renderLog();
+camera.position.set(1.5, 5.2, 15); camera.lookAt(0.8, 4, 0);
+frame();
+setTimeout(() => { const l = $('loading'); l.style.opacity = 0; setTimeout(() => l.remove(), 600); }, 150);
+say("Let's build a rocket! Choose the fuel, the engines and the fins. Then press launch!");
+</script>
+</body>
+</html>
