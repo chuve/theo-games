@@ -35,7 +35,8 @@
   .opt:hover{background:rgba(255,255,255,.2);transform:scale(1.04)}
   .opt.sel{border-color:#ffd23f;background:rgba(255,210,63,.25);box-shadow:0 0 0 3px rgba(255,210,63,.25)}
   .opt.small{font-size:18px}
-  .opt svg{width:44px;height:54px}
+  .opt svg{width:62px;height:70px;overflow:visible}
+  .opts[data-part] .opt:not(.swatch){min-height:82px;padding:2px}
   .swatch{flex:1;height:52px;border-radius:50%;max-width:52px}
   .swatch.sel{box-shadow:0 0 0 4px #ffd23f}
 
@@ -126,14 +127,14 @@
 
 <div id="build" class="panel fade">
   <div class="row"><div class="lbl">FUEL</div><div class="opts" data-part="fuel">
-    <button class="opt" data-v="1">⛽</button><button class="opt" data-v="2">⛽⛽</button><button class="opt small" data-v="3">⛽⛽⛽</button>
+    <button class="opt" data-v="1" title="one fuel tank"></button><button class="opt" data-v="2" title="two fuel tanks"></button><button class="opt" data-v="3" title="three fuel tanks"></button>
   </div></div>
   <div class="row"><div class="lbl">ENGINES</div><div class="opts" data-part="engines">
-    <button class="opt" data-v="1">🔥</button><button class="opt" data-v="2">🔥🔥</button><button class="opt small" data-v="3">🔥🔥🔥</button>
+    <button class="opt" data-v="1" title="one engine"></button><button class="opt" data-v="2" title="two engines"></button><button class="opt" data-v="3" title="three engines"></button>
   </div></div>
   <div class="row"><div class="lbl">FINS</div><div class="opts" data-part="fins">
-    <button class="opt" data-v="1" title="fins on"><svg viewBox="0 0 44 54"><path d="M22 2 L30 14 L30 42 L14 42 L14 14 Z" fill="#fff"/><path d="M14 30 L4 46 L14 42 Z M30 30 L40 46 L30 42 Z" fill="#ffd23f"/><path d="M17 42 L20 50 L24 50 L27 42 Z" fill="#ff8a3d"/></svg></button>
-    <button class="opt" data-v="0" title="no fins"><svg viewBox="0 0 44 54"><path d="M22 2 L30 14 L30 42 L14 42 L14 14 Z" fill="#fff"/><path d="M17 42 L20 50 L24 50 L27 42 Z" fill="#ff8a3d"/></svg></button>
+    <button class="opt" data-v="1" title="fins on"></button>
+    <button class="opt" data-v="0" title="no fins"></button>
   </div></div>
   <div class="row" style="margin-bottom:4px"><div class="lbl">COLOUR</div><div class="opts" data-part="color">
     <button class="opt swatch" data-v="red" style="background:#e63946"></button>
@@ -401,6 +402,20 @@ const moon = new THREE.Mesh(new THREE.SphereGeometry(15, 32, 16),
   new THREE.MeshLambertMaterial({ map: moonTexture(), emissive: 0x333338, fog: false }));
 moon.position.set(-28, 214, -42); scene.add(moon);
 
+/* A Moon rocket flies once around the Moon before coming home: out from the top of its
+   climb, a full loop (in front of the Moon, then behind it), and back to the same spot. */
+const ORBIT_T = 11, ORBIT_R = 25;
+const ORBIT_CAM = new THREE.Vector3(16, 226, 26);   // looks at the Moon from the front, a little above
+function moonOrbitPath(from) {
+  const M = moon.position, a0 = Math.atan2(from.z - M.z, from.x - M.x), pts = [from.clone()];
+  for (let k = 0; k <= 12; k++) {
+    const a = a0 + (k / 12) * Math.PI * 2;
+    pts.push(new THREE.Vector3(M.x + Math.cos(a) * ORBIT_R, M.y + 4 + Math.sin(a - a0) * 7, M.z + Math.sin(a) * ORBIT_R));
+  }
+  pts.push(from.clone());
+  return new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+}
+
 // ---------- particles (flame + smoke) ----------
 const PART_VS = `
   attribute float size; attribute float alpha; attribute vec3 tint;
@@ -587,7 +602,53 @@ let bubbleTimer = 0;
 function bubble(text, secs = 3) { const b = $('bubble'); b.textContent = text; b.classList.add('show'); bubbleTimer = secs; }
 
 const cfg = { fuel: 1, engines: 1, fins: 1, color: 'red' };
+/* Build-panel pictures drawn like the parts on the 3D rocket, in the rocket's own colour:
+   fuel = stacked tank stages (colour and white, with bands), engines = the grey bells
+   seen from the side, fins = the rocket with and without its fins. */
+const css = n => '#' + n.toString(16).padStart(6, '0');
+const DARK = '#3a3e48', WHITE = '#f6f6f6', WIN = '#9fdcff';
+function tankStack(n, col, x0, w, yBottom, h) {
+  let out = '';
+  for (let i = 0; i < n; i++) {
+    const y = yBottom - (i + 1) * h, fill = i % 2 ? WHITE : col, band = i % 2 ? col : WHITE;
+    out += `<rect x="${x0}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${DARK}" stroke-width="1.2"/>`
+         + `<rect x="${x0 - 1}" y="${y}" width="${w + 2}" height="3" fill="${band}" stroke="${DARK}" stroke-width="0.8"/>`;
+  }
+  return out;
+}
+function iconFuel(n, col) {
+  const h = 14, w = 28, x0 = 14, bottom = 63, top = bottom - n * h;
+  return `<svg viewBox="0 0 56 64">${tankStack(n, col, x0, w, bottom, h)}`
+    + `<path d="M${x0} ${top} Q28 ${top - 18} ${x0 + w} ${top} Z" fill="${col}" stroke="${DARK}" stroke-width="1.2"/>`
+    + `<circle cx="28" cy="${top + h / 2}" r="3.8" fill="${WIN}" stroke="${DARK}" stroke-width="1.2"/></svg>`;
+}
+function bell(cx, top, s = 1) {
+  const t = 4.5 * s, b = 9 * s, h = 17 * s;
+  return `<path d="M${cx - t} ${top} L${cx + t} ${top} L${cx + b} ${top + h} L${cx - b} ${top + h} Z" fill="${DARK}" stroke="#20232b" stroke-width="1"/>`
+    + `<path d="M${cx - t + 1.5} ${top + 2} L${cx - b + 3} ${top + h - 1}" stroke="#7d8496" stroke-width="1.6"/>`
+    + `<ellipse cx="${cx}" cy="${top + h}" rx="${b}" ry="${2.4 * s}" fill="#ff9a3d" stroke="#20232b" stroke-width="1"/>`;
+}
+function iconEngines(n, col) {
+  const xs = n === 1 ? [28] : n === 2 ? [16, 40] : [10, 28, 46];
+  return `<svg viewBox="0 0 56 64"><rect x="5" y="6" width="46" height="14" rx="2" fill="${col}" stroke="${DARK}" stroke-width="1.2"/>`
+    + `<rect x="3" y="19" width="50" height="6" rx="1.5" fill="${DARK}"/>`
+    + xs.map(x => bell(x, 25, n === 1 ? 1.6 : n === 2 ? 1.25 : 0.95)).join('') + `</svg>`;
+}
+function iconFins(on, col) {
+  const fins = on ? `<path d="M17 34 L3 54 L3 59 L17 52 Z M39 34 L53 54 L53 59 L39 52 Z" fill="${col}" stroke="${DARK}" stroke-width="1.2"/>` : '';
+  return `<svg viewBox="0 0 56 64">${fins}${tankStack(2, col, 17, 22, 54, 17)}`
+    + `<path d="M17 20 Q28 0 39 20 Z" fill="${col}" stroke="${DARK}" stroke-width="1.2"/>`
+    + `<circle cx="28" cy="28.5" r="3.8" fill="${WIN}" stroke="${DARK}" stroke-width="1.2"/>`
+    + `<path d="M23 54 L33 54 L35.5 63 L20.5 63 Z" fill="${DARK}"/></svg>`;
+}
+function drawPartIcons() {
+  const col = css(COLORS[cfg.color]);
+  document.querySelectorAll('#build [data-part="fuel"] .opt').forEach(b => b.innerHTML = iconFuel(+b.dataset.v, col));
+  document.querySelectorAll('#build [data-part="engines"] .opt').forEach(b => b.innerHTML = iconEngines(+b.dataset.v, col));
+  document.querySelectorAll('#build [data-part="fins"] .opt').forEach(b => b.innerHTML = iconFins(+b.dataset.v, col));
+}
 function syncButtons() {
+  drawPartIcons();
   document.querySelectorAll('#build .opts').forEach(group => {
     const part = group.dataset.part;
     group.querySelectorAll('.opt').forEach(b => b.classList.toggle('sel', String(cfg[part]) === b.dataset.v));
@@ -835,11 +896,29 @@ function update(dt) {
     case 'apex':
       rocket.rotation.z *= 0.92; rocket.position.x *= 0.95;
       rocket.position.y = 0.5 + S.apex + Math.sin(S.t * 2) * 0.15;
-      if (S.t > 3.4 && !talking()) {
+      if (S.t > 3.4 && !talking() && S.level === 5) {
+        S.orbit = moonOrbitPath(rocket.position); setMode('orbit');
+        say("Let's fly all the way around the Moon!"); blip(700, 0.2, 'triangle', 0.12);
+      } else if (S.t > 3.4 && !talking()) {
         setMode('descent'); chute.visible = true; chute.scale.setScalar(0.01); blip(300, 0.25, 'sawtooth', 0.08);
         S.descFrom = rocket.position.y - 0.5; S.descX = rocket.position.x;
       }
       break;
+    case 'orbit': {
+      const u = easeInOut(clamp(S.t / ORBIT_T, 0, 1));
+      rocket.position.copy(S.orbit.getPointAt(u));
+      // nose points where it's going, then turns upright again for the parachute
+      orbitQ.setFromUnitVectors(UP, S.orbit.getTangentAt(Math.min(u, 0.999)));
+      rocket.quaternion.copy(orbitQ).slerp(IDENTITY_Q, smooth(0.82, 1, u));
+      if (u > 0.04 && u < 0.85) emitExhaust(dt, 0.45);
+      if (!S.homeSaid && u > 0.88) { S.homeSaid = true; say('Now back home to Earth!'); }
+      if (S.t >= ORBIT_T) {
+        S.homeSaid = false; rocket.quaternion.identity();
+        setMode('descent'); chute.visible = true; chute.scale.setScalar(0.01); blip(300, 0.25, 'sawtooth', 0.08);
+        S.descFrom = rocket.position.y - 0.5; S.descX = rocket.position.x;
+      }
+      break;
+    }
     case 'descent': {
       const T = DESCENT_T[S.level - 1], u = clamp(S.t / T, 0, 1);
       S.y = S.descFrom * (1 - easeInOut(u));
@@ -894,6 +973,12 @@ function update(dt) {
     tmp.set(Math.sin(a) * 15 + 1.5, 5.2, Math.cos(a) * 15);
     S.camY = lerp(S.camY, 4, Math.min(1, dt * 2));
     camera.position.lerp(tmp, Math.min(1, dt * 2)); camera.lookAt(0.8, S.camY, 0);
+    lookV.set(0.8, S.camY, 0);
+  } else if (S.mode === 'orbit') {
+    // a wide shot of the Moon; the view drifts between the Moon and the rocket
+    camera.position.lerp(ORBIT_CAM, Math.min(1, dt * 1.2));
+    lookT.copy(moon.position).lerp(rocket.position, 0.35);
+    lookV.lerp(lookT, Math.min(1, dt * 2)); camera.lookAt(lookV);
   } else {
     const ry = rocket.position.y;
     const near = S.mode === 'apex' && S.level === 5;
@@ -901,13 +986,17 @@ function update(dt) {
     tmp.set(near ? 6 : 3.5, 0, near ? 20 : 16 + Math.min(4, ry / 20));
     camera.position.x = lerp(camera.position.x, tmp.x, Math.min(1, dt * 4));
     camera.position.z = lerp(camera.position.z, tmp.z, Math.min(1, dt * 4));
-    const k = S.mode === 'ascent' && S.t < 0.6 ? Math.min(1, dt * 6) : 1;   // smooth hand-off from the pad view
+    // smooth hand-offs from the pad view and from the Moon orbit view
+    const k = S.mode === 'ascent' && S.t < 0.6 ? Math.min(1, dt * 6)
+      : S.mode === 'descent' && S.level === 5 && S.t < 1.6 ? Math.min(1, dt * (2 + S.t * 4)) : 1;
     camera.position.y = lerp(camera.position.y, Math.max(2.5, ry - 1.2), k);
     S.camY = lerp(S.camY, Math.max(4, ry + 2.2), k);
-    camera.lookAt(near ? -3 : 0.5, S.camY + (near ? 2 : 0), 0);
+    lookV.lerp(lookT.set(near ? -3 : 0.5, S.camY + (near ? 2 : 0), 0), k); camera.lookAt(lookV);
   }
 }
 const tmpColor = new THREE.Color();
+const orbitQ = new THREE.Quaternion(), IDENTITY_Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
+const lookV = new THREE.Vector3(0.8, 4, 0), lookT = new THREE.Vector3();
 
 // ---------- loop ----------
 const clock = new THREE.Clock();
