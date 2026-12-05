@@ -204,7 +204,26 @@ const LANDMARKS = [
 ];
 const PASS_ALT = [15, 47, 88, 112];               // crossing these during ascent triggers a call-out
 const PASS_LINE = ['Past the tree!', 'Through the clouds!', 'Past the airplane!', 'Into space!'];
-const ASCENT_T = [4.5, 7, 9, 11, 13];          // seconds of flight, before any waiting for the voice
+/* The climb is planned so each landmark call-out gets its own ~3 seconds: the rocket reaches
+   the call-out heights (PASS_ALT) GATE_T apart, then takes TOP_T more to reach its highest
+   point. The path is a smooth monotone curve through those points, so there are no pauses. */
+const GATE_T = 3.0, TOP_T = [4.5, 3.2, 3.2, 3.2, 3.6];
+function ascentPath(level, apex) {
+  const ts = [0], ys = [0];
+  for (let i = 0; i < level - 1; i++) { ts.push(GATE_T * (i + 1)); ys.push(PASS_ALT[i]); }
+  ts.push(ts[ts.length - 1] + TOP_T[level - 1]); ys.push(apex);
+  // Fritsch–Carlson monotone cubic: never overshoots or dips; starts and ends at rest
+  const n = ts.length, d = [], m = new Array(n).fill(0);
+  for (let i = 0; i < n - 1; i++) d.push((ys[i + 1] - ys[i]) / (ts[i + 1] - ts[i]));
+  for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : 3 * (d[i - 1] + d[i]) / ((2 * d[i] + d[i - 1]) / d[i - 1] + (d[i] + 2 * d[i - 1]) / d[i]);
+  const T = ts[n - 1];
+  return { T, at(t) {
+    t = clamp(t, 0, T);
+    let i = 0; while (i < n - 2 && t > ts[i + 1]) i++;
+    const h = ts[i + 1] - ts[i], x = (t - ts[i]) / h, x2 = x * x, x3 = x2 * x;
+    return (2 * x3 - 3 * x2 + 1) * ys[i] + (x3 - 2 * x2 + x) * h * m[i] + (-2 * x3 + 3 * x2) * ys[i + 1] + (x3 - x2) * h * m[i + 1];
+  } };
+}
 const DESCENT_T = [3.5, 4.5, 5.5, 6.5, 7.5];
 const REACHED = [
   'It went up to the top of the tree!',
@@ -783,30 +802,21 @@ function update(dt) {
       if (S.t >= 3.3) {
         const c = $('count'); c.textContent = '🚀'; c.classList.remove('show'); void c.offsetWidth; c.classList.add('show');
         blip(940, 0.4, 'square', 0.12); rumbleOn(); S.launches++;
-        S.burn = 0.75; S.p = 0; S.slow = 1; S.lastCall = -9; S.passed = 0; setMode('ascent');
+        S.path = ascentPath(S.level, S.apex); S.burn = 0.75; S.p = 0; S.passed = 0; setMode('ascent');
       }
       break;
     }
     case 'ascent': {
-      /* S.p is flight progress 0..1. If the voice is still talking as the rocket nears the
-         next landmark (or the top), it slows right down until the line has finished, so
-         every call-out is heard in full. */
-      const T = ASCENT_T[S.level - 1];
-      const gate = S.passed < S.level - 1 ? PASS_ALT[S.passed] : S.apex;
-      const busy = talking() || S.time - S.lastCall < 2.2;   // at least a short breath between call-outs
-      const wantSlow = busy && S.y > gate - Math.max(8, S.apex * 0.1);
-      S.slow = lerp(S.slow, wantSlow ? 0.12 : 1, Math.min(1, dt * 5));
-      S.p = Math.min(1, S.p + dt * S.slow / T);
-      const u = S.p;
-      // speeds up off the pad, then coasts to a stop at the top
-      S.y = S.apex * easeInOut(u);
+      // speeds up off the pad, passes each landmark ~3 s apart, coasts to a stop at the top
+      const u = S.p = Math.min(1, S.t / S.path.T);
+      S.y = S.path.at(S.t);
       const wob = fins ? 0.02 : 0.22 * Math.min(1, S.y / 4);
       rocket.position.set(Math.sin(S.t * 3.4) * (fins ? 0 : 0.6) * Math.min(1, S.y / 5), 0.5 + S.y, 0);
       rocket.rotation.set(0, 0, Math.sin(S.t * 7.5) * wob);
-      if (u < S.burn) { emitExhaust(dt, S.slow); if (S.y < 6) emitPadSmoke(dt, 1.4); }
+      if (u < S.burn) { emitExhaust(dt, 1); if (S.y < 6) emitPadSmoke(dt, 1.4); }
       else if (rumble) { rumbleOff(); }
       while (S.passed < S.level - 1 && S.y > PASS_ALT[S.passed]) {
-        bubble(PASS_LINE[S.passed], 2.4); say(PASS_LINE[S.passed]); S.lastCall = S.time; blip(780 + S.passed * 120, 0.15);
+        bubble(PASS_LINE[S.passed], 2.4); say(PASS_LINE[S.passed]); blip(780 + S.passed * 120, 0.15);
         S.passed++;
       }
       if (u >= 1) {
