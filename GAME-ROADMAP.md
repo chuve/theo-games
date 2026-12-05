@@ -36,7 +36,7 @@ Same stack as the existing arcade. No framework and no build step.
 | Calm click/drag games | 2D `<canvas>` (+ HTML for buttons/cards) | `count-game.html`, `shape-match.html` |
 | "Wow" 3D games | Three.js 0.170 via CDN import map | `gap-jumper.html` |
 | Voice | `tts-proxy/` (Node + Express → ElevenLabs), responses cached in IndexedDB, falls back to `speechSynthesis` | `count-game.html` |
-| Sound / music | `synth-music.js`, `synth-catch.js` | shared files |
+| Sound / music | Web Audio oscillators and noise in the page (`synth-music.js` / `synth-catch.js` are Node scripts that render `music.mp3` / `catch.mp3`) | `rocket-lab.html`, `count-game.html` |
 | Saved progress | `localStorage` (namespaced, e.g. `garden.state`) | `gap-jumper.html`, `key-hunt.html` |
 | Hosting | Static site on Coolify, deployed by GitHub Actions on push to master; the voice proxy deploys separately | `.github/workflows/` |
 
@@ -50,17 +50,20 @@ Same stack as the existing arcade. No framework and no build step.
 - Keep shadows simple or baked. Use a few big shapes rather than lots of small meshes.
 
 **Planned shared code**
-- **`speak.js`:** move the TTS client (proxy call, IndexedDB cache, `speechSynthesis` fallback, EN/RU) out of the individual games into one shared file, like `synth-music.js`. Build it with the first new game and use it in every game after that.
-- **`parent-card.js`** (optional): a small helper that renders the 👪 button and card from a JS object (`{goal, say, focus, keepGoing, offScreen, words}`), so every game's card looks and behaves the same.
+- **`speak.js`** (built with Rocket Lab): `Speak.speak(text, {lang})`, `Speak.stop()`, `Speak.audio()`. It wraps the TTS proxy, the shared IndexedDB cache, the `speechSynthesis` fallback and EN/RU, and it queues speech until the first click. Every new game uses it. The older games still carry their own copy of the TTS code; moving them over is optional cleanup.
+- **`parent-card.js`** (built with Rocket Lab): `ParentCard.mount({container, title, goal, say, focus, keepGoing, offScreen, words, onOpen, onClose})` renders the 👪 button and card. Use `onOpen` / `onClose` to pause and resume the game.
+- **Testing tip:** the browser preview pane runs pages at a few fps when it isn't on screen. Rocket Lab exposes `__rl.step(seconds)` to advance the game deterministically from the console.
 
-## Already built (skills/drill focus)
+## Already built
 
-Count With Me, Add It Up, Shape Match, Rocket Shapes, Find the Key, Apple Road, Duck,
-Plate Catch, Trophy Run (+ Kart), Gap Jumper.
+Skills and drill games: Count With Me, Add It Up, Match the Rocket, Build a Rocket, Build Starship,
+Find the Key, Apple Road, Duck Catcher, Plate Catch, Trophy Run (+ Kart), Gap Jumper.
+
+Roadmap games: **Rocket Lab** (`rocket-lab.html`, December 2026).
 
 ## Space & experiments games (top priority, built on Theo's interests)
 
-- **A. Rocket Lab**: build a rocket from parts (nose, fuel tanks, fins, engines), guess how high it will go, then launch. Change one part and launch again. A fair-test experiment in toddler form. *How the World Works.* (The existing `rocket-game.html` is shape matching. This one is about cause and effect.)
+- **A. Rocket Lab** ✅ *built*: build a rocket from parts (fuel tanks, engines, fins, colour), guess how high it will go, then launch. Change one part and launch again. A fair-test experiment in toddler form. *How the World Works.* (The existing `rocket-game.html` is shape matching. This one is about cause and effect.)
 - **B. Planet Hop**: fly a rocket to the Moon, Mars, Jupiter and the Sun's neighbours. On each planet: "What is it like here? Hot or cold? Can we jump high?" Jumping changes with gravity. *Where We Are in Place and Time / How the World Works.*
 - **C. Gravity Drop**: drop a feather, a ball and a hammer on Earth, then on the Moon. Predict first, then watch. *How the World Works.*
 - **D. Day & Night**: spin the Earth and see the sun rise and set over home in Stockholm and over another child's house far away. *Where We Are in Place and Time.*
@@ -107,7 +110,7 @@ Give these a space flavour where it fits. For example, the Feelings Faces charac
 
 ## Build order
 
-1. **Rocket Lab**: his favourite topic plus a real experiment loop.
+1. ~~**Rocket Lab**~~ ✅ built. Fuel (1–3) + engines (1–3) set the height; no fins = lower and wobbly; colour never matters (the hidden lesson).
 2. **Planet Hop**: lots of English vocabulary and "what is it like?" questions.
 3. **Feelings Faces** (astronaut characters): the arcade has nothing for emotions yet.
 4. **Sink or Float** / **Gravity Drop**: more experiments.
