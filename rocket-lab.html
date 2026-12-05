@@ -211,15 +211,20 @@ const PASS_LINE = ['Past the tree!', 'Through the clouds!', 'Past the airplane!'
 /* The climb is planned so each landmark call-out gets its own ~3 seconds: the rocket reaches
    the call-out heights (PASS_ALT) GATE_T apart, then takes TOP_T more to reach its highest
    point. The path is a smooth monotone curve through those points, so there are no pauses. */
-const GATE_T = 3.0, TOP_T = [4.5, 3.2, 3.2, 3.2, 3.6];
+const GATE_T = 3.0, TOP_T = [4.5, 3.2, 3.2, 3.2, 2.4];
+/* A Moon rocket doesn't stop at the top: its climb ends at MOON_CLIMB_Y still moving at
+   MOON_SPEED, and flies straight on into the loop around the Moon (see moonOrbitPath). */
+const MOON_CLIMB_Y = 155, MOON_SPEED = 26;
 function ascentPath(level, apex) {
   const ts = [0], ys = [0];
   for (let i = 0; i < level - 1; i++) { ts.push(GATE_T * (i + 1)); ys.push(PASS_ALT[i]); }
-  ts.push(ts[ts.length - 1] + TOP_T[level - 1]); ys.push(apex);
-  // Fritsch–Carlson monotone cubic: never overshoots or dips; starts and ends at rest
+  ts.push(ts[ts.length - 1] + TOP_T[level - 1]); ys.push(level === 5 ? MOON_CLIMB_Y : apex);
+  // Fritsch–Carlson monotone cubic: never overshoots or dips; starts at rest and ends at
+  // rest, except the Moon climb, which ends at full speed
   const n = ts.length, d = [], m = new Array(n).fill(0);
   for (let i = 0; i < n - 1; i++) d.push((ys[i + 1] - ys[i]) / (ts[i + 1] - ts[i]));
   for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : 3 * (d[i - 1] + d[i]) / ((2 * d[i] + d[i - 1]) / d[i - 1] + (d[i] + 2 * d[i - 1]) / d[i]);
+  if (level === 5) m[n - 1] = MOON_SPEED;
   const T = ts[n - 1];
   return { T, at(t) {
     t = clamp(t, 0, T);
@@ -405,15 +410,16 @@ moon.position.set(-28, 214, -42); scene.add(moon);
 
 /* A Moon rocket flies once around the Moon before coming home: out from the top of its
    climb, a full loop (in front of the Moon, then behind it), and back to the same spot. */
-const ORBIT_T = 11, ORBIT_R = 25;
+const ORBIT_R = 25, ORBIT_SLOW_T = 2.6;   // the last ORBIT_SLOW_T seconds slow down to a stop
 const ORBIT_CAM = new THREE.Vector3(16, 226, 26);   // looks at the Moon from the front, a little above
 function moonOrbitPath(from) {
-  const M = moon.position, a0 = Math.atan2(from.z - M.z, from.x - M.x), pts = [from.clone()];
+  const M = moon.position, a0 = Math.atan2(from.z - M.z, from.x - M.x);
+  const pts = [from.clone(), from.clone().add(new THREE.Vector3(0, 20, 0))];   // carry on straight up first
   for (let k = 0; k <= 12; k++) {
     const a = a0 + (k / 12) * Math.PI * 2;
     pts.push(new THREE.Vector3(M.x + Math.cos(a) * ORBIT_R, M.y + 4 + Math.sin(a - a0) * 7, M.z + Math.sin(a) * ORBIT_R));
   }
-  pts.push(from.clone());
+  pts.push(new THREE.Vector3(0, LANDMARKS[4].alt + 0.5, 0));   // then out to above the pad, for the parachute
   return new THREE.CatmullRomCurve3(pts, false, 'centripetal');
 }
 
@@ -739,7 +745,7 @@ const S = {
   mode: 'build', t: 0, y: 0, apex: 8, level: 1, guess: null, burn: 0, passed: 0,
   log: [], paused: false, time: 0, launches: 0, wobbledSaid: false, camY: 3.5,
 };
-window.__rl = { S, cfg, get quality() { return qName; }, gpu: detected.gpu };
+window.__rl = { S, cfg, rocket, get quality() { return qName; }, gpu: detected.gpu };
 
 function show(el, on) { $(el).classList.toggle('hidden', !on); }
 function setMode(m) {
@@ -879,13 +885,19 @@ function update(dt) {
       const wob = fins ? 0.02 : 0.22 * Math.min(1, S.y / 4);
       rocket.position.set(Math.sin(S.t * 3.4) * (fins ? 0 : 0.6) * Math.min(1, S.y / 5), 0.5 + S.y, 0);
       rocket.rotation.set(0, 0, Math.sin(S.t * 7.5) * wob);
-      if (u < S.burn) { emitExhaust(dt, 1); if (S.y < 6) emitPadSmoke(dt, 1.4); }
+      if (u < S.burn || S.level === 5) { emitExhaust(dt, 1); if (S.y < 6) emitPadSmoke(dt, 1.4); }
       else if (rumble) { rumbleOff(); }
       while (S.passed < S.level - 1 && S.y > PASS_ALT[S.passed]) {
         bubble(PASS_LINE[S.passed], 2.4); say(PASS_LINE[S.passed]); blip(780 + S.passed * 120, 0.15);
         S.passed++;
       }
-      if (u >= 1) {
+      if (u >= 1 && S.level === 5) {
+        const over = S.t - S.path.T;   // carry the leftover time over, so the rocket never stands still
+        S.orbit = moonOrbitPath(rocket.position); S.orbit.arcLengthDivisions = 2000; S.orbitL = S.orbit.getLength();
+        S.orbitT1 = Math.max(0, (S.orbitL - MOON_SPEED * ORBIT_SLOW_T / 2) / MOON_SPEED);
+        S.arrived = false; S.homeSaid = false; setMode('orbit'); S.t = over;
+        rocket.position.copy(S.orbit.getPointAt(clamp(over * MOON_SPEED / S.orbitL, 0, 1)));
+      } else if (u >= 1) {
         rumbleOff(0.3); setMode('apex');
         const r = rungs[S.level - 1]; r.classList.remove('hit'); void r.offsetWidth; r.classList.add('hit');
         if (S.level === 3) planeX = -26;    // fly the airplane past right now
@@ -898,23 +910,30 @@ function update(dt) {
     case 'apex':
       rocket.rotation.z *= 0.92; rocket.position.x *= 0.95;
       rocket.position.y = 0.5 + S.apex + Math.sin(S.t * 2) * 0.15;
-      if (S.t > 3.4 && !talking() && S.level === 5) {
-        S.orbit = moonOrbitPath(rocket.position); setMode('orbit');
-        say("Let's fly all the way around the Moon!"); blip(700, 0.2, 'triangle', 0.12);
-      } else if (S.t > 3.4 && !talking()) {
+      if (S.t > 3.4 && !talking()) {
         setMode('descent'); chute.visible = true; chute.scale.setScalar(0.01); blip(300, 0.25, 'sawtooth', 0.08);
         S.descFrom = rocket.position.y - 0.5; S.descX = rocket.position.x;
       }
       break;
     case 'orbit': {
-      const u = easeInOut(clamp(S.t / ORBIT_T, 0, 1));
+      // same speed as the end of the climb, then a gentle stop above the pad
+      const t1 = S.orbitT1, tau = clamp(S.t - t1, 0, ORBIT_SLOW_T);
+      const dist = MOON_SPEED * (S.t < t1 ? S.t : t1 + tau - tau * tau / (2 * ORBIT_SLOW_T));
+      const u = clamp(dist / S.orbitL, 0, 1);
       rocket.position.copy(S.orbit.getPointAt(u));
       // nose points where it's going, then turns upright again for the parachute
       orbitQ.setFromUnitVectors(UP, S.orbit.getTangentAt(Math.min(u, 0.999)));
-      rocket.quaternion.copy(orbitQ).slerp(IDENTITY_Q, smooth(0.82, 1, u));
-      if (u > 0.04 && u < 0.85) emitExhaust(dt, 0.45);
-      if (!S.homeSaid && u > 0.88) { S.homeSaid = true; say('Now back home to Earth!'); }
-      if (S.t >= ORBIT_T) {
+      rocket.quaternion.copy(orbitQ).slerp(IDENTITY_Q, smooth(0.86, 1, u));
+      if (u < 0.82) emitExhaust(dt, 1); else if (rumble) rumbleOff();
+      if (!S.arrived && rocket.position.distanceTo(moon.position) < ORBIT_R + 3) {
+        S.arrived = true;   // reached the Moon: the result line plays while it loops around
+        const r = rungs[4]; r.classList.remove('hit'); void r.offsetWidth; r.classList.add('hit');
+        const line = apexLine(); bubble(line, 5); say(line);
+        S.log.push({ cfg: { ...cfg }, level: S.level, guess: S.guess }); renderLog();
+        [523, 659, 784].forEach((f, i) => setTimeout(() => blip(f, 0.25, 'triangle', 0.15), i * 120));
+      }
+      if (!S.homeSaid && u > 0.8 && !talking()) { S.homeSaid = true; say('Now back home to Earth!'); }
+      if (S.t >= t1 + ORBIT_SLOW_T) {
         S.homeSaid = false; rocket.quaternion.identity();
         setMode('descent'); chute.visible = true; chute.scale.setScalar(0.01); blip(300, 0.25, 'sawtooth', 0.08);
         S.descFrom = rocket.position.y - 0.5; S.descX = rocket.position.x;
