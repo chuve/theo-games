@@ -203,6 +203,8 @@ const LANDMARKS = [
   { icon: '🌙', name: 'Moon',     to: 'the Moon',                    alt: 200 },
 ];
 const PASS_ALT = [15, 47, 88, 112];               // crossing these during ascent triggers a call-out
+const COUNT_WORDS = ['Three!', 'Two!', 'One!', 'Blast off!'];
+Speak.preload(COUNT_WORDS);   // ready ahead of time, so each word lands on its beat
 const PASS_LINE = ['Past the tree!', 'Through the clouds!', 'Past the airplane!', 'Into space!'];
 /* The climb is planned so each landmark call-out gets its own ~3 seconds: the rocket reaches
    the call-out heights (PASS_ALT) GATE_T apart, then takes TOP_T more to reach its highest
@@ -792,16 +794,17 @@ function update(dt) {
       if (!S.counting) {
         rocket.rotation.y *= 0.9;
         if (S.t < 0.4 || talking()) break;
-        S.counting = true; S.t = 0; say('Three... two... one... blast off!');
+        S.counting = true; S.t = 0;
       }
+      // each number is spoken on its own beat, together with the big number on screen
       const n = Math.floor(S.t / 1.1);
-      if (n > S.countN - 1 && n < 3) { S.countN = n + 1; const c = $('count'); c.textContent = 3 - n; c.classList.remove('show'); void c.offsetWidth; c.classList.add('show'); blip(620, 0.18, 'square', 0.12); }
+      if (n > S.countN - 1 && n < 3) { S.countN = n + 1; const c = $('count'); c.textContent = 3 - n; c.classList.remove('show'); void c.offsetWidth; c.classList.add('show'); blip(620, 0.18, 'square', 0.12); say(COUNT_WORDS[n]); }
       rocket.rotation.y *= 0.9;
       if (S.t > 1.6) emitExhaust(dt, smooth(1.6, 3.3, S.t) * 0.5);
       emitPadSmoke(dt, smooth(2, 3.3, S.t));
       if (S.t >= 3.3) {
         const c = $('count'); c.textContent = '🚀'; c.classList.remove('show'); void c.offsetWidth; c.classList.add('show');
-        blip(940, 0.4, 'square', 0.12); rumbleOn(); S.launches++;
+        blip(940, 0.4, 'square', 0.12); rumbleOn(); S.launches++; say(COUNT_WORDS[3]);
         S.path = ascentPath(S.level, S.apex); S.burn = 0.75; S.p = 0; S.passed = 0; setMode('ascent');
       }
       break;
