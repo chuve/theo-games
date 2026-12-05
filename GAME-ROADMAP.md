@@ -26,6 +26,33 @@ want to play. Each game should end by pointing him to a real experiment or somet
 - One self-contained HTML file per game, linked from `index.html`.
 - **In-game parent guide:** every new game has a small 👪 button in a corner that opens a parent card. The card holds that game's notes from the "Parent guide" section below: Goal, Say, Focus, Keep him going, Then off-screen. The card pauses the game, it is text only (not narrated, so Theo isn't distracted), and it closes with one click. Keep it short enough to read in under a minute.
 
+## Tech stack
+
+Same stack as the existing arcade. No framework and no build step.
+
+| Part | What to use | Reference in the repo |
+|---|---|---|
+| Game | One self-contained `.html` file, plain JS, linked from `index.html` | every game |
+| Calm click/drag games | 2D `<canvas>` (+ HTML for buttons/cards) | `count-game.html`, `shape-match.html` |
+| "Wow" 3D games | Three.js 0.170 via CDN import map | `gap-jumper.html` |
+| Voice | `tts-proxy/` (Node + Express → ElevenLabs), responses cached in IndexedDB, falls back to `speechSynthesis` | `count-game.html` |
+| Sound / music | `synth-music.js`, `synth-catch.js` | shared files |
+| Saved progress | `localStorage` (namespaced, e.g. `garden.state`) | `gap-jumper.html`, `key-hunt.html` |
+| Hosting | Static site on Coolify, deployed by GitHub Actions on push to master; the voice proxy deploys separately | `.github/workflows/` |
+
+**2D or 3D per game**
+- **2D canvas:** Feelings Faces, Sink or Float, Gravity Drop, Astronaut's Day, Star Pictures, Space Station Garden, Space Junk Clean-up, Mission Control, Kitchen Lab, and the theme games 1–16.
+- **Three.js 3D**, where the spectacle is the hook: Rocket Lab (the launch), Planet Hop, Day & Night (a spinning Earth).
+
+**Lessons from Gap Jumper (Mac mini, Intel Iris 5100)**
+- Copy its **LOW / MEDIUM / HIGH quality presets** (pixel ratio, shadow-map size, post-processing on or off, particle counts), saved in `localStorage`. Keep its hidden FPS counter for tuning. Default to LOW and check for a steady 60 fps on the Mac mini.
+- **Never use `backdrop-filter`** over a canvas, because it's very slow on this GPU. The 👪 parent card must be a solid or plainly semi-transparent panel.
+- Keep shadows simple or baked. Use a few big shapes rather than lots of small meshes.
+
+**Planned shared code**
+- **`speak.js`:** move the TTS client (proxy call, IndexedDB cache, `speechSynthesis` fallback, EN/RU) out of the individual games into one shared file, like `synth-music.js`. Build it with the first new game and use it in every game after that.
+- **`parent-card.js`** (optional): a small helper that renders the 👪 button and card from a JS object (`{goal, say, focus, keepGoing, offScreen, words}`), so every game's card looks and behaves the same.
+
 ## Already built (skills/drill focus)
 
 Count With Me, Add It Up, Shape Match, Rocket Shapes, Find the Key, Apple Road, Duck,
