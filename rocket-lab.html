@@ -91,6 +91,7 @@
     font-size:15px;display:flex;align-items:center;gap:4px;white-space:nowrap}
   .entry .dot{width:12px;height:12px;border-radius:50%;display:inline-block;margin-right:2px}
   .entry .res{font-size:22px;margin-left:4px}
+  .entry svg{width:20px;height:23px;vertical-align:middle;margin:0 1px}
   .entry.newest{border-color:#ffd23f}
 
   /* session end */
@@ -126,10 +127,10 @@
 <div id="log"></div>
 
 <div id="build" class="panel fade">
-  <div class="row"><div class="lbl">FUEL</div><div class="opts" data-part="fuel">
-    <button class="opt" data-v="1" title="one fuel tank"></button><button class="opt" data-v="2" title="two fuel tanks"></button><button class="opt" data-v="3" title="three fuel tanks"></button>
+  <div class="row"><div class="lbl">NUMBER OF STAGES</div><div class="opts" data-part="fuel">
+    <button class="opt" data-v="1" title="one stage"></button><button class="opt" data-v="2" title="two stages"></button><button class="opt" data-v="3" title="three stages"></button>
   </div></div>
-  <div class="row"><div class="lbl">ENGINES</div><div class="opts" data-part="engines">
+  <div class="row"><div class="lbl">NUMBER OF ENGINES</div><div class="opts" data-part="engines">
     <button class="opt" data-v="1" title="one engine"></button><button class="opt" data-v="2" title="two engines"></button><button class="opt" data-v="3" title="three engines"></button>
   </div></div>
   <div class="row"><div class="lbl">FINS</div><div class="opts" data-part="fins">
@@ -603,7 +604,7 @@ function bubble(text, secs = 3) { const b = $('bubble'); b.textContent = text; b
 
 const cfg = { fuel: 1, engines: 1, fins: 1, color: 'red' };
 /* Build-panel pictures drawn like the parts on the 3D rocket, in the rocket's own colour:
-   fuel = stacked tank stages (colour and white, with bands), engines = the grey bells
+   stages (cfg.fuel) = stacked tank stages (colour and white, with bands), engines = the grey bells
    seen from the side, fins = the rocket with and without its fins. */
 const css = n => '#' + n.toString(16).padStart(6, '0');
 const DARK = '#3a3e48', WHITE = '#f6f6f6', WIN = '#9fdcff';
@@ -655,7 +656,7 @@ function syncButtons() {
   });
 }
 const PART_LINES = {
-  fuel: v => ['One fuel tank.', 'Two fuel tanks.', 'Three fuel tanks!'][v - 1],
+  fuel: v => ['One stage.', 'Two stages.', 'Three stages!'][v - 1],
   engines: v => ['One engine.', 'Two engines.', 'Three engines!'][v - 1],
   fins: v => v ? 'Fins on!' : 'No fins!',
   color: v => `A ${COLOR_NAME[v]} rocket!`,
@@ -713,7 +714,8 @@ function renderLog() {
   S.log.slice(-6).reverse().forEach((e, idx) => {   // newest first, so it never gets cut off
     const d = document.createElement('div'); d.className = 'entry' + (idx === 0 ? ' newest' : '');
     d.innerHTML = `<span class="dot" style="background:#${COLORS[e.cfg.color].toString(16).padStart(6, '0')}"></span>` +
-      `⛽${e.cfg.fuel} 🔥${e.cfg.engines} ${e.cfg.fins ? '▲' : '–'} <span class="res">${LANDMARKS[e.level - 1].icon}</span>`;
+      iconFuel(e.cfg.fuel, css(COLORS[e.cfg.color])) + iconEngines(e.cfg.engines, css(COLORS[e.cfg.color])) +
+      `${e.cfg.fins ? '▲' : '–'} <span class="res">${LANDMARKS[e.level - 1].icon}</span>`;
     el.appendChild(d);
   });
 }
@@ -727,7 +729,7 @@ ParentCard.mount({
   focus: 'The one part he changed and the height it reached. Point at the ladder and the 🚩 from last time: "Last time here, now here!" The colour is a trick: it never changes the height. Let him discover that.',
   keepGoing: ['"Can you build the rocket that goes to the Moon?"', 'Let him build a "silly" rocket on purpose and predict what happens.', 'You build one, he builds one, then compare.'],
   offScreen: 'A balloon rocket on a string across the room (straw + tape + balloon). Big balloon vs small balloon: which goes farther?',
-  words: ['fuel', 'engine', 'fins', 'nose', 'launch', 'countdown', 'higher', 'lower', 'heavy', 'light'],
+  words: ['stage', 'engine', 'fins', 'nose', 'launch', 'countdown', 'higher', 'lower', 'heavy', 'light'],
   onOpen: () => { S.paused = true; Speak.stop(); rumbleOff(0.2); },
   onClose: () => { S.paused = false; if (S.mode === 'ascent' && S.p < S.burn) rumbleOn(); },
 });
@@ -764,7 +766,7 @@ $('more').addEventListener('click', () => { show('done', false); });
 
 function describeChanges(prev, cur) {
   const ch = [];
-  if (cur.fuel > prev.fuel) ch.push('You added more fuel'); else if (cur.fuel < prev.fuel) ch.push('You took away some fuel');
+  if (cur.fuel > prev.fuel) ch.push('You added a stage'); else if (cur.fuel < prev.fuel) ch.push('You took away a stage');
   if (cur.engines > prev.engines) ch.push('You added more engines'); else if (cur.engines < prev.engines) ch.push('You took away an engine');
   if (cur.fins && !prev.fins) ch.push('You put the fins on'); else if (!cur.fins && prev.fins) ch.push('You took the fins off');
   if (cur.color !== prev.color) ch.push('You changed the colour');
@@ -1025,7 +1027,7 @@ buildRocket(cfg); syncButtons(); setMode('build'); renderLog();
 camera.position.set(1.5, 5.2, 15); camera.lookAt(0.8, 4, 0);
 frame();
 setTimeout(() => { const l = $('loading'); l.style.opacity = 0; setTimeout(() => l.remove(), 600); }, 150);
-say("Let's build a rocket! Choose the fuel, the engines and the fins. Then press launch!");
+say("Let's build a rocket! Choose the stages, the engines and the fins. Then press launch!");
 </script>
 </body>
 </html>
