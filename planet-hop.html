@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Planet Hop</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#8fd3ff;
+    font-family:'Fredoka',system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none}
+  canvas#game{display:block;width:100vw;height:100vh;cursor:pointer}
+  /* no backdrop-filter anywhere over the canvas: it is very slow on the Mac mini's GPU */
+  .panel{background:rgba(18,24,56,.78);border:2px solid rgba(255,255,255,.22);border-radius:20px;
+    box-shadow:0 8px 28px rgba(0,0,0,.25)}
+  .fade{transition:opacity .4s, transform .4s}
+  .hidden{opacity:0;pointer-events:none}
+
+  #title{position:fixed;top:18px;left:22px;z-index:10;font-size:30px;font-weight:700;letter-spacing:1px;
+    text-shadow:0 3px 0 rgba(0,0,0,.25)}
+  #title small{display:block;font-size:13px;font-weight:500;letter-spacing:3px;opacity:.85}
+  #topbar{position:fixed;top:18px;right:22px;z-index:20;display:flex;gap:10px;align-items:center}
+  #back{color:#fff;text-decoration:none;font-size:15px;font-weight:600;letter-spacing:1px;padding:12px 16px;
+    border-radius:12px;background:rgba(20,24,48,.72);border:1px solid rgba(255,255,255,.3)}
+  #back:hover{background:rgba(60,70,140,.85)}
+
+  /* passport: one stamp per place visited (a record, not a score) */
+  #passport{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:10;display:flex;gap:8px;padding:8px 12px}
+  .stamp{width:46px;height:46px;border-radius:50%;opacity:.28;filter:grayscale(1);transition:opacity .4s, filter .4s, transform .4s}
+  .stamp.got{opacity:1;filter:none}
+  .stamp.pop{animation:stamp .8s ease-out}
+  @keyframes stamp{0%{transform:scale(2.2) rotate(-20deg)}60%{transform:scale(.9)}100%{transform:scale(1)}}
+
+  /* planet picker */
+  #planets{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:10;display:flex;gap:10px;padding:10px 14px}
+  #planets.hidden{transform:translate(-50%,30px)}
+  .pl{width:104px;border:3px solid transparent;border-radius:18px;background:rgba(255,255,255,.08);cursor:pointer;
+    color:#fff;font:600 17px 'Fredoka',sans-serif;padding:6px 4px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;
+    transition:transform .12s, background .12s, border-color .12s}
+  .pl:hover{background:rgba(255,255,255,.2);transform:scale(1.06)}
+  .pl.here{border-color:#ffd23f;background:rgba(255,210,63,.22)}
+  .pl canvas{width:78px;height:78px}
+  .pl.nudge{animation:nudge 1.3s ease-in-out infinite}
+  @keyframes nudge{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+
+  /* action buttons */
+  #actions{position:fixed;right:22px;bottom:150px;z-index:10;display:flex;flex-direction:column;gap:14px;align-items:center}
+  #actions.hidden{transform:translateX(30px)}
+  #jump{font:700 30px 'Fredoka',sans-serif;letter-spacing:2px;color:#fff;width:150px;height:150px;border-radius:50%;
+    border:4px solid #fff;cursor:pointer;background:radial-gradient(circle at 40% 35%,#6fd0ff,#2f6fe0);
+    box-shadow:0 8px 0 #1b3f8f,0 12px 26px rgba(0,0,0,.3);display:flex;flex-direction:column;align-items:center;justify-content:center}
+  #jump span{font-size:46px;line-height:1}
+  #jump:active{transform:translateY(5px);box-shadow:0 3px 0 #1b3f8f}
+  #jump.nudge{animation:pulse 1.4s ease-in-out infinite}
+  @keyframes pulse{0%,100%{scale:1}50%{scale:1.08}}
+  #temp{font:600 18px 'Fredoka',sans-serif;color:#fff;width:110px;height:96px;border-radius:24px;border:3px solid rgba(255,255,255,.7);
+    cursor:pointer;background:rgba(18,24,56,.72);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+  #temp span{font-size:40px;line-height:1}
+  #temp:hover{background:rgba(60,70,140,.85)}
+
+  /* thermometer */
+  #thermo{position:fixed;right:190px;bottom:150px;z-index:12;padding:14px 18px;display:flex;gap:14px;align-items:center}
+  #thermo .tube{position:relative;width:26px;height:190px;border-radius:13px;background:#eef2ff;border:3px solid #fff;overflow:hidden}
+  #thermo .fill{position:absolute;left:0;right:0;bottom:0;height:50%;transition:height 1.2s ease-out, background 1.2s}
+  #thermo .face{font-size:84px;line-height:1}
+  #thermo .marks{display:flex;flex-direction:column;justify-content:space-between;height:190px;font-size:26px}
+
+  /* predict overlay */
+  #predict{position:fixed;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center;padding-bottom:30px}
+  #predict .box{padding:18px 26px 20px;text-align:center}
+  #predict h2{margin:0 0 12px;font-size:30px}
+  #predict .choices{display:flex;gap:14px;justify-content:center}
+  #predict .choice{width:130px;height:150px;border-radius:20px;border:3px solid rgba(255,255,255,.25);background:rgba(255,255,255,.12);
+    color:#fff;cursor:pointer;font:600 20px 'Fredoka',sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+  #predict .choice svg{width:90px;height:96px}
+  #predict .choice:hover{background:rgba(255,255,255,.25);transform:scale(1.06)}
+  #predict .skip{margin-top:14px;font:600 18px 'Fredoka',sans-serif;color:#fff;background:none;border:2px solid rgba(255,255,255,.5);
+    border-radius:999px;padding:8px 22px;cursor:pointer}
+
+  #bubble{position:fixed;left:50%;top:96px;transform:translateX(-50%);z-index:25;max-width:min(760px,80vw);text-align:center;
+    font-size:28px;font-weight:600;padding:12px 26px;pointer-events:none;opacity:0;transition:opacity .3s}
+  #bubble.show{opacity:1}
+
+  #fader{position:fixed;inset:0;z-index:28;background:#fff;opacity:0;pointer-events:none}
+
+  /* session end */
+  #done{position:fixed;inset:0;z-index:35;display:flex;align-items:center;justify-content:center;background:rgba(8,10,30,.55)}
+  #done .box{padding:28px 36px;text-align:center;max-width:580px}
+  #done h2{margin:0 0 8px;font-size:34px}
+  #done p{margin:0 0 18px;font-size:22px;opacity:.9}
+  .bigbtn{font:700 22px 'Fredoka',sans-serif;color:#fff;padding:12px 26px;border-radius:999px;border:3px solid #fff;cursor:pointer;
+    background:#2f6fe0;margin:0 6px;text-decoration:none;display:inline-block}
+  .bigbtn.alt{background:transparent}
+
+  #fps{position:fixed;bottom:10px;right:12px;z-index:50;display:none;font:13px monospace;padding:4px 8px;border-radius:6px;
+    background:rgba(0,0,0,.55);color:#bfffbf}
+  #toast{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);z-index:50;opacity:0;transition:opacity .3s;font-size:14px;
+    padding:6px 14px;border-radius:8px;background:rgba(0,0,0,.6);pointer-events:none}
+  #loading{position:fixed;inset:0;z-index:200;background:#8fd3ff;display:flex;align-items:center;justify-content:center;
+    font-size:34px;font-weight:700;transition:opacity .5s}
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+} }
+</script>
+<script src="speak.js"></script>
+<script src="parent-card.js"></script>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="title">PLANET HOP<small>FLY · LOOK · JUMP</small></div>
+<div id="topbar"><a id="back" href="index.html">← ARCADE</a></div>
+<div id="passport" class="panel"></div>
+
+<div id="planets" class="panel fade"></div>
+
+<div id="actions" class="fade">
+  <button id="jump" title="Jump"><span>🧑‍🚀</span>JUMP</button>
+  <button id="temp" title="Hot or cold?"><span>🌡️</span>hot · cold</button>
+</div>
+
+<div id="thermo" class="panel hidden fade">
+  <div class="marks"><span>🔥</span><span>🙂</span><span>❄️</span></div>
+  <div class="tube"><div class="fill"></div></div>
+  <div class="face">🙂</div>
+</div>
+
+<div id="predict" class="hidden fade"><div class="box panel">
+  <h2>Will you jump higher or lower than on Earth? 🤔</h2>
+  <div class="choices"></div>
+  <button class="skip">Let's see!</button>
+</div></div>
+
+<div id="bubble" class="panel"></div>
+<div id="fader"></div>
+
+<div id="done" class="hidden fade"><div class="box panel">
+  <h2>Welcome home, astronaut! 🏠</h2>
+  <p>Now let's do slow Moon jumps in the living room! And tonight, let's look for the Moon in the sky.</p>
+  <button class="bigbtn" id="more">Keep exploring</button>
+  <a class="bigbtn alt" href="index.html">Arcade</a>
+</div></div>
+
+<div id="fps"></div>
+<div id="toast"></div>
+<div id="loading">🪐 Getting ready to fly…</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* =========================================================
+   Planet Hop: fly to the Moon, Mars, Jupiter and Saturn.
+   On each one: what is it like here? Guess, then jump, and
+   compare with the Earth jump. No fail states, no score.
+   ========================================================= */
+
+const $ = id => document.getElementById(id);
+const Speak = window.Speak;
+const voice = { id: 0, on: false, until: 0 };
+const say = (t) => {
+  const id = ++voice.id; voice.on = true; voice.until = performance.now() + 1500 + t.length * 85;
+  return Speak.speak(t).then(() => { if (voice.id === id) voice.on = false; });
+};
+const talking = () => voice.on && performance.now() < voice.until;
+
+// ---------- the science ----------
+/* Every jump starts with the same push, so the height only depends on gravity:
+   height ∝ 1 / gravity. Earth jump = 1.2 units (the astronaut is ~1.9 tall) and lasts 0.8 s.
+   Gravity relative to Earth: Moon 0.166, Mars 0.38, Jupiter 2.53, Saturn 1.065. */
+const EARTH_JUMP = 1.2, EARTH_G = 15;
+const JUMP_V = Math.sqrt(2 * EARTH_G * EARTH_JUMP);
+
+const PLACES = {
+  earth: {
+    name: 'Earth', g: 1, sky: 0x8fd3ff, fog: [0x8fd3ff, 60, 220], temp: 0.55, face: '🙂',
+    hello: "This is Earth, our home! There is air to breathe, water, and trees.",
+    back: "We're home on Earth!",
+    tempLine: "Earth is just right. Not too hot, and not too cold.",
+  },
+  moon: {
+    name: 'Moon', g: 0.166, sky: 0x05060f, fog: [0x05060f, 120, 320], temp: 0.5, face: '🥵🥶', split: true,
+    hello: "We're on the Moon! It's grey and dusty, with big round holes called craters. Look, there's Earth in the sky!",
+    back: "Back on the Moon!",
+    tempLine: "On the Moon it's boiling hot in the sunshine, and freezing cold in the shade!",
+    result: "Whoa! So high, and so slow! Much higher than on Earth!",
+    why: "The Moon is small, so it pulls you down very gently. That pull is called gravity!",
+    hop: ['Boing!', 'Up, up, up!', 'So floaty!', 'Moon jump!'],
+  },
+  mars: {
+    name: 'Mars', g: 0.38, sky: 0xe3b08a, fog: [0xe3b08a, 50, 200], temp: 0.12, face: '🥶',
+    hello: "We're on Mars, the red planet! It's red and dusty and rocky. Can you see the red sand?",
+    back: "Back on Mars!",
+    tempLine: "Brrr! Mars is very, very cold. Colder than snow in winter!",
+    result: "Wow! Higher than on Earth!",
+    why: "Mars is smaller than Earth, so it doesn't pull you down as much. That's gravity!",
+    hop: ['Boing!', 'Up you go!', 'Mars jump!'],
+  },
+  jupiter: {
+    name: 'Jupiter', g: 2.53, sky: 0x6a4a3a, fog: [0x9a7458, 40, 170], temp: 0.06, face: '🥶', gas: true,
+    hello: "This is Jupiter, the biggest planet of all! It's made of clouds, so there's no ground. We're standing on our space platform.",
+    back: "Back on Jupiter!",
+    tempLine: "Brrr! Jupiter is freezing cold!",
+    result: "Oof! Just a tiny hop! Lower than on Earth!",
+    why: "Jupiter is so big, it pulls you down really hard. That's gravity!",
+    hop: ['Oof!', 'Tiny hop!', 'So heavy!'],
+  },
+  saturn: {
+    name: 'Saturn', g: 1.065, sky: 0x101830, fog: [0x2a3150, 40, 200], temp: 0.03, face: '🥶', gas: true,
+    hello: "This is Saturn! Look at its beautiful rings. They're made of ice and rock. Saturn has no ground either, so we're on our platform.",
+    back: "Back on Saturn!",
+    tempLine: "Brrr! Saturn is even colder than Jupiter, because it's farther away from the Sun.",
+    result: "About the same as on Earth!",
+    why: "Saturn is huge, but it's light and fluffy, so it pulls you down about the same as Earth. Surprise!",
+    hop: ['Hop!', 'Just like Earth!', 'Boing!'],
+  },
+};
+const ORDER = ['earth', 'moon', 'mars', 'jupiter', 'saturn'];
+const jumpHeight = key => EARTH_JUMP / PLACES[key].g;
+const kindOf = key => { const r = 1 / PLACES[key].g; return r > 1.3 ? 'higher' : r < 0.75 ? 'lower' : 'same'; };
+
+// ---------- helpers ----------
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const lambert = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+// ---------- renderer ----------
+const canvas = $('game');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+/* Quality, same approach as Rocket Lab / Gap Jumper. The Mac mini (Intel Iris 5100) starts on LOW.
+   Q cycles levels by hand (saved), Shift+A goes back to automatic, F shows the fps.
+   No shadow maps: a soft blob under the astronaut shows the jump height for free. */
+const QUALITY = {
+  low:    { label: 'LOW',    pr: 1,    stars: 0.6 },
+  medium: { label: 'MEDIUM', pr: 1.25, stars: 1 },
+  high:   { label: 'HIGH',   pr: 1.5,  stars: 1.4 },
+};
+const LEVELS = ['low', 'medium', 'high'];
+function detectQuality() {
+  const saved = localStorage.getItem('planethop.quality');
+  if (saved && QUALITY[saved]) return { name: saved, manual: true };
+  const gl = renderer.getContext();
+  const ext = gl.getExtension('WEBGL_debug_renderer_info');
+  const gpu = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+  return { name: /intel|swiftshader|llvmpipe/i.test(gpu) ? 'low' : 'medium', manual: false, gpu };
+}
+const detected = detectQuality();
+let qName = detected.name, Q = QUALITY[qName], qManual = detected.manual;
+renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pr));
+
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 3000);
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+function applyQuality(name, why) {
+  qName = name; Q = QUALITY[name];
+  renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pr)); renderer.setSize(innerWidth, innerHeight);
+  perf.since = performance.now();
+  toast(`Quality: ${Q.label}${why ? ' (' + why + ')' : ''}`);
+}
+
+// ---------- canvas textures ----------
+function canvasTex(w, h, draw, repeat) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat, repeat); }
+  t.anisotropy = 4; t.userData.canvas = c; return t;
+}
+function blobs(g, w, h, n, colors, rMin, rMax, alpha = 1) {
+  for (let i = 0; i < n; i++) {
+    g.globalAlpha = alpha * rand(0.4, 1); g.fillStyle = pick(colors);
+    g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, rand(rMin, rMax), rand(rMin, rMax) * rand(0.5, 1), rand(0, 3), 0, Math.PI * 2); g.fill();
+  }
+  g.globalAlpha = 1;
+}
+function craters(g, w, h, n, rMin, rMax) {
+  for (let i = 0; i < n; i++) {
+    const x = Math.random() * w, y = Math.random() * h, r = rand(rMin, rMax);
+    g.fillStyle = 'rgba(70,70,80,.35)'; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(235,235,240,.35)'; g.lineWidth = Math.max(1, r * 0.15);
+    g.beginPath(); g.arc(x - r * 0.08, y - r * 0.08, r, Math.PI * 0.9, Math.PI * 1.9); g.stroke();
+  }
+}
+// planet surface maps (for the spheres in space and the buttons)
+const SPHERE_TEX = {
+  earth: canvasTex(256, 128, (g, w, h) => {
+    g.fillStyle = '#2f7fd6'; g.fillRect(0, 0, w, h);
+    blobs(g, w, h, 16, ['#3aa04a', '#4fb85a', '#2f8f3a'], 10, 30);
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, 8); g.fillRect(0, h - 8, w, 8);
+    blobs(g, w, h, 18, ['#ffffff'], 6, 18, 0.55);
+  }),
+  moon: canvasTex(256, 128, (g, w, h) => {
+    g.fillStyle = '#c9c9c9'; g.fillRect(0, 0, w, h);
+    blobs(g, w, h, 8, ['#a9a9ad'], 14, 30, 0.6); craters(g, w, h, 40, 2, 9);
+  }),
+  mars: canvasTex(256, 128, (g, w, h) => {
+    g.fillStyle = '#c8552e'; g.fillRect(0, 0, w, h);
+    blobs(g, w, h, 18, ['#9c3b1f', '#e07a45', '#a84826'], 8, 26, 0.7);
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, 7); g.fillRect(0, h - 5, w, 5);
+  }),
+  jupiter: canvasTex(256, 128, (g, w, h) => {
+    const bands = ['#e8d6b9', '#c9905e', '#f1e3c8', '#b5774a', '#ead2ae', '#c48a58', '#f3e6cf', '#a96d44', '#e5cfa9'];
+    for (let i = 0; i < bands.length; i++) { g.fillStyle = bands[i]; g.fillRect(0, i * h / bands.length, w, h / bands.length + 1); }
+    g.fillStyle = '#c0442c'; g.beginPath(); g.ellipse(170, 84, 18, 9, 0, 0, Math.PI * 2); g.fill();
+  }),
+  saturn: canvasTex(256, 128, (g, w, h) => {
+    const bands = ['#efe0b8', '#dcc48f', '#f3e8c6', '#d2b57d', '#efdfb3', '#e2cc9b', '#f5ebcb'];
+    for (let i = 0; i < bands.length; i++) { g.fillStyle = bands[i]; g.fillRect(0, i * h / bands.length, w, h / bands.length + 1); }
+  }),
+};
+function ringTex() {
+  return canvasTex(256, 8, (g, w) => {
+    for (let x = 0; x < w; x++) {
+      const a = (x < 30 ? 0 : 0.35 + 0.5 * Math.abs(Math.sin(x * 0.17)) * (x > 150 && x < 165 ? 0.1 : 1));
+      g.fillStyle = `rgba(${220 + (x % 7) * 4},${200 + (x % 5) * 6},${160 + (x % 3) * 10},${a})`; g.fillRect(x, 0, 1, 8);
+    }
+  });
+}
+// a ring whose texture runs from the inner edge to the outer edge
+function makeRing(inner, outer, opacity = 1) {
+  const geo = new THREE.RingGeometry(inner, outer, 96, 1);
+  const pos = geo.attributes.position, uv = geo.attributes.uv, v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i); uv.setXY(i, (v.length() - inner) / (outer - inner), 0.5); }
+  return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: ringTex(), transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false, fog: false }));
+}
+function makePlanetSphere(key, r, seg = 40) {
+  const mat = new THREE.MeshLambertMaterial({ map: SPHERE_TEX[key], fog: false, emissive: 0x151515 });
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, seg, seg / 2), mat);
+  if (key === 'saturn') { const ring = makeRing(r * 1.3, r * 2.25); ring.rotation.x = -Math.PI / 2 + 0.4; m.add(ring); }
+  return m;
+}
+
+// planet pictures for buttons and stamps, drawn from the same maps
+function drawPlanetIcon(c, key) {
+  const g = c.getContext('2d'), s = c.width, R = key === 'saturn' ? s * 0.3 : s * 0.42, cx = s / 2, cy = s / 2;
+  g.clearRect(0, 0, s, s);
+  const ring = (front) => {
+    g.save(); g.translate(cx, cy); g.rotate(-0.35);
+    g.strokeStyle = '#e8d29c'; g.lineWidth = s * 0.06;
+    g.beginPath(); g.ellipse(0, 0, R * 1.6, R * 0.42, 0, front ? 0 : Math.PI, front ? Math.PI : Math.PI * 2); g.stroke();
+    g.restore();
+  };
+  if (key === 'saturn') ring(false);
+  g.save(); g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.clip();
+  const src = SPHERE_TEX[key].userData.canvas;
+  g.drawImage(src, 0, 0, src.width / 2, src.height, cx - R, cy - R, R * 2, R * 2);
+  const sh = g.createRadialGradient(cx - R * 0.4, cy - R * 0.4, R * 0.1, cx, cy, R * 1.05);
+  sh.addColorStop(0, 'rgba(255,255,255,.35)'); sh.addColorStop(0.55, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.55)');
+  g.fillStyle = sh; g.fillRect(0, 0, s, s); g.restore();
+  if (key === 'saturn') ring(true);
+}
+function iconCanvas(key, size) { const c = document.createElement('canvas'); c.width = c.height = size; drawPlanetIcon(c, key); return c; }
+
+// ---------- shared pieces ----------
+function makeStars(n, rMin, rMax, size = 2) {
+  const geo = new THREE.BufferGeometry(), p = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const v = new THREE.Vector3().randomDirection(); if (v.y < -0.1) v.y = -v.y;
+    v.multiplyScalar(rand(rMin, rMax)); p.set([v.x, v.y, v.z], i * 3);
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  return new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size, sizeAttenuation: false, fog: false, depthWrite: false }));
+}
+function makeRocket() {
+  const r = new THREE.Group();
+  const white = lambert(0xf4f4f4), red = lambert(0xe63946), dark = lambert(0x3a3e48);
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 3.4, 24), white); body.position.y = 2.4; r.add(body);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.77, 0.77, 0.4, 24), red); band.position.y = 1.2; r.add(band);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.6, 24), red); nose.position.y = 4.9; r.add(nose);
+  const eng = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.5, 0.7, 16), dark); eng.position.y = 0.35; r.add(eng);
+  const win = new THREE.Mesh(new THREE.CircleGeometry(0.3, 20), new THREE.MeshLambertMaterial({ color: 0x9fdcff, emissive: 0x1d4f7a })); win.position.set(0, 3.2, 0.76); r.add(win);
+  const fs = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(0.9, -0.5), new THREE.Vector2(0.9, 0.1), new THREE.Vector2(0, 1.5)]);
+  const fg = new THREE.ExtrudeGeometry(fs, { depth: 0.1, bevelEnabled: false }); fg.translate(0, 0, -0.05);
+  for (let k = 0; k < 3; k++) {
+    const p = new THREE.Group(); p.rotation.y = k * Math.PI * 2 / 3 + Math.PI / 2;
+    const f = new THREE.Mesh(fg, red); f.position.set(0.68, 0.7, 0); p.add(f); r.add(p);
+  }
+  return r;
+}
+
+// the astronaut: big helmet, gold visor, backpack. Feet at y = 0.
+function makeAstronaut() {
+  const a = new THREE.Group(), suit = lambert(0xf7f7f7), grey = lambert(0xb8bfcc), orange = lambert(0xff8a3d);
+  const body = new THREE.Group(); a.add(body);
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.45, 6, 16), suit); torso.position.y = 0.95; body.add(torso);
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.1, 18), grey); belt.position.y = 0.72; body.add(belt);
+  const badge = new THREE.Mesh(new THREE.CircleGeometry(0.11, 16), new THREE.MeshLambertMaterial({ color: 0x2f6fe0 })); badge.position.set(0.17, 1.12, 0.415); body.add(badge);
+  const pack = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.78, 0.3), grey); pack.position.set(0, 1.05, -0.45); body.add(pack);
+  const head = new THREE.Group(); head.position.y = 1.62; body.add(head);
+  head.add(new THREE.Mesh(new THREE.SphereGeometry(0.46, 24, 16), suit));
+  const visor = new THREE.Mesh(new THREE.SphereGeometry(0.4, 24, 16, Math.PI * 0.08, Math.PI * 0.84, Math.PI * 0.26, Math.PI * 0.42),
+    new THREE.MeshStandardMaterial({ color: 0xffb02e, metalness: 0.6, roughness: 0.2, emissive: 0x4a2a00 }));
+  visor.position.z = 0.1; head.add(visor);
+  const shine = new THREE.Mesh(new THREE.CircleGeometry(0.07, 12), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  shine.position.set(-0.14, 0.12, 0.47); head.add(shine);
+  const limb = (r, len) => new THREE.CapsuleGeometry(r, len, 4, 10);
+  const mkArm = s => { const p = new THREE.Group(); p.position.set(s * 0.5, 1.22, 0); const m = new THREE.Mesh(limb(0.13, 0.42), suit); m.position.y = -0.28; p.add(m);
+    const glove = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), orange); glove.position.y = -0.58; p.add(glove); body.add(p); return p; };
+  const mkLeg = s => { const p = new THREE.Group(); p.position.set(s * 0.2, 0.62, 0); const m = new THREE.Mesh(limb(0.15, 0.3), suit); m.position.y = -0.25; p.add(m);
+    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.38), grey); boot.position.set(0, -0.54, 0.05); p.add(boot); a.add(p); return p; };
+  a.userData = { body, head, armL: mkArm(-1), armR: mkArm(1), legL: mkLeg(-1), legR: mkLeg(1) };
+  return a;
+}
+const shadowTex = canvasTex(64, 64, (g) => {
+  const gr = g.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(0,0,0,.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+});
+// a label floating in 3D (emoji / short text)
+function makeLabel(text, bg) {
+  const tex = canvasTex(256, 96, (g, w, h) => {
+    if (bg) { g.fillStyle = bg; g.beginPath(); g.roundRect(4, 8, w - 8, h - 16, 30); g.fill(); }
+    g.font = '600 52px Fredoka, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff';
+    g.fillText(text, w / 2, h / 2 + 2);
+  });
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, fog: false }));
+  s.scale.set(2.0, 0.75, 1); s.renderOrder = 10; return s;
+}
+
+// ---------- the places (one scene each, built when first visited) ----------
+const ASTRO_X = 0, RULER_X = 1.5;
+function buildPlace(key) {
+  const P = PLACES[key], scene = new THREE.Scene();
+  scene.background = new THREE.Color(P.sky);
+  scene.fog = new THREE.Fog(...P.fog);
+  const sunDir = new THREE.Vector3(30, 50, 40);
+  scene.add(new THREE.HemisphereLight(key === 'earth' ? 0xdff2ff : 0xffffff, key === 'earth' ? 0x557a3a : 0x333333, key === 'moon' ? 0.7 : 1.3));
+  const sun = new THREE.DirectionalLight(0xfff1dc, key === 'moon' ? 2.8 : key === 'saturn' ? 1.6 : 2.2); sun.position.copy(sunDir); scene.add(sun);
+  const props = [];
+
+  if (!P.gas) {
+    const groundTex = {
+      earth: canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#6cc04a'; g.fillRect(0, 0, w, h); blobs(g, w, h, 60, ['#5fb240', '#78c956', '#64b844'], 6, 22); }, 30),
+      moon: canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#b4b4b8'; g.fillRect(0, 0, w, h); blobs(g, w, h, 40, ['#a3a3a8', '#c3c3c7'], 6, 24); craters(g, w, h, 30, 3, 14); }, 25),
+      mars: canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#c2643a'; g.fillRect(0, 0, w, h); blobs(g, w, h, 60, ['#b25530', '#d0774a', '#a94c2a'], 6, 24); }, 25),
+    }[key];
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(400, 48), new THREE.MeshLambertMaterial({ map: groundTex }));
+    ground.rotation.x = -Math.PI / 2; scene.add(ground);
+  }
+
+  if (key === 'earth') {
+    const tree = (h, x, z) => {
+      const t = new THREE.Group();
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(h * 0.05, h * 0.07, h * 0.35, 8), lambert(0x8a5a32)); trunk.position.y = h * 0.175; t.add(trunk);
+      for (let i = 0; i < 3; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(h * (0.3 - i * 0.06), h * 0.38, 10), lambert(0x2f8f3a)); c.position.y = h * (0.42 + i * 0.2); t.add(c); }
+      t.position.set(x, 0, z); scene.add(t);
+    };
+    for (let i = 0; i < 16; i++) { const a = rand(Math.PI * 1.08, Math.PI * 1.92), r = rand(14, 60); tree(rand(4, 8), Math.cos(a) * r, Math.sin(a) * r - 4); }
+    const house = new THREE.Group();
+    const walls = new THREE.Mesh(new THREE.BoxGeometry(4, 3, 3.4), lambert(0xfff3d6)); walls.position.y = 1.5; house.add(walls);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(3.3, 2, 4), lambert(0xc0392b)); roof.position.y = 4; roof.rotation.y = Math.PI / 4; house.add(roof);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.6, 0.1), lambert(0x6b4226)); door.position.set(0, 0.8, 1.72); house.add(door);
+    house.position.set(-9, 0, -8); house.rotation.y = 0.4; scene.add(house);
+    const cloudMat = lambert(0xffffff, { flatShading: true }), puff = new THREE.IcosahedronGeometry(1, 1);
+    for (let i = 0; i < 9; i++) {
+      const c = new THREE.Group();
+      for (let k = 0; k < 4; k++) { const p = new THREE.Mesh(puff, cloudMat); p.position.set((k - 1.5) * 1.6, rand(-.3, .5), rand(-.5, .5)); p.scale.setScalar(rand(1.3, 2)); c.add(p); }
+      c.position.set(rand(-60, 60), rand(18, 30), rand(-90, -40)); scene.add(c); props.push({ obj: c, drift: rand(0.4, 0.9) });
+    }
+    const sunBall = new THREE.Mesh(new THREE.SphereGeometry(6, 20, 12), new THREE.MeshBasicMaterial({ color: 0xfff3a0, fog: false }));
+    sunBall.position.set(70, 70, -160); scene.add(sunBall);
+  }
+
+  if (key === 'moon' || key === 'mars') {
+    const rockMat = lambert(key === 'moon' ? 0x9c9ca2 : 0x8e3f22, { flatShading: true });
+    for (let i = 0; i < 26; i++) {
+      const a = rand(Math.PI * 1.02, Math.PI * 1.98), r = rand(6, 70);
+      const m = new THREE.Mesh(new THREE.DodecahedronGeometry(rand(0.3, 1.6), 0), rockMat);
+      m.position.set(Math.cos(a) * r, 0.1, Math.sin(a) * r); m.rotation.set(rand(0, 3), rand(0, 3), 0); m.scale.y = rand(0.5, 0.9); scene.add(m);
+    }
+    if (key === 'moon') {
+      const rimMat = lambert(0xc4c4c8);
+      for (const [x, z, r] of [[-8, -10, 3], [12, -18, 5], [-22, -30, 7], [6, -6, 1.6], [28, -40, 9]]) {
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(r, r * 0.16, 6, 28), rimMat); rim.rotation.x = -Math.PI / 2; rim.scale.z = 0.5; rim.position.set(x, 0, z); scene.add(rim);
+        const pit = new THREE.Mesh(new THREE.CircleGeometry(r, 28), lambert(0x8e8e94)); pit.rotation.x = -Math.PI / 2; pit.position.set(x, 0.02, z); scene.add(pit);
+      }
+      scene.add(makeStars(Math.round(900 * Q.stars), 500, 700));
+      const earth = makePlanetSphere('earth', 9); earth.position.set(-30, 40, -120); scene.add(earth); props.push({ obj: earth, spin: 0.05 });
+      // flag from an earlier visit
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3, 8), lambert(0xdddddd)); pole.position.set(-5, 1.5, -3); scene.add(pole);
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.9), new THREE.MeshLambertMaterial({ color: 0x2f6fe0, side: THREE.DoubleSide })); flag.position.set(-4.3, 2.5, -3); scene.add(flag);
+    } else {
+      // pale sun, small and far: Mars is farther from the Sun than Earth
+      const s = new THREE.Mesh(new THREE.SphereGeometry(3, 16, 10), new THREE.MeshBasicMaterial({ color: 0xfff6e0, fog: false })); s.position.set(60, 60, -170); scene.add(s);
+      for (const [x, z, s2] of [[-40, -70, 1], [30, -90, 1.4], [-80, -120, 1.8]]) { // dusty hills
+        const h = new THREE.Mesh(new THREE.SphereGeometry(20, 14, 8), lambert(0xb85a33)); h.scale.set(s2, 0.35 * s2, s2); h.position.set(x, 0, z); scene.add(h);
+      }
+    }
+  }
+
+  if (P.gas) {
+    // the cloud tops far below, and the platform we stand on
+    const bands = key === 'jupiter'
+      ? ['#e8d6b9', '#c9905e', '#f1e3c8', '#b5774a', '#ead2ae', '#c48a58']
+      : ['#efe0b8', '#dcc48f', '#f3e8c6', '#d2b57d', '#efdfb3'];
+    const cloudTex = canvasTex(256, 256, (g, w, h) => {
+      for (let i = 0; i < 16; i++) { g.fillStyle = bands[i % bands.length]; g.fillRect(0, i * h / 16, w, h / 16 + 1); }
+      blobs(g, w, h, 40, bands, 6, 20, 0.6);
+      if (key === 'jupiter') { g.fillStyle = '#c0442c'; g.beginPath(); g.ellipse(160, 120, 30, 14, 0, 0, Math.PI * 2); g.fill(); }
+    }, 4);
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshLambertMaterial({ map: cloudTex }));
+    sea.rotation.x = -Math.PI / 2; sea.position.y = -26; scene.add(sea); props.push({ obj: sea, flow: key === 'jupiter' ? 0.004 : 0.002 });
+    const deck = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 6.5, 0.6, 40), lambert(0x9aa1ad)); deck.position.y = -0.3; scene.add(deck);
+    const edge = new THREE.Mesh(new THREE.TorusGeometry(7.5, 0.12, 6, 48), lambert(0xffd23f)); edge.rotation.x = Math.PI / 2; scene.add(edge);
+    const under = new THREE.Mesh(new THREE.ConeGeometry(6.5, 4, 24), lambert(0x6c7380)); under.rotation.x = Math.PI; under.position.y = -2.6; scene.add(under);
+    for (let i = 0; i < 18; i++) {
+      const a = i / 18 * Math.PI * 2; if (Math.sin(a) > 0.55) continue;   // gap at the front, for the camera
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1, 6), lambert(0xd0d4db)); post.position.set(Math.cos(a) * 7.2, 0.5, Math.sin(a) * 7.2); scene.add(post);
+    }
+    const lightBall = new THREE.Mesh(new THREE.SphereGeometry(0.25, 10, 8), new THREE.MeshBasicMaterial({ color: 0x7dffb0 })); lightBall.position.set(-6.6, 0.5, -2); scene.add(lightBall);
+    props.push({ obj: lightBall, blink: true });
+    scene.add(makeStars(Math.round(600 * Q.stars), 500, 700));
+    if (key === 'jupiter') {
+      // two of Jupiter's moons in the sky
+      const io = new THREE.Mesh(new THREE.SphereGeometry(3, 20, 12), lambert(0xe8d36a, { fog: false })); io.position.set(-50, 45, -160); scene.add(io);
+      const eu = new THREE.Mesh(new THREE.SphereGeometry(2.2, 20, 12), lambert(0xd8d2c4, { fog: false })); eu.position.set(45, 30, -170); scene.add(eu);
+    } else {
+      // the rings, as a huge arc across the sky
+      const ring = makeRing(160, 300, 0.95); ring.rotation.x = -Math.PI / 2 + 0.22; ring.rotation.z = 0.25; ring.position.set(0, -40, -40); scene.add(ring);
+      const s = new THREE.Mesh(new THREE.SphereGeometry(1.5, 12, 8), new THREE.MeshBasicMaterial({ color: 0xfff6e0, fog: false })); s.position.set(70, 50, -200); scene.add(s);
+    }
+  }
+
+  // parked rocket
+  const rocket = makeRocket(); rocket.position.set(-4.2, 0, -1.5); rocket.rotation.y = 0.5; scene.add(rocket);
+
+  // astronaut + soft shadow
+  const astro = makeAstronaut(); astro.position.set(ASTRO_X, 0, 0); scene.add(astro);
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
+  shadow.rotation.x = -Math.PI / 2; shadow.position.set(ASTRO_X, 0.02, 0); scene.add(shadow);
+
+  // height ruler: a pole with the Earth jump mark and this place's best jump
+  const ruler = new THREE.Group(); ruler.position.set(RULER_X, 0, 0.2); scene.add(ruler);
+  const top = 8.6;
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, top, 8), lambert(0xffffff)); pole.position.y = top / 2; ruler.add(pole);
+  for (let y = 1; y < top; y++) { const t = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.04, 0.04), lambert(0xffffff)); t.position.y = y; ruler.add(t); }
+  const earthMark = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.09, 0.09), new THREE.MeshBasicMaterial({ color: 0x2bb673 }));
+  earthMark.position.y = EARTH_JUMP; earthMark.visible = false; ruler.add(earthMark);
+  const earthLabel = makeLabel('🌍 Earth', 'rgba(43,182,115,.9)'); earthLabel.position.set(1.4, EARTH_JUMP, 0); earthLabel.visible = false; ruler.add(earthLabel);
+  const hereMark = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.09, 0.09), new THREE.MeshBasicMaterial({ color: 0xffd23f }));
+  hereMark.visible = false; ruler.add(hereMark);
+  const hereLabel = key === 'earth' ? null : makeLabel(`${P.name}`, 'rgba(230,140,20,.92)');
+  if (hereLabel) { hereLabel.visible = false; ruler.add(hereLabel); }
+
+  // dust for landings
+  const dust = [];
+  const dustMat = new THREE.MeshBasicMaterial({ color: { earth: 0xb9a37a, moon: 0xd0d0d4, mars: 0xd88050 }[key] || 0xffffff, transparent: true, opacity: 0, depthWrite: false });
+  if (!P.gas) for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), dustMat.clone()); m.visible = false; scene.add(m); dust.push({ m, v: new THREE.Vector3(), life: 0 }); }
+
+  return { key, scene, astro, shadow, ruler, earthMark, earthLabel, hereMark, hereLabel, props, dust, best: 0 };
+}
+const places = {};
+const place = key => places[key] || (places[key] = buildPlace(key));
+
+// ---------- the trip between places ----------
+const space = new THREE.Scene();
+space.background = new THREE.Color(0x03040f);
+space.add(new THREE.HemisphereLight(0xffffff, 0x222244, 1.2));
+{ const d = new THREE.DirectionalLight(0xffffff, 2); d.position.set(-10, 8, 12); space.add(d); }
+const streak = new THREE.Group(); space.add(streak);
+{
+  const n = 500, geo = new THREE.BufferGeometry(), p = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) p.set([rand(-120, 120), rand(-40, 40), rand(-90, -5)], i * 3);
+  geo.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  streak.add(new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 2, sizeAttenuation: false })));
+}
+const flyer = makeRocket(); flyer.rotation.z = -Math.PI / 2; flyer.scale.setScalar(0.7); space.add(flyer);
+const flame = new THREE.Mesh(new THREE.ConeGeometry(0.45, 2.2, 16), new THREE.MeshBasicMaterial({ color: 0xffa53d, transparent: true, opacity: 0.9 }));
+flame.rotation.z = Math.PI / 2; flame.position.set(-1.1, 0, 0); space.add(flame);
+const flameCore = new THREE.Mesh(new THREE.ConeGeometry(0.25, 1.3, 12), new THREE.MeshBasicMaterial({ color: 0xfff3a8 }));
+flameCore.rotation.z = Math.PI / 2; flameCore.position.set(-0.65, 0, 0); space.add(flameCore);
+const travelSpheres = {};
+const travelSphere = key => {
+  if (!travelSpheres[key]) { const m = makePlanetSphere(key, 6); m.visible = false; space.add(m); travelSpheres[key] = m; }
+  return travelSpheres[key];
+};
+
+// ---------- sound effects (share the voice's AudioContext) ----------
+const AC = () => Speak.audio();
+function tone(f0, f1, dur, type = 'sine', vol = 0.18) {
+  try {
+    const ac = AC(); if (ac.state !== 'running') return;
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    o.connect(g); g.connect(ac.destination);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.start(t); o.stop(t + dur + 0.02);
+  } catch (e) {}
+}
+const blip = (f, d = 0.12) => tone(f, f, d, 'triangle', 0.16);
+function whoosh(dur = 4) {
+  try {
+    const ac = AC(); if (ac.state !== 'running') return;
+    const len = ac.sampleRate * dur, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    const src = ac.createBufferSource(); src.buffer = buf;
+    const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.8;
+    const g = ac.createGain(), t = ac.currentTime;
+    f.frequency.setValueAtTime(200, t); f.frequency.exponentialRampToValueAtTime(1400, t + dur * 0.5); f.frequency.exponentialRampToValueAtTime(250, t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.35, t + 0.6); g.gain.linearRampToValueAtTime(0, t + dur);
+    src.connect(f); f.connect(g); g.connect(ac.destination); src.start(t);
+  } catch (e) {}
+}
+
+// ---------- UI ----------
+function toast(text) { const t = $('toast'); t.textContent = text; t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.opacity = 0, 1800); }
+let bubbleTimer = 0;
+function bubble(text, secs = 4) { const b = $('bubble'); b.textContent = text; b.classList.add('show'); bubbleTimer = secs; }
+function show(el, on) { $(el).classList.toggle('hidden', !on); }
+
+const planetBtns = {};
+ORDER.forEach((key, i) => {
+  const b = document.createElement('button'); b.className = 'pl'; b.title = PLACES[key].name;
+  b.appendChild(iconCanvas(key, 156)); b.append(PLACES[key].name);
+  b.addEventListener('click', e => { e.stopPropagation(); goTo(key); });
+  $('planets').appendChild(b); planetBtns[key] = b;
+});
+const stamps = {};
+ORDER.forEach(key => { const c = iconCanvas(key, 92); c.className = 'stamp'; c.title = PLACES[key].name; $('passport').appendChild(c); stamps[key] = c; });
+
+// predict choices: little pictures of the jump next to the Earth line
+function jumpPic(kind) {
+  const y = kind === 'higher' ? 14 : kind === 'same' ? 44 : 66;
+  return `<svg viewBox="0 0 90 96"><line x1="4" y1="50" x2="86" y2="50" stroke="#2bb673" stroke-width="4" stroke-dasharray="6 5"/>
+    <text x="70" y="44" font-size="14">🌍</text>
+    <text x="45" y="${y + 18}" font-size="30" text-anchor="middle">🧑‍🚀</text>
+    <line x1="4" y1="92" x2="86" y2="92" stroke="#fff" stroke-width="3"/></svg>`;
+}
+const CHOICES = [['higher', 'higher'], ['same', 'the same'], ['lower', 'lower']];
+CHOICES.forEach(([k, label]) => {
+  const b = document.createElement('button'); b.className = 'choice';
+  b.innerHTML = jumpPic(k) + label; b.addEventListener('click', e => { e.stopPropagation(); makeGuess(k); });
+  document.querySelector('#predict .choices').appendChild(b);
+});
+document.querySelector('#predict .skip').addEventListener('click', e => { e.stopPropagation(); makeGuess(null); });
+
+$('jump').addEventListener('click', e => { e.stopPropagation(); jump(); });
+$('temp').addEventListener('click', e => { e.stopPropagation(); feelTemp(); });
+canvas.addEventListener('pointerdown', () => { if (S.mode === 'here') jump(); });
+$('more').addEventListener('click', () => show('done', false));
+
+// ---------- parent card ----------
+ParentCard.mount({
+  container: $('topbar'),
+  title: 'Planet Hop',
+  goal: 'Describing places, comparing them, and the idea that places are different from home.',
+  say: ['"What is it like here?"', '"Is it hot or cold?"', '"What colour is it?"', '"Could we live here? Why not?"', '"Which planet is your favourite? Why?"'],
+  focus: 'One feature per planet: its colour, hot or cold, or how high he jumps. Compare to home with the green 🌍 mark on the pole: "On Earth we jump this high, on the Moon… whoa!"',
+  keepGoing: ['"Pack" an imaginary bag for each planet.', 'Make up a creature that could live there.', 'Give him a mission: "Find the planet with rings!"'],
+  offScreen: 'Jump on Earth, then do slow "Moon jumps" in the living room. Look for the Moon (and maybe Venus) in the evening sky.',
+  words: ['planet', 'Moon', 'Mars', 'Jupiter', 'rings', 'hot', 'cold', 'far', 'near', 'gravity', 'jump'],
+  onOpen: () => { S.paused = true; Speak.stop(); },
+  onClose: () => { S.paused = false; },
+});
+
+// ---------- game state ----------
+const S = {
+  mode: 'here',        // here | intro | predict | travel
+  at: 'earth', to: null, t: 0, time: 0, paused: false,
+  guess: null, jumpsHere: 0, earthJumped: false, visited: new Set(), homeSaid: false,
+  // astronaut
+  ay: 0, vy: 0, air: false, crouch: 0, land: 0, ax: ASTRO_X, walk: 0, shiver: 0, apex: 0,
+  camY: 2.2,
+};
+window.__ph = { S, PLACES, get quality() { return qName; }, gpu: detected.gpu };
+let cur = place('earth');
+
+function setUI() {
+  const here = S.mode === 'here';
+  show('planets', here); show('actions', here); show('predict', S.mode === 'predict');
+  if (!here) show('thermo', false);
+  ORDER.forEach(k => planetBtns[k].classList.toggle('here', k === S.at));
+  const needEarthJump = S.at === 'earth' && !S.earthJumped;
+  $('jump').classList.toggle('nudge', needEarthJump || (S.at !== 'earth' && S.jumpsHere === 0));
+  const allSeen = ORDER.slice(1).every(k => S.visited.has(k));
+  ORDER.forEach(k => planetBtns[k].classList.toggle('nudge',
+    here && S.earthJumped && (k === 'earth' ? allSeen && S.at !== 'earth' : S.at === 'earth' && !S.visited.has(k) && S.jumpsHere > 0)));
+}
+function stamp(key) {
+  const s = stamps[key]; const fresh = !s.classList.contains('got');
+  s.classList.add('got'); if (fresh) { s.classList.remove('pop'); void s.offsetWidth; s.classList.add('pop'); }
+}
+
+function goTo(key) {
+  if (S.mode !== 'here' || S.air) return;
+  if (key === S.at) { blip(500); say(key === 'earth' ? "We're on Earth, our home!" : `We're on ${key === 'moon' ? 'the Moon' : PLACES[key].name} right now!`); return; }
+  S.to = key; S.mode = 'travel'; S.t = 0; S.arrived = false;
+  Speak.stop(); setUI(); whoosh(4.4); blip(700);
+  $('bubble').classList.remove('show'); bubbleTimer = 0; show('done', false);
+  ORDER.forEach(k => { if (travelSpheres[k]) travelSpheres[k].visible = false; });
+  travelSphere(key).visible = true;
+  say(key === 'earth' ? "Let's fly home to Earth!" : `Let's fly to ${key === 'moon' ? 'the Moon' : PLACES[key].name}!`);
+}
+const TRAVEL_T = 4.6;
+function arrive() {
+  const key = S.to, first = !S.visited.has(key) && key !== 'earth';
+  S.at = key; S.to = null; cur = place(key);
+  S.ay = 0; S.vy = 0; S.air = false; S.ax = ASTRO_X; S.jumpsHere = 0; S.guess = null; S.shiver = 0;
+  cur.astro.position.set(S.ax, 0, 0);
+  // the Earth mark shows on every other world once the Earth jump has been seen
+  cur.earthMark.visible = cur.earthLabel.visible = S.earthJumped;
+  if (key !== 'earth') { S.visited.add(key); }
+  stamp(key);
+  S.camY = 2.2; camera.position.set(1.2, 2.6, 11.5);
+  const P = PLACES[key];
+  if (key === 'earth') {
+    S.mode = 'here'; setUI();
+    const n = ORDER.slice(1).filter(k => S.visited.has(k)).length;
+    if (n >= 3 && !S.doneShown) {
+      S.doneShown = true;
+      say("Welcome home, astronaut! You visited so many planets. Now let's do slow Moon jumps in the living room!");
+      setTimeout(() => show('done', true), 1200);
+    } else say(P.back);
+    return;
+  }
+  bubble(first ? P.hello : P.back, 6);
+  S.mode = 'intro'; setUI();   // look around while the voice describes the place
+  S.t = 0; say(first ? P.hello : P.back);
+}
+function askGuess() {
+  S.mode = 'predict'; setUI();
+  say('Will you jump higher than on Earth, lower, or the same? Make a guess!');
+}
+function makeGuess(g) {
+  if (S.mode !== 'predict') return;
+  S.guess = g; blip(g === 'higher' ? 800 : g === 'lower' ? 400 : 600);
+  S.mode = 'here'; setUI();
+  say(g ? `You think ${g === 'same' ? "it will be the same" : 'you will jump ' + g}. Let's jump and see!` : "Let's jump and see!");
+}
+
+function jump() {
+  if (S.mode !== 'here' || S.air || S.crouch > 0) return;
+  S.crouch = 0.14; show('thermo', false);
+}
+function takeOff() {
+  const g = EARTH_G * PLACES[S.at].g;
+  S.vy = JUMP_V; S.air = true; S.apex = 0;
+  // the boing is slower and lower in weak gravity
+  const hang = 2 * JUMP_V / g;
+  tone(220, 220 + 500 / Math.sqrt(PLACES[S.at].g), Math.min(1.2, 0.2 + hang * 0.25), 'sine', 0.2);
+}
+function landed() {
+  const P = PLACES[S.at], key = S.at;
+  tone(160, 70, 0.18, 'sine', 0.3); S.land = 0.18;
+  puffDust();
+  S.jumpsHere++;
+  // mark the height reached on the pole
+  cur.best = Math.max(cur.best, S.apex);
+  if (key === 'earth') {
+    cur.earthMark.visible = cur.earthLabel.visible = true;
+    if (!S.earthJumped) {
+      S.earthJumped = true; setUI();
+      const l = "That's how high you jump on Earth! Look at the green mark. Now pick a planet, and let's fly!";
+      bubble(l, 5); say(l);
+    } else if (S.jumpsHere % 3 === 0) say(pick(['Earth jump!', 'Hop!', 'Boing!']));
+    return;
+  }
+  cur.hereMark.position.y = cur.best; cur.hereMark.visible = true;
+  if (cur.hereLabel) {   // beside the Earth label when the two marks are close, so they never overlap
+    const near = Math.abs(cur.best - EARTH_JUMP) < 0.9;
+    cur.hereLabel.position.set(near ? 3.5 : 1.4, near ? EARTH_JUMP : cur.best, 0); cur.hereLabel.visible = true;
+  }
+  if (S.jumpsHere === 1) {
+    let l = P.result;
+    if (S.guess) l += S.guess === kindOf(key) ? ' Just like you guessed!' : ' Surprise!';
+    l += ' Why do you think that happened?';
+    bubble(l, 6); say(l); setUI();
+  } else if (S.jumpsHere === 2) {
+    bubble(P.why, 6); say(P.why);
+    S.whyAt = S.time;
+  } else if (!talking()) {
+    const allSeen = ORDER.slice(1).every(k => S.visited.has(k));
+    if (allSeen && !S.homeSaid) { S.homeSaid = true; setUI(); const l = 'You visited every planet! When you are ready, fly home to Earth.'; bubble(l, 5); say(l); }
+    else if (Math.random() < 0.5) say(pick(P.hop));
+  }
+}
+function feelTemp() {
+  if (S.mode !== 'here') return;
+  const P = PLACES[S.at];
+  const th = $('thermo'), fill = th.querySelector('.fill');
+  show('thermo', true);
+  fill.style.height = '8%'; void fill.offsetHeight;
+  if (P.split) {   // the Moon: hot in the sun, cold in the shade
+    fill.style.background = 'linear-gradient(0deg,#4aa3ff,#ff4d2e)'; fill.style.height = '92%';
+  } else {
+    fill.style.background = P.temp > 0.4 ? 'linear-gradient(0deg,#4aa3ff,#5fd35f)' : '#4aa3ff';
+    fill.style.height = Math.round(P.temp * 100) + '%';
+  }
+  th.querySelector('.face').textContent = P.face;
+  blip(P.temp > 0.4 ? 660 : 300, 0.3);
+  S.shiver = P.temp < 0.2 ? 2.5 : 0;
+  bubble(P.tempLine, 5); say(P.tempLine);
+  clearTimeout(feelTemp.h); feelTemp.h = setTimeout(() => show('thermo', false), 7000);
+}
+
+function puffDust() {
+  if (!cur.dust.length) return;
+  const slow = Math.sqrt(PLACES[S.at].g);
+  cur.dust.forEach((d, i) => {
+    const a = i / cur.dust.length * Math.PI * 2;
+    d.m.position.set(S.ax + Math.cos(a) * 0.3, 0.1, Math.sin(a) * 0.3);
+    d.v.set(Math.cos(a) * rand(1, 2), rand(0.6, 1.6) / Math.max(0.5, slow), Math.sin(a) * rand(1, 2));
+    d.life = d.max = 0.6 / Math.max(0.35, slow); d.m.visible = true; d.m.scale.setScalar(1);
+  });
+}
+
+// ---------- keyboard ----------
+addEventListener('keydown', e => {
+  if (ParentCard.isOpen()) return;
+  if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'Enter') {
+    e.preventDefault();
+    if (!$('done').classList.contains('hidden')) { show('done', false); return; }
+    if (S.mode === 'predict') makeGuess(null); else jump();
+  }
+  else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { e.preventDefault(); keys[e.code] = true; }
+  else if (/^Digit[1-5]$/.test(e.code)) {
+    const i = +e.code.slice(5) - 1;
+    if (S.mode === 'predict') { if (i < 3) makeGuess(CHOICES[i][0]); } else goTo(ORDER[i]);
+  }
+  else if (e.code === 'KeyT') feelTemp();
+  else if (e.code === 'Escape') location.href = 'index.html';
+  else if (e.code === 'KeyQ') {
+    const next = LEVELS[(LEVELS.indexOf(qName) + 1) % LEVELS.length];
+    qManual = true; localStorage.setItem('planethop.quality', next); applyQuality(next);
+  }
+  else if (e.code === 'KeyA' && e.shiftKey) { qManual = false; localStorage.removeItem('planethop.quality'); applyQuality(detectQuality().name, 'auto'); }
+  else if (e.code === 'KeyF') { perf.show = !perf.show; $('fps').style.display = perf.show ? 'block' : 'none'; }
+});
+const keys = {};
+addEventListener('keyup', e => { keys[e.code] = false; });
+
+// ---------- simulation ----------
+const lookV = new THREE.Vector3(0.6, 2.2, 0), tmp = new THREE.Vector3();
+function updateAstronaut(dt) {
+  const A = cur.astro, U = A.userData, g = EARTH_G * PLACES[S.at].g;
+  // walk a few steps with the arrow keys
+  const dir = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
+  if (S.mode === 'here' && dir) { S.ax = clamp(S.ax + dir * dt * 2.2, -3, 0.6); S.walk += dt * 9; A.rotation.y = lerp(A.rotation.y, dir * 0.9, dt * 8); }
+  else { A.rotation.y = lerp(A.rotation.y, 0, dt * 4); S.walk = S.air ? S.walk : S.walk * 0.85; }
+
+  if (S.crouch > 0) { S.crouch -= dt; if (S.crouch <= 0) { S.crouch = 0; takeOff(); } }
+  if (S.air) {
+    S.vy -= g * dt; S.ay += S.vy * dt; S.apex = Math.max(S.apex, S.ay);
+    if (S.ay <= 0) { S.ay = 0; S.vy = 0; S.air = false; landed(); }
+  }
+  if (S.land > 0) S.land = Math.max(0, S.land - dt);
+  if (S.shiver > 0) S.shiver = Math.max(0, S.shiver - dt);
+
+  A.position.set(S.ax + (S.shiver > 0 ? Math.sin(S.time * 60) * 0.03 : 0), S.ay, 0);
+  // squash when crouching or landing, stretch on the way up
+  const squash = S.crouch > 0 ? 0.82 : S.land > 0 ? 1 - S.land * 1.1 : S.air ? 1 + clamp(S.vy / JUMP_V, 0, 1) * 0.08 : 1 + Math.sin(S.time * 2.2) * 0.012;
+  U.body.scale.set(1 / Math.sqrt(squash), squash, 1 / Math.sqrt(squash));
+  const up = S.air ? 1 : 0, sw = Math.sin(S.walk) * 0.6;
+  U.armL.rotation.z = lerp(U.armL.rotation.z, -up * 2.4 - 0.1, dt * 10);
+  U.armR.rotation.z = lerp(U.armR.rotation.z, up * 2.4 + 0.1, dt * 10);
+  U.armL.rotation.x = sw; U.armR.rotation.x = -sw;
+  U.legL.rotation.x = S.air ? -0.5 : -sw; U.legR.rotation.x = S.air ? 0.3 : sw;
+  U.head.rotation.z = Math.sin(S.time * 1.3) * 0.05;
+
+  cur.shadow.position.x = S.ax;
+  const k = 1 / (1 + S.ay * 0.35); cur.shadow.scale.setScalar(k); cur.shadow.material.opacity = k;
+
+  for (const d of cur.dust) {
+    if (d.life <= 0) { d.m.visible = false; continue; }
+    d.life -= dt; d.v.y -= g * 0.15 * dt; d.m.position.addScaledVector(d.v, dt);
+    const u = 1 - d.life / d.max; d.m.scale.setScalar(1 + u * 2); d.m.material.opacity = 0.7 * (1 - u);
+  }
+}
+function updateProps(dt) {
+  for (const p of cur.props) {
+    if (p.drift) { p.obj.position.x += dt * p.drift; if (p.obj.position.x > 70) p.obj.position.x = -70; }
+    if (p.spin) p.obj.rotation.y += dt * p.spin;
+    if (p.flow) p.obj.material.map.offset.x += dt * p.flow;
+    if (p.blink) p.obj.visible = Math.sin(S.time * 4) > -0.3;
+  }
+}
+function update(dt) {
+  S.t += dt; S.time += dt;
+  if (bubbleTimer > 0) { bubbleTimer -= dt; if (bubbleTimer <= 0) $('bubble').classList.remove('show'); }
+
+  if (S.mode === 'travel') {
+    const u = clamp(S.t / TRAVEL_T, 0, 1);
+    // stars stream past, the target planet grows ahead
+    streak.position.x = -((S.t * 60) % 120);
+    flyer.position.set(0, Math.sin(S.t * 3) * 0.25, 0); flyer.rotation.x = Math.sin(S.t * 2) * 0.15;
+    const fl = 0.85 + Math.random() * 0.3; flame.scale.set(1, fl, 1); flameCore.scale.set(1, fl, 1);
+    flame.position.y = flameCore.position.y = flyer.position.y;
+    const sph = travelSphere(S.to), e = easeInOut(u);
+    sph.position.set(lerp(140, 16, e), lerp(8, 1, e), lerp(-160, -14, e)); sph.rotation.y += dt * 0.2;
+    camera.position.set(-6 + u * 2, 2 + Math.sin(S.t) * 0.3, 10); camera.lookAt(4, 0.5, -2);
+    const fade = smooth(TRAVEL_T - 0.7, TRAVEL_T, S.t);
+    $('fader').style.opacity = fade;
+    if (S.t >= TRAVEL_T && !S.arrived) { S.arrived = true; arrive(); S.fadeIn = 0.8; }
+    return;
+  }
+  if (S.fadeIn > 0) { S.fadeIn = Math.max(0, S.fadeIn - dt); $('fader').style.opacity = S.fadeIn / 0.8; }
+
+  if (S.mode === 'intro' && S.t > 1.5 && !talking()) askGuess();
+  updateAstronaut(dt); updateProps(dt);
+
+  // camera: frames the astronaut and the pole, rises to follow high jumps
+  // at rest it pulls back far enough to show the best-jump mark on the pole as well
+  const best = S.at === 'earth' ? 0 : cur.best;
+  S.camY = lerp(S.camY, Math.max(2.2, best * 0.5 + 0.9, S.ay * 0.75 + 1.8), Math.min(1, dt * 3));
+  S.camD = lerp(S.camD || 11.5, 11.5 + Math.max(0, Math.max(best, S.ay) - 3) * 0.8, Math.min(1, dt * 3));
+  const dist = S.camD;
+  tmp.set(1.2 + Math.sin(S.time * 0.2) * 0.8, S.camY + 0.5, dist);
+  camera.position.lerp(tmp, Math.min(1, dt * 2.5));
+  lookV.lerp(tmp.set(S.ax * 0.5 + 0.6, S.camY, 0), Math.min(1, dt * 4)); camera.lookAt(lookV);
+}
+
+// ---------- loop ----------
+const clock = new THREE.Clock();
+const perf = { t0: performance.now(), frames: 0, since: performance.now(), show: false };
+function trackPerf() {
+  const now = performance.now(); perf.frames++;
+  if (now - perf.t0 < 2000) return;
+  const fps = perf.frames * 1000 / (now - perf.t0); perf.t0 = now; perf.frames = 0;
+  $('fps').textContent = `${fps.toFixed(0)} fps · ${Q.label}`;
+  if (!qManual && fps < 42 && now - perf.since > 3000 && document.visibilityState === 'visible') {
+    const i = LEVELS.indexOf(qName); if (i > 0) applyQuality(LEVELS[i - 1], 'auto');
+  }
+}
+const render = () => renderer.render(S.mode === 'travel' ? space : cur.scene, camera);
+function frame() {
+  requestAnimationFrame(frame);
+  const dt = Math.min(clock.getDelta(), 1 / 20);
+  trackPerf();
+  if (!S.paused) update(dt);
+  render();
+}
+
+// debugging: advance the game by `secs` without waiting for real frames (e.g. __ph.step(3))
+window.__ph.hush = () => { Speak.stop(); voice.on = false; };   // skip the current line when testing
+window.__ph.step = (secs) => { for (let t = 0; t < secs; t += 1 / 30) update(1 / 30); render(); return S.mode; };
+
+stamp('earth'); setUI();
+camera.position.set(1.2, 2.7, 11.5); camera.lookAt(lookV);
+frame();
+setTimeout(() => { const l = $('loading'); l.style.opacity = 0; setTimeout(() => l.remove(), 600); }, 150);
+bubble('Hello, astronaut! Press JUMP to jump on Earth.', 6);
+say("Hello, astronaut! We're on Earth, our home. Press jump, and let's see how high you can jump!");
+</script>
+</body>
+</html>

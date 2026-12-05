@@ -59,12 +59,12 @@ Same stack as the existing arcade. No framework and no build step.
 Skills and drill games: Count With Me, Add It Up, Match the Rocket, Build a Rocket, Build Starship,
 Find the Key, Apple Road, Duck Catcher, Plate Catch, Trophy Run (+ Kart), Gap Jumper.
 
-Roadmap games: **Rocket Lab** (`rocket-lab.html`, December 2026).
+Roadmap games: **Rocket Lab** (`rocket-lab.html`, December 2026), **Planet Hop** (`planet-hop.html`, December 2026).
 
 ## Space & experiments games (top priority, built on Theo's interests)
 
 - **A. Rocket Lab** ✅ *built*: build a rocket from parts (number of stages, number of engines, fins, colour), guess how high it will go, then launch. Change one part and launch again. A fair-test experiment in toddler form. *How the World Works.* (The existing `rocket-game.html` is shape matching. This one is about cause and effect.)
-- **B. Planet Hop**: fly a rocket to the Moon, Mars, Jupiter and the Sun's neighbours. On each planet: "What is it like here? Hot or cold? Can we jump high?" Jumping changes with gravity. *Where We Are in Place and Time / How the World Works.*
+- **B. Planet Hop** ✅ *built*: fly a rocket to the Moon, Mars, Jupiter and the Sun's neighbours. On each planet: "What is it like here? Hot or cold? Can we jump high?" Jumping changes with gravity. *Where We Are in Place and Time / How the World Works.*
 - **C. Gravity Drop**: drop a feather, a ball and a hammer on Earth, then on the Moon. Predict first, then watch. *How the World Works.*
 - **D. Day & Night**: spin the Earth and see the sun rise and set over home in Stockholm and over another child's house far away. *Where We Are in Place and Time.*
 - **E. Astronaut's Day**: a day on the space station. Put on the suit, eat floating food, exercise, sleep strapped in, tidy up so things don't float away. Sequencing and routines. *How We Organise Ourselves / Who We Are.*
@@ -111,7 +111,7 @@ Give these a space flavour where it fits. For example, the Feelings Faces charac
 ## Build order
 
 1. ~~**Rocket Lab**~~ ✅ built. Stages (1–3) + engines (1–3) set the height; no fins = lower and wobbly; colour never matters (the hidden lesson). A Moon rocket loops around the Moon before the parachute brings it home.
-2. **Planet Hop**: lots of English vocabulary and "what is it like?" questions.
+2. ~~**Planet Hop**~~ ✅ built. Earth first (sets the green Earth-jump mark on a pole), then the Moon, Mars, Jupiter and Saturn. Every jump uses the same push, so height = 1 / gravity: Moon ≈ 6×, Mars ≈ 2.6×, Jupiter ≈ 0.4×, Saturn about the same as Earth (the surprise). Jupiter and Saturn have no ground, so the astronaut stands on a floating platform. Each place has a spoken description, a guess (higher / same / lower), a 🌡️ hot-or-cold button, and a passport stamp. Coming home after 3+ planets ends with the "Moon jumps in the living room" prompt. `__ph.step(seconds)` and `__ph.hush()` help testing.
 3. **Feelings Faces** (astronaut characters): the arcade has nothing for emotions yet.
 4. **Sink or Float** / **Gravity Drop**: more experiments.
 5. **Space Station Garden**: care and responsibility, with progress he comes back to.
