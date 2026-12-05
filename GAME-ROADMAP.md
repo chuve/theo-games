@@ -6,6 +6,15 @@ entry around age 5. PYP is inquiry-based, play-led and taught fully in English. 
 should build curiosity, English, self-management, social skills and care. They should not drill
 academics: the arcade already covers counting, sums, shapes and letters.
 
+## Theo's interests (use them as the hook)
+
+Theo loves **space, rockets and experiments**. Wherever it fits, set a game in space, use
+rockets, astronauts or planets as characters, and frame activities as experiments: **guess →
+try → see what happens → "Why do you think that happened?"**. The PYP content (feelings,
+routines, caring for things, English) stays the same; space is the setting that makes him
+want to play. Each game should end by pointing him to a real experiment or something to see
+(for example, find the Moon tonight, or launch a balloon "rocket" on a string).
+
 ## Design rules for new games
 
 - **No fail states, no timers, no scores.** Guess, try, observe, try again.
@@ -15,13 +24,29 @@ academics: the arcade already covers counting, sums, shapes and letters.
 - **Toddler controls:** big click targets, mouse or arrows only.
 - **Light on the GPU:** must run well on the 2014 Mac mini (Intel Iris 5100).
 - One self-contained HTML file per game, linked from `index.html`.
+- **In-game parent guide:** every new game has a small 👪 button in a corner that opens a parent card. The card holds that game's notes from the "Parent guide" section below: Goal, Say, Focus, Keep him going, Then off-screen. The card pauses the game, it is text only (not narrated, so Theo isn't distracted), and it closes with one click. Keep it short enough to read in under a minute.
 
 ## Already built (skills/drill focus)
 
 Count With Me, Add It Up, Shape Match, Rocket Shapes, Find the Key, Apple Road, Duck,
 Plate Catch, Trophy Run (+ Kart), Gap Jumper.
 
-## Proposed games, by PYP transdisciplinary theme
+## Space & experiments games (top priority, built on Theo's interests)
+
+- **A. Rocket Lab**: build a rocket from parts (nose, fuel tanks, fins, engines), guess how high it will go, then launch. Change one part and launch again. A fair-test experiment in toddler form. *How the World Works.* (The existing `rocket-game.html` is shape matching. This one is about cause and effect.)
+- **B. Planet Hop**: fly a rocket to the Moon, Mars, Jupiter and the Sun's neighbours. On each planet: "What is it like here? Hot or cold? Can we jump high?" Jumping changes with gravity. *Where We Are in Place and Time / How the World Works.*
+- **C. Gravity Drop**: drop a feather, a ball and a hammer on Earth, then on the Moon. Predict first, then watch. *How the World Works.*
+- **D. Day & Night**: spin the Earth and see the sun rise and set over home in Stockholm and over another child's house far away. *Where We Are in Place and Time.*
+- **E. Astronaut's Day**: a day on the space station. Put on the suit, eat floating food, exercise, sleep strapped in, tidy up so things don't float away. Sequencing and routines. *How We Organise Ourselves / Who We Are.*
+- **F. Space Station Garden**: grow a plant on the space station with water, light and patience. Progress persists between sessions. *Sharing the Planet.* (A space version of Grow a Garden.)
+- **G. Star Pictures**: join stars to make your own constellation, name it, and hear a short story about it. *How We Express Ourselves.*
+- **H. Space Junk Clean-up**: steer a small ship to collect junk around Earth and sort it for recycling. *Sharing the Planet.*
+- **I. Mission Control**: a two-player game for parent and Theo. One does the countdown and checklist ("Fuel? Check!"), the other flies, then they swap. Teaches turn-taking and teamwork. *Social / How We Organise Ourselves.*
+- **J. Kitchen Lab**: real-world experiments shown on screen (balloon rocket, baking-soda volcano, ice melting). Predict on screen, then **do it for real** together. The off-screen part is the main event.
+
+## More proposed games, by PYP transdisciplinary theme
+
+Give these a space flavour where it fits. For example, the Feelings Faces characters can be astronauts and aliens, Pack My Bag can be "pack for the Moon", and Sink or Float can be run as a lab experiment.
 
 ### How the World Works
 1. **Sink or Float**: drag objects into a tub. Before each drop, ask "Will it float or sink?" (a 🤔 guess button), then show the result. Predict → test → notice.
@@ -55,8 +80,164 @@ Plate Catch, Trophy Run (+ Kart), Gap Jumper.
 
 ## Build order
 
-1. Sink or Float
-2. Feelings Faces
-3. Grow a Garden
+1. **Rocket Lab**: his favourite topic plus a real experiment loop.
+2. **Planet Hop**: lots of English vocabulary and "what is it like?" questions.
+3. **Feelings Faces** (astronaut characters): the arcade has nothing for emotions yet.
+4. **Sink or Float** / **Gravity Drop**: more experiments.
+5. **Space Station Garden**: care and responsibility, with progress he comes back to.
 
 Then pick from the rest based on what Theo gravitates to.
+
+---
+
+# Parent guide: how to play together
+
+The game is only the prop. The learning happens in the conversation around it. PYP teachers
+call this "guided inquiry": the adult wonders alongside the child, asks rather than tells, and
+lets the child do the thinking.
+
+## The core habits (every game)
+
+1. **Sit beside him, not behind him.** He holds the mouse and you don't take it over. If he's stuck, point or ask, don't click.
+2. **Ask before showing.** Before something happens, ask "What do you think will happen?" Accept any answer: "Interesting! Let's find out."
+3. **Wait 5 seconds.** After a question, count to five in your head. Three-year-olds need time to put thoughts into words. Silence is fine.
+4. **Describe, don't judge.** Say "You put three fins on, and it went really high!" rather than "Good job!". Describing what he did builds thinking; praise mostly builds a need for approval. Praise the effort and the idea: "You tried a different way!"
+5. **Wrong guesses are the fun part.** "You thought it would sink and it floated! Surprising! Why do you think it floated?" Treat surprise as exciting, never as a mistake.
+6. **Echo and extend his English.** He says "Rocket go up!" and you say "Yes, the rocket is going **up, up, up**, so fast!" Repeat his words in a fuller sentence and add one new word. Don't correct him directly.
+7. **Use the PYP question words:** *What is it like? How does it work? Why? What changed? How is it connected? How do we know?* Pick one or two per session, not all of them.
+8. **Follow his lead.** If he wants to launch the same rocket 15 times, that's his experiment. Let him repeat. Repetition is how small children test ideas.
+9. **Name feelings, his and the game's.** "You look excited!" "Hmm, you look a bit frustrated. Want to try a different part?"
+10. **Stop while it's still fun.** Finish on a high point ("One more launch, then we go find the Moon!"), not when he's tired or melting down.
+
+## Keeping him engaged
+
+- **Signs he's engaged:** talking, pointing, asking "why?", wanting "again!", making up stories. Leave him to it and just accompany.
+- **Signs he's drifting:** random clicking, looking away, whining, going silent. Try, in this order:
+  1. **A new challenge:** "Can you make it go even higher?" "Can you find the planet that's red?"
+  2. **Role play:** "You're the astronaut and I'm Mission Control. Astronaut Theo, what do you see?"
+  3. **Get the body moving:** do the countdown with your arms, jump like on the Moon, wobble like a rocket.
+  4. **Swap roles:** let him ask *you* "What do you think will happen?" and get it wrong on purpose.
+  5. **End and go off-screen:** do the "Then off-screen" activity. That counts as success, not giving up.
+- **Session length:** 5–10 minutes, at most twice a day. Use a visual end: "When the rocket lands on the Moon, we stop." That works better than a timer.
+- **Same game for days in a row is good.** Familiarity lets him go deeper. Add variety through your questions, not by switching games.
+
+## Language tips (English-medium school)
+
+- Speak English during the game even if you use another language at home, so the game becomes an "English zone". If he answers in Russian or Swedish, recast it in English without asking him to repeat: "Ракета! Yes, the rocket!"
+- Each game has a few **target words** (below). Use them a lot and act them out, without quizzing him.
+- Narrate your own thinking aloud: "Hmm, I wonder… maybe the big one is heavier… let's see." This models how an inquirer thinks.
+
+## Notice and note (light documentation)
+
+Keep a "wonder notebook" or a note on your phone. Write down his questions and surprising ideas
+in his own words ("Why the Moon follows our car?"). These are his inquiry seeds. Bring them back
+later, either in a game or a real experiment. At the end of the week, read a few back to him:
+"Remember when you wondered…?" That's the PYP "reflective" habit.
+
+---
+
+# Per-game parent cards
+
+The format is fixed: **Goal** (what it builds), **Say** (questions to ask), **Focus** (where to
+direct his attention), **Keep him going** (ways to extend or re-engage), **Then off-screen**
+(a real-life follow-up) and **Words** (English target vocabulary). Every new game must ship with
+its card in the 👪 panel.
+
+### A. Rocket Lab
+- **Goal:** cause and effect and a first "fair test": change one thing and see what happens.
+- **Say:** "Which part will make it go highest?" · "What did you change?" · "Why do you think it went higher this time?" · "What if we take the fins off?"
+- **Focus:** the *one* part he changed and the *height* it reached. Point at the height marker and compare: "Last time here, now here!"
+- **Keep him going:** "Can you build the rocket that goes to the Moon?" · Let him build a "silly" rocket on purpose and predict the result · You build one, he builds one, then compare.
+- **Then off-screen:** a balloon rocket on a string across the room. Big balloon vs small balloon, which goes farther?
+- **Words:** fuel, engine, fins, nose, launch, countdown, higher / lower, heavy / light.
+
+### B. Planet Hop
+- **Goal:** describing places, comparing them, and the idea that places are different from home.
+- **Say:** "What is it like here?" · "Is it hot or cold?" · "What colour is it?" · "Could we live here? Why not?" · "Which planet is your favourite? Why?"
+- **Focus:** one feature per planet (colour, temperature, how high he jumps). Compare to home: "On Earth we jump this high, on the Moon… whoa!"
+- **Keep him going:** "Pack" an imaginary bag for each planet · Make up a creature that could live there · Give him a mission: "Find the planet with rings!"
+- **Then off-screen:** jump on Earth, then do slow "Moon jumps" in the living room. Look for the Moon (and maybe Venus) in the evening sky.
+- **Words:** planet, Moon, Mars, Jupiter, rings, hot, cold, far, near, gravity, jump.
+
+### C. Gravity Drop
+- **Goal:** predicting, observing and noticing that results can surprise us.
+- **Say:** "Which one will land first?" · "Is it the same on the Moon?" · "Why do you think the feather is slow on Earth?"
+- **Focus:** the moment things hit the ground. Make it dramatic: "Ready… watch… now!"
+- **Keep him going:** let him choose what to drop next · Slow-motion replay · "Can you guess before I do?"
+- **Then off-screen:** drop a feather, a ball and a crumpled vs flat paper sheet from the sofa. Same height, which lands first?
+- **Words:** fall, drop, fast, slow, first, last, heavy, light, air.
+
+### D. Day & Night
+- **Goal:** where we are in place and time, other people and other places.
+- **Say:** "Where is our home?" · "Is it day or night for us now?" · "What is the child on the other side doing?" · "Why does it get dark?"
+- **Focus:** the sun's light and our house. Keep his finger on "home" as the Earth turns.
+- **Keep him going:** let him spin the Earth himself · "Make it bedtime in Stockholm!" · Imagine the other child's breakfast.
+- **Then off-screen:** use a torch and an orange in a dark room, with a sticker for "home". Turn the orange slowly.
+- **Words:** day, night, morning, evening, sun, spin, turn, light, dark, far away.
+
+### E. Astronaut's Day
+- **Goal:** routines and sequencing, plus self-care (dressing, eating, tidying).
+- **Say:** "What does the astronaut do first?" · "What comes next?" · "Why do they strap in to sleep?" · "What do *you* do after breakfast?"
+- **Focus:** the order of steps, using "first, then, after, last".
+- **Keep him going:** compare each step to his own day · Let him mix the order on purpose and laugh at "brushing teeth before waking up!"
+- **Then off-screen:** use the astronaut routine for real. Get dressed like an astronaut, then tidy toys "so they don't float away".
+- **Words:** first, then, next, last, wake up, get dressed, space suit, float, tidy up.
+
+### F. Space Station Garden
+- **Goal:** care, responsibility, patience, and what living things need.
+- **Say:** "What does the plant need today?" · "How is it changing?" · "What happens if we forget to water it?"
+- **Focus:** the change since last time. Open with "Let's see what happened while we were away!"
+- **Keep him going:** give the plant a name · Take a "photo" (screenshot) each visit and compare them · He's the "gardener astronaut" in charge.
+- **Then off-screen:** grow a real bean in a jar with cotton wool by the window, and check it every morning.
+- **Words:** seed, water, light, grow, root, leaf, need, care, every day.
+
+### G. Star Pictures
+- **Goal:** creativity, storytelling and expressing ideas.
+- **Say:** "What does your star picture look like?" · "What's its name?" · "What happens in its story?" · "How does it feel?"
+- **Focus:** *his* idea. Don't suggest shapes unless he asks. Write down the name and story he tells.
+- **Keep him going:** you make one too, then trade stories · Add a second character to his story · Turn it into a bedtime story.
+- **Then off-screen:** stick glow-in-the-dark stars or draw dots on paper and join them. On a clear night, look for the Big Dipper.
+- **Words:** star, sky, shape, line, story, name, imagine, bright.
+
+### H. Space Junk Clean-up
+- **Goal:** responsibility for shared spaces (Sharing the Planet) and sorting.
+- **Say:** "Why is junk a problem in space?" · "Where does this one go?" · "Who keeps our home clean?"
+- **Focus:** the *why*, so space stays safe for other rockets, rather than just the collecting.
+- **Keep him going:** "Can we make space all clean?" · Count the collected pieces together · He decides which bin each piece goes in and explains why.
+- **Then off-screen:** sort the real recycling at home together (paper, plastic, glass, food).
+- **Words:** junk, rubbish, clean, sort, paper, plastic, glass, recycle, take care.
+
+### I. Mission Control (two players)
+- **Goal:** turn-taking, listening, teamwork and following steps.
+- **Say:** "Mission Control, is the fuel ready?" · "Whose turn is it?" · "What do we check next?" · "We did it together!"
+- **Focus:** waiting for his turn and listening to the other player. Make the waiting part fun (counting down, saying "check!").
+- **Keep him going:** swap roles every round · Use big voices and salutes · Let him invent a new checklist item.
+- **Then off-screen:** a cardboard-box rocket. One person does the countdown, the other "flies".
+- **Words:** turn, wait, ready, check, together, team, listen, countdown, blast off.
+
+### J. Kitchen Lab
+- **Goal:** real experiments: predict, try, observe, explain.
+- **Say:** "What do you think will happen?" · "What do you see / hear / smell?" · "Why did it fizz?" · "What could we change?"
+- **Focus:** observing with his senses. On screen it's only the prediction; the real experiment is the point.
+- **Keep him going:** let him do every safe step himself (pouring, stirring) · Repeat it with one change (more vinegar?).
+- **Then off-screen:** *this is the activity.* Baking-soda volcano, ice melting in warm vs cold water, a balloon rocket.
+- **Words:** mix, pour, fizz, bubble, melt, warm, cold, change, experiment.
+
+### Feelings Faces (astronaut and alien characters)
+- **Goal:** naming emotions and knowing what helps (self-management, empathy).
+- **Say:** "How does the astronaut feel?" · "How do you know? Look at their face." · "What could help?" · "When did *you* feel like that?"
+- **Focus:** facial clues (eyes, mouth, eyebrows). Make the face yourselves in a mirror.
+- **Keep him going:** act out each feeling with your whole body · Let him invent a problem for the alien.
+- **Then off-screen:** throughout the day, name feelings as they happen: "You look proud of that tower!"
+- **Words:** happy, sad, angry, scared, surprised, frustrated, proud, calm, help, hug.
+
+### Sink or Float
+- **Goal:** predicting, testing, and noticing patterns (heavy ≠ always sinks).
+- **Say:** "Float or sink?" · "Why do you think so?" · "Were you surprised?" · "What's the same about the floating ones?"
+- **Focus:** his guess, then the result. Sort the floaters and sinkers into two groups and look for a pattern.
+- **Keep him going:** "Find something that will surprise me!" · Keep score of *surprises*, not right answers.
+- **Then off-screen:** bath-time experiment with 5 real objects. Predict first!
+- **Words:** float, sink, water, heavy, light, guess, surprise, same, different.
+
+### Template for any other game
+Write a card in the same format before building the game, and add it here.
