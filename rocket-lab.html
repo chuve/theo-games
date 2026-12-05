@@ -182,7 +182,14 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 const $ = id => document.getElementById(id);
 const Speak = window.Speak;
-const say = (t) => Speak.speak(t);
+/* say() also tracks whether the voice is still talking, so the flight can wait for each
+   line to finish. The cap stops a lost 'speech ended' event from stalling the game. */
+const voice = { id: 0, on: false, until: 0 };
+const say = (t) => {
+  const id = ++voice.id; voice.on = true; voice.until = performance.now() + 1500 + t.length * 85;
+  return Speak.speak(t).then(() => { if (voice.id === id) voice.on = false; });
+};
+const talking = () => voice.on && performance.now() < voice.until;
 
 // ---------- the science (deliberately simple and monotonic) ----------
 // level 1..5 = tree, clouds, airplane, space, Moon
@@ -197,8 +204,8 @@ const LANDMARKS = [
 ];
 const PASS_ALT = [15, 47, 88, 112];               // crossing these during ascent triggers a call-out
 const PASS_LINE = ['Past the tree!', 'Through the clouds!', 'Past the airplane!', 'Into space!'];
-const ASCENT_T = [3.2, 4.4, 5.4, 6.4, 7.4];
-const DESCENT_T = [3.0, 3.8, 4.4, 5.0, 5.6];
+const ASCENT_T = [4.5, 7, 9, 11, 13];          // seconds of flight, before any waiting for the voice
+const DESCENT_T = [3.5, 4.5, 5.5, 6.5, 7.5];
 const REACHED = [
   'It went up to the top of the tree!',
   'It went up to the clouds!',
@@ -640,7 +647,7 @@ ParentCard.mount({
   offScreen: 'A balloon rocket on a string across the room (straw + tape + balloon). Big balloon vs small balloon: which goes farther?',
   words: ['fuel', 'engine', 'fins', 'nose', 'launch', 'countdown', 'higher', 'lower', 'heavy', 'light'],
   onOpen: () => { S.paused = true; Speak.stop(); rumbleOff(0.2); },
-  onClose: () => { S.paused = false; if (S.mode === 'ascent' && S.t < S.burn) rumbleOn(); },
+  onClose: () => { S.paused = false; if (S.mode === 'ascent' && S.p < S.burn) rumbleOn(); },
 });
 
 // ---------- game state ----------
@@ -667,8 +674,8 @@ function makeGuess(g) {
   S.guess = g; blip(g ? 500 + g * 80 : 500);
   S.level = levelFor(cfg); S.apex = LANDMARKS[S.level - 1].alt;
   setMode('countdown'); setBadges();
-  say(g ? `You think it will go to ${LANDMARKS[g - 1].to}. Let's find out! Three, two, one, blast off!` : 'Three, two, one, blast off!');
-  S.countN = 0;
+  if (g) say(`You think it will go to ${LANDMARKS[g - 1].to}. Let's find out!`);
+  S.countN = 0; S.counting = false;
 }
 $('launch').addEventListener('click', startLaunch);
 $('more').addEventListener('click', () => { show('done', false); });
@@ -762,36 +769,51 @@ function update(dt) {
       if (S.time % 4 < dt && Math.random() < 0.5) emitPadSmoke(0.05, 1);   // a little steam on the pad
       break;
     case 'countdown': {
-      const n = Math.floor(S.t / 0.95);
+      // let the guess line finish, then count down with the voice
+      if (!S.counting) {
+        rocket.rotation.y *= 0.9;
+        if (S.t < 0.4 || talking()) break;
+        S.counting = true; S.t = 0; say('Three... two... one... blast off!');
+      }
+      const n = Math.floor(S.t / 1.1);
       if (n > S.countN - 1 && n < 3) { S.countN = n + 1; const c = $('count'); c.textContent = 3 - n; c.classList.remove('show'); void c.offsetWidth; c.classList.add('show'); blip(620, 0.18, 'square', 0.12); }
       rocket.rotation.y *= 0.9;
-      if (S.t > 1.2) emitExhaust(dt, smooth(1.2, 2.85, S.t) * 0.5);
-      emitPadSmoke(dt, smooth(1.5, 2.85, S.t));
-      if (S.t >= 2.85) {
+      if (S.t > 1.6) emitExhaust(dt, smooth(1.6, 3.3, S.t) * 0.5);
+      emitPadSmoke(dt, smooth(2, 3.3, S.t));
+      if (S.t >= 3.3) {
         const c = $('count'); c.textContent = '🚀'; c.classList.remove('show'); void c.offsetWidth; c.classList.add('show');
         blip(940, 0.4, 'square', 0.12); rumbleOn(); S.launches++;
-        S.burn = ASCENT_T[S.level - 1] * 0.75; S.passed = 0; setMode('ascent');
+        S.burn = 0.75; S.p = 0; S.slow = 1; S.lastCall = -9; S.passed = 0; setMode('ascent');
       }
       break;
     }
     case 'ascent': {
-      const T = ASCENT_T[S.level - 1], u = clamp(S.t / T, 0, 1);
+      /* S.p is flight progress 0..1. If the voice is still talking as the rocket nears the
+         next landmark (or the top), it slows right down until the line has finished, so
+         every call-out is heard in full. */
+      const T = ASCENT_T[S.level - 1];
+      const gate = S.passed < S.level - 1 ? PASS_ALT[S.passed] : S.apex;
+      const busy = talking() || S.time - S.lastCall < 2.2;   // at least a short breath between call-outs
+      const wantSlow = busy && S.y > gate - Math.max(8, S.apex * 0.1);
+      S.slow = lerp(S.slow, wantSlow ? 0.12 : 1, Math.min(1, dt * 5));
+      S.p = Math.min(1, S.p + dt * S.slow / T);
+      const u = S.p;
       // speeds up off the pad, then coasts to a stop at the top
       S.y = S.apex * easeInOut(u);
       const wob = fins ? 0.02 : 0.22 * Math.min(1, S.y / 4);
       rocket.position.set(Math.sin(S.t * 3.4) * (fins ? 0 : 0.6) * Math.min(1, S.y / 5), 0.5 + S.y, 0);
       rocket.rotation.set(0, 0, Math.sin(S.t * 7.5) * wob);
-      if (S.t < S.burn) { emitExhaust(dt, 1); if (S.y < 6) emitPadSmoke(dt, 1.4); }
+      if (u < S.burn) { emitExhaust(dt, S.slow); if (S.y < 6) emitPadSmoke(dt, 1.4); }
       else if (rumble) { rumbleOff(); }
       while (S.passed < S.level - 1 && S.y > PASS_ALT[S.passed]) {
-        bubble(PASS_LINE[S.passed], 1.6); say(PASS_LINE[S.passed]); blip(780 + S.passed * 120, 0.15);
+        bubble(PASS_LINE[S.passed], 2.4); say(PASS_LINE[S.passed]); S.lastCall = S.time; blip(780 + S.passed * 120, 0.15);
         S.passed++;
       }
       if (u >= 1) {
         rumbleOff(0.3); setMode('apex');
         const r = rungs[S.level - 1]; r.classList.remove('hit'); void r.offsetWidth; r.classList.add('hit');
         if (S.level === 3) planeX = -26;    // fly the airplane past right now
-        const line = apexLine(); bubble(line, 4); say(line);
+        const line = apexLine(); bubble(line, 5); say(line);
         S.log.push({ cfg: { ...cfg }, level: S.level, guess: S.guess }); renderLog();
         [523, 659, 784].forEach((f, i) => setTimeout(() => blip(f, 0.25, 'triangle', 0.15), i * 120));
       }
@@ -800,7 +822,7 @@ function update(dt) {
     case 'apex':
       rocket.rotation.z *= 0.92; rocket.position.x *= 0.95;
       rocket.position.y = 0.5 + S.apex + Math.sin(S.t * 2) * 0.15;
-      if (S.t > 3.4) {
+      if (S.t > 3.4 && !talking()) {
         setMode('descent'); chute.visible = true; chute.scale.setScalar(0.01); blip(300, 0.25, 'sawtooth', 0.08);
         S.descFrom = rocket.position.y - 0.5; S.descX = rocket.position.x;
       }
@@ -819,7 +841,7 @@ function update(dt) {
       break;
     }
     case 'landed':
-      if (S.t > 1.2) {
+      if (S.t > 1.2) {   // the build panel comes back while the voice is still talking
         S.guess = null; setMode('build');
         if (S.launches > 0 && S.launches % 8 === 0) {
           show('done', true);
