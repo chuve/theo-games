@@ -85,8 +85,8 @@
 <div id="start" class="fade"><button class="bigbtn" id="go">Let's fly! 👻</button></div>
 
 <div id="done" class="hidden fade"><div class="box panel">
-  <h2>Spooky isn't scared any more! 🌙</h2>
-  <p>Tonight, let's look out of the window together. Can you see the Moon? Can you find some stars?</p>
+  <h2>Spooky has lots of star friends! 🌙</h2>
+  <p>Tonight, let's look for the Moon and the stars. And who is <b>your</b> friend? Let's give them a hug or draw them a picture!</p>
   <button class="bigbtn" id="again">Fly again</button>
   <a class="bigbtn alt" href="index.html">Arcade</a>
 </div></div>
@@ -99,10 +99,10 @@
 import * as THREE from 'three';
 
 /* =========================================================
-   Little Spooky: a little ghost who is a bit scared of the dark
-   floats up and up through the night. Move Spooky (mouse, touch
-   or arrows) to catch stars. Every ten stars make a picture in
-   the sky and Spooky feels a little braver. Garden → clouds →
+   Little Spooky: a little ghost who feels a bit lonely floats
+   up and up through the night. Move Spooky (mouse, touch or
+   arrows) to catch stars. Every ten stars make a picture in the
+   sky, a new star friend, and Spooky feels a little happier. Garden → clouds →
    space → the Moon. No fail states, no timer, no score: missed
    stars simply come round again.
    ========================================================= */
@@ -122,21 +122,21 @@ const NUMBERS = ['One!', 'Two!', 'Three!', 'Four!', 'Five!', 'Six!', 'Seven!', '
 const PER_STAGE = 10;
 const STAGES = [
   { // 0: the garden at night
-    sky: 0x1d2b5e, starsOn: 0.55, moon: 0.35, face: 'scared',
-    shape: 'heart', ask: 'The stars are making a picture! What do you think it is?', reveal: "It's a heart!",
-    feelAsk: 'How do you think Spooky feels now?', feel: 'I feel a little bit braver now. Thank you!',
+    sky: 0x1d2b5e, starsOn: 0.55, moon: 0.35, face: 'lonely',
+    shape: 'heart', ask: 'The stars are making a picture! What do you think it is?', reveal: "It's a heart! Hello, heart star! Will you be my friend?",
+    feelAsk: 'How do you think Spooky feels now?', feel: "I have a friend now! I feel a little bit better. Thank you!",
   },
   { // 1: up in the clouds
     sky: 0x2b2a6a, starsOn: 0.8, moon: 0.6, face: 'ok',
     start: 'Up, up, up, into the clouds!',
-    shape: 'rocket', ask: 'Look! Another star picture! What is it?', reveal: "It's a rocket! Whoosh!",
-    feelAsk: 'How does Spooky feel now?', feel: "I feel happy! The sky isn't so dark any more!",
+    shape: 'rocket', ask: 'Look! Another star picture! What is it?', reveal: "It's a rocket! Whoosh! Hello, rocket star friend!",
+    feelAsk: 'How does Spooky feel now?', feel: "Two star friends! I feel happy!",
   },
   { // 2: space
     sky: 0x05060f, starsOn: 1, moon: 1.1, face: 'happy',
     start: "Wow! We're in space! Look, there's the Moon! Let's fly to the Moon!",
-    shape: 'ghost', ask: 'One more star picture! What can it be?', reveal: "It's a little ghost! It's me!",
-    feelAsk: 'How does Spooky feel now?', feel: "I'm not scared of the dark any more. I feel proud!",
+    shape: 'ghost', ask: 'One more star picture! What can it be?', reveal: "It's a little ghost, just like me! Hello, ghost star friend!",
+    feelAsk: 'How does Spooky feel now?', feel: "I have so many friends! I'm not lonely any more. I feel so happy!",
   },
 ];
 // star pictures: points in roughly -1..1, and which points join up
@@ -265,6 +265,9 @@ function makeGhost() {
     m.rotation.z = Math.PI + (Math.PI - arc) / 2; m.position.set(0, 1.27, 0.96); face.add(m); return m;
   };
   const mouthSmall = smile(0.14, Math.PI * 0.55), mouthBig = smile(0.2, Math.PI);
+  // a little frown for lonely: the top of a short arc
+  const mouthFrown = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.035, 6, 18, Math.PI * 0.6), black);
+  mouthFrown.rotation.z = Math.PI * 0.2; mouthFrown.position.set(0, 1.12, 0.96); face.add(mouthFrown);
   // little arms
   const arms = [];
   for (const s of [-1, 1]) {
@@ -275,7 +278,7 @@ function makeGhost() {
   const halo = new THREE.Sprite(glowMat(0x9fc4ff, 0.35)); halo.scale.setScalar(4.5); halo.position.y = 1.2; body.add(halo);
   const light = new THREE.PointLight(0xbfd4ff, 6, 9, 1.6); light.position.set(0, 1.4, 1.2); root.add(light);
 
-  root.userData = { body, shell, base, mat, eyes, brows, mouthO, mouthSmall, mouthBig, cheekMat, arms, halo, light };
+  root.userData = { body, shell, base, mat, eyes, brows, mouthO, mouthFrown, mouthSmall, mouthBig, cheekMat, arms, halo, light };
   return root;
 }
 const ghost = makeGhost(); scene.add(ghost);
@@ -283,18 +286,19 @@ const GHOST_CY = 1.3;   // centre of Spooky above its origin, for catching stars
 
 function setFace(kind) {
   const U = ghost.userData;
-  U.mouthO.visible = kind === 'scared';
+  U.mouthO.visible = false;
+  U.mouthFrown.visible = kind === 'lonely';
   U.mouthSmall.visible = kind === 'ok';
   U.mouthBig.visible = kind === 'happy' || kind === 'proud';
-  U.cheekMat.opacity = kind === 'scared' ? 0 : kind === 'ok' ? 0.45 : 0.8;
-  // worried brows tilt up in the middle; happy brows sit high and flat
-  const tilt = kind === 'scared' ? 0.45 : kind === 'ok' ? 0.15 : 0;
+  U.cheekMat.opacity = kind === 'lonely' ? 0 : kind === 'ok' ? 0.45 : 0.8;
+  // sad brows tilt up in the middle; happy brows sit high and flat
+  const tilt = kind === 'lonely' ? 0.45 : kind === 'ok' ? 0.15 : 0;
   U.brows[0].rotation.z = Math.PI / 2 + tilt; U.brows[1].rotation.z = Math.PI / 2 - tilt;
-  const by = kind === 'scared' ? 1.9 : 1.86;
+  const by = kind === 'lonely' ? 1.9 : 1.86;
   U.brows.forEach(b => b.position.y = by);
-  const glow = { scared: 0.3, ok: 0.42, happy: 0.52, proud: 0.62 }[kind];
+  const glow = { lonely: 0.3, ok: 0.42, happy: 0.52, proud: 0.62 }[kind];
   U.halo.material.opacity = glow; U.light.intensity = 4 + glow * 10;
-  U.mat.emissive.setHex(kind === 'scared' ? 0x4a5a8a : kind === 'ok' ? 0x6a78a8 : 0x8a96c4);
+  U.mat.emissive.setHex(kind === 'lonely' ? 0x4a5a8a : kind === 'ok' ? 0x6a78a8 : 0x8a96c4);
   S.face = kind;
 }
 
@@ -492,12 +496,12 @@ function setJar(n, popAt = -1) {
 ParentCard.mount({
   container: $('topbar'),
   title: 'Little Spooky',
-  goal: 'Naming feelings (scared, braver, happy, proud), counting to ten out loud, and seeing pictures in the stars.',
-  say: ['"How does Spooky feel? How do you know?"', '"Let\'s count the stars together!"', '"What picture are the stars making?"', '"When do you feel a bit scared? What helps you?"'],
-  focus: 'Spooky\'s face. It starts worried (eyebrows up, a little "o" mouth) and ends with a big smile and a bright glow. Count each star out loud with the game.',
-  keepGoing: ['Guess the star picture before Spooky says it.', 'Press BOO! together and say "Boo!" in your biggest (or smallest) voice.', 'Make Spooky\'s scared face and happy face in a mirror.', 'Missed a star? It comes round again, so no hurry.'],
-  offScreen: 'Tonight, look out of the window for the Moon and stars. Then make a cosy "night light" with a torch under a blanket and talk about what helps when it\'s dark.',
-  words: ['ghost', 'star', 'up', 'catch', 'count', 'night', 'dark', 'scared', 'brave', 'happy', 'proud', 'clouds', 'Moon'],
+  goal: 'Naming feelings (lonely, a bit better, happy), what friends do for us, counting to ten out loud, and seeing pictures in the stars.',
+  say: ['"How does Spooky feel? How do you know?"', '"Let\'s count the stars together!"', '"What picture are the stars making?"', '"When do you feel lonely? What helps?"', '"Who are your friends?"'],
+  focus: 'Spooky\'s face. It starts lonely (sad eyebrows, a little frown, droopy arms) and ends with a big smile and a bright glow. Count each star out loud with the game.',
+  keepGoing: ['Guess the star picture before Spooky says it.', 'Press BOO! together and say "Boo!" in your biggest (or smallest) voice.', 'Make Spooky\'s lonely face and happy face in a mirror.', 'Missed a star? It comes round again, so no hurry.'],
+  offScreen: 'Tonight, look for the Moon and stars together. Then talk about his friends: give one a hug, or draw them a picture.',
+  words: ['ghost', 'star', 'up', 'catch', 'count', 'night', 'lonely', 'friend', 'happy', 'together', 'clouds', 'Moon'],
   onOpen: () => { S.paused = true; Speak.stop(); },
   onClose: () => { S.paused = false; resumeQ.splice(0).forEach(r => r()); },
 });
@@ -507,7 +511,7 @@ const S = {
   mode: 'ready',       // ready | fly | show | end
   stage: 0, caught: 0, total: 0, run: 0, paused: false, time: 0,
   gx: 0, gy: 0.4, vx: 0, tx: 0, rise: 0, riseTarget: 0, lastCatch: 0, nextStarY: 7, lastStarX: 0,
-  face: 'scared', boo: 0, wave: 0, sky: new THREE.Color(STAGES[0].sky), event: {},
+  face: 'lonely', boo: 0, wave: 0, sky: new THREE.Color(STAGES[0].sky), event: {},
 };
 window.__sp = { S, get quality() { return qName; }, gpu: detected.gpu };
 
@@ -569,8 +573,8 @@ function start() {
   S.mode = 'show';
   script(async run => {
     await line(run, "Hello! I'm Spooky, a little ghost.");
-    await line(run, "It's very dark tonight, and I feel a little bit scared.");
-    await line(run, 'Can you help me catch the stars? Move me with the mouse!');
+    await line(run, "I feel a little bit lonely tonight. I have no friends to play with.");
+    await line(run, "Maybe the stars can be my friends! Can you help me catch them? Move me with the mouse!");
     flyOn();
   });
 }
@@ -678,9 +682,9 @@ async function finale(run) {
   S.moonTo = true; whoosh(3);
   await pause(run, 2.5);
   await line(run, 'We made it to the Moon!');
-  await line(run, 'Thank you for helping me. Good night, friend!');
+  await line(run, 'Thank you for helping me find my star friends. You are my friend too! Good night!');
   $('bubble').classList.remove('show'); show('done', true);
-  await line(run, "Tonight, let's look out of the window together. Can you see the Moon? Can you find some stars?", 0);
+  await line(run, "Tonight, let's look for the Moon and the stars. And who is your friend? Let's give them a hug, or draw them a picture!", 0);
 }
 
 function reset() {
@@ -690,7 +694,7 @@ function reset() {
   Object.assign(S, { mode: 'ready', stage: 0, caught: 0, gx: 0, gy: 0.4, vx: 0, tx: 0, rise: 0, riseTarget: 0,
     nextStarY: 7, lastStarX: 0, boo: 0, wave: 0, event: {}, moonTo: false });
   moon.position.set(48, 34, -200); moon.scale.setScalar(STAGES[0].moon);
-  setFace('scared'); setJar(0);
+  setFace('lonely'); setJar(0);
   camera.position.set(0, 2.6, 15); lookV.set(0, 4, 0); camera.lookAt(lookV);   // back in the garden at once, no swoop
   show('done', false); show('start', true);
   bubble("Hello! Press Let's fly!", 4);
@@ -713,7 +717,7 @@ function update(dt) {
   S.rise = lerp(S.rise, S.riseTarget, Math.min(1, dt * 1.5)); S.gy += S.rise * dt;
 
   const U = ghost.userData, t = S.time;
-  ghost.position.set(S.gx + (S.face === 'scared' && Math.sin(t * 0.9) > 0.85 ? Math.sin(t * 50) * 0.04 : 0), S.gy + Math.sin(t * 2) * 0.18, 0);
+  ghost.position.set(S.gx, S.gy + Math.sin(t * 2) * 0.18, 0);
   U.body.rotation.z = lerp(U.body.rotation.z, -S.vx * 0.06, Math.min(1, dt * 6));
   U.body.rotation.y = lerp(U.body.rotation.y, S.vx * 0.05, Math.min(1, dt * 6));
   if (S.boo > 0) {   // boo: a stretch, a wiggle and a spin
@@ -722,8 +726,9 @@ function update(dt) {
     U.body.rotation.y = (1 - k) * Math.PI * 2;
   } else U.body.scale.set(1, 1 + Math.sin(t * 2.4) * 0.02, 1);
   if (S.wave > 0) S.wave = Math.max(0, S.wave - dt);
-  U.arms[0].rotation.z = -0.3 + Math.sin(t * 3) * 0.25;
-  U.arms[1].rotation.z = 0.3 - Math.sin(t * 3) * 0.25 + (S.wave > 0 ? 0.9 + Math.sin(t * 14) * 0.5 : 0);
+  const droop = S.face === 'lonely' ? 0.5 : 0;
+  U.arms[0].rotation.z = -0.3 + droop + Math.sin(t * 3) * (0.25 - droop * 0.3);
+  U.arms[1].rotation.z = 0.3 - droop - Math.sin(t * 3) * (0.25 - droop * 0.3) + (S.wave > 0 ? 0.9 + Math.sin(t * 14) * 0.5 : 0);
   // the wavy hem ripples
   const pos = U.shell.geometry.attributes.position, b = U.base;
   for (let i = 0; i < pos.count; i++) {
@@ -740,8 +745,9 @@ function update(dt) {
   if (S.mode === 'fly') {
     const need = PER_STAGE - S.caught;
     while (stars.filter(s => !s.catching).length < Math.min(3, need)) spawnStar();
-    // a gentle helping pull, which grows if a while passes without a catch
-    const help = 2.6 + clamp((S.time - S.lastCatch - 6) * 0.25, 0, 2.5);
+    // a small helping pull, so Theo steers to the stars himself; it only grows
+    // after about 8 seconds without a catch, so a star always comes in the end
+    const help = 1.7 + clamp((S.time - S.lastCatch - 8) * 0.35, 0, 3.5);
     const gc = tmpV.set(S.gx, S.gy + GHOST_CY, 0);
     for (let i = stars.length - 1; i >= 0; i--) {
       const s = stars[i], o = s.obj;
@@ -851,8 +857,9 @@ window.__sp.hush = () => Speak.stop();
 window.__sp.step = (secs) => { for (let t = 0; t < secs; t += 1 / 30) update(1 / 30); render(); return S.mode; };
 window.__sp.start = start;
 window.__sp.aim = x => { S.tx = x; };
+window.__sp.stars = stars;
 
-setFace('scared'); setJar(0); moon.scale.setScalar(STAGES[0].moon);
+setFace('lonely'); setJar(0); moon.scale.setScalar(STAGES[0].moon);
 camera.position.set(0, 2.6, 15); camera.lookAt(lookV);
 frame();
 setTimeout(() => { const l = $('loading'); l.style.opacity = 0; setTimeout(() => l.remove(), 600); }, 150);
