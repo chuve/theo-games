@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Little Spooky</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#1d2b5e;
+    font-family:'Fredoka',system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none}
+  canvas#game{display:block;width:100vw;height:100vh;cursor:pointer;touch-action:none}
+  /* no backdrop-filter anywhere over the canvas: it is very slow on the Mac mini's GPU */
+  .panel{background:rgba(18,24,56,.78);border:2px solid rgba(255,255,255,.22);border-radius:20px;
+    box-shadow:0 8px 28px rgba(0,0,0,.25)}
+  .fade{transition:opacity .4s, transform .4s}
+  .hidden{opacity:0;pointer-events:none}
+
+  #title{position:fixed;top:18px;left:22px;z-index:10;font-size:30px;font-weight:700;letter-spacing:1px;
+    text-shadow:0 3px 0 rgba(0,0,0,.25)}
+  #title small{display:block;font-size:13px;font-weight:500;letter-spacing:3px;opacity:.85}
+  #topbar{position:fixed;top:18px;right:22px;z-index:20;display:flex;gap:10px;align-items:center}
+  #back{color:#fff;text-decoration:none;font-size:15px;font-weight:600;letter-spacing:1px;padding:12px 16px;
+    border-radius:12px;background:rgba(20,24,48,.72);border:1px solid rgba(255,255,255,.3)}
+  #back:hover{background:rgba(60,70,140,.85)}
+
+  /* the star jar: ten slots that light up as Spooky catches stars (a record, not a score) */
+  #jar{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:10;display:flex;gap:6px;padding:8px 14px}
+  #jar svg{width:40px;height:40px;transition:transform .3s}
+  #jar svg path{fill:rgba(255,255,255,.14);stroke:rgba(255,255,255,.35);stroke-width:2;transition:fill .3s}
+  #jar svg.got path{fill:#ffd23f;stroke:#fff3b0}
+  #jar svg.pop{animation:pop .6s ease-out}
+  @keyframes pop{0%{transform:scale(2) rotate(-30deg)}60%{transform:scale(.9)}100%{transform:scale(1)}}
+
+  #boo{position:fixed;right:26px;bottom:26px;z-index:10;font:700 28px 'Fredoka',sans-serif;letter-spacing:2px;color:#fff;
+    width:140px;height:140px;border-radius:50%;border:4px solid #fff;cursor:pointer;
+    background:radial-gradient(circle at 40% 35%,#b9a6ff,#6a4fd6);box-shadow:0 8px 0 #3d2a8f,0 12px 26px rgba(0,0,0,.3);
+    display:flex;flex-direction:column;align-items:center;justify-content:center}
+  #boo span{font-size:52px;line-height:1}
+  #boo:active{transform:translateY(5px);box-shadow:0 3px 0 #3d2a8f}
+
+  #bubble{position:fixed;left:50%;top:92px;transform:translateX(-50%);z-index:25;max-width:min(760px,80vw);text-align:center;
+    font-size:28px;font-weight:600;padding:12px 26px;pointer-events:none;opacity:0;transition:opacity .3s}
+  #bubble.show{opacity:1}
+
+  #start{position:fixed;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center;padding-bottom:60px}
+  .bigbtn{font:700 26px 'Fredoka',sans-serif;color:#fff;padding:14px 32px;border-radius:999px;border:3px solid #fff;cursor:pointer;
+    background:#6a4fd6;margin:0 6px;text-decoration:none;display:inline-block;box-shadow:0 6px 0 #3d2a8f}
+  .bigbtn.alt{background:transparent;box-shadow:none}
+  #start .bigbtn{font-size:34px;padding:18px 44px}
+  #start .bigbtn{animation:pulse 1.6s ease-in-out infinite}
+  @keyframes pulse{0%,100%{scale:1}50%{scale:1.07}}
+
+  /* session end */
+  #done{position:fixed;inset:0;z-index:35;display:flex;align-items:flex-end;justify-content:center;padding-bottom:40px}
+  #done .box{padding:24px 34px;text-align:center;max-width:620px}
+  #done h2{margin:0 0 8px;font-size:34px}
+  #done p{margin:0 0 18px;font-size:22px;opacity:.92}
+
+  #fps{position:fixed;bottom:10px;left:12px;z-index:50;display:none;font:13px monospace;padding:4px 8px;border-radius:6px;
+    background:rgba(0,0,0,.55);color:#bfffbf}
+  #toast{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);z-index:50;opacity:0;transition:opacity .3s;font-size:14px;
+    padding:6px 14px;border-radius:8px;background:rgba(0,0,0,.6);pointer-events:none}
+  #loading{position:fixed;inset:0;z-index:200;background:#1d2b5e;display:flex;align-items:center;justify-content:center;
+    font-size:34px;font-weight:700;transition:opacity .5s}
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+} }
+</script>
+<script src="speak.js"></script>
+<script src="parent-card.js"></script>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="title">LITTLE SPOOKY<small>FLY · CATCH · COUNT</small></div>
+<div id="topbar"><a id="back" href="index.html">← ARCADE</a></div>
+<div id="jar" class="panel"></div>
+
+<button id="boo" class="fade" title="Boo!"><span>👻</span>BOO!</button>
+
+<div id="bubble" class="panel"></div>
+
+<div id="start" class="fade"><button class="bigbtn" id="go">Let's fly! 👻</button></div>
+
+<div id="done" class="hidden fade"><div class="box panel">
+  <h2>Spooky isn't scared any more! 🌙</h2>
+  <p>Tonight, let's look out of the window together. Can you see the Moon? Can you find some stars?</p>
+  <button class="bigbtn" id="again">Fly again</button>
+  <a class="bigbtn alt" href="index.html">Arcade</a>
+</div></div>
+
+<div id="fps"></div>
+<div id="toast"></div>
+<div id="loading">👻 Spooky is waking up…</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* =========================================================
+   Little Spooky: a little ghost who is a bit scared of the dark
+   floats up and up through the night. Move Spooky (mouse, touch
+   or arrows) to catch stars. Every ten stars make a picture in
+   the sky and Spooky feels a little braver. Garden → clouds →
+   space → the Moon. No fail states, no timer, no score: missed
+   stars simply come round again.
+   ========================================================= */
+
+const $ = id => document.getElementById(id);
+const Speak = window.Speak;
+
+// ---------- helpers ----------
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const lambert = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
+
+// ---------- the story ----------
+const NUMBERS = ['One!', 'Two!', 'Three!', 'Four!', 'Five!', 'Six!', 'Seven!', 'Eight!', 'Nine!', 'Ten!'];
+const PER_STAGE = 10;
+const STAGES = [
+  { // 0: the garden at night
+    sky: 0x1d2b5e, starsOn: 0.55, moon: 0.35, face: 'scared',
+    shape: 'heart', ask: 'The stars are making a picture! What do you think it is?', reveal: "It's a heart!",
+    feelAsk: 'How do you think Spooky feels now?', feel: 'I feel a little bit braver now. Thank you!',
+  },
+  { // 1: up in the clouds
+    sky: 0x2b2a6a, starsOn: 0.8, moon: 0.6, face: 'ok',
+    start: 'Up, up, up, into the clouds!',
+    shape: 'rocket', ask: 'Look! Another star picture! What is it?', reveal: "It's a rocket! Whoosh!",
+    feelAsk: 'How does Spooky feel now?', feel: "I feel happy! The sky isn't so dark any more!",
+  },
+  { // 2: space
+    sky: 0x05060f, starsOn: 1, moon: 1.1, face: 'happy',
+    start: "Wow! We're in space! Look, there's the Moon! Let's fly to the Moon!",
+    shape: 'ghost', ask: 'One more star picture! What can it be?', reveal: "It's a little ghost! It's me!",
+    feelAsk: 'How does Spooky feel now?', feel: "I'm not scared of the dark any more. I feel proud!",
+  },
+];
+// star pictures: points in roughly -1..1, and which points join up
+const SHAPES = {
+  heart: {
+    pts: [[0, 0.45], [0.45, 0.95], [0.9, 0.78], [1, 0.22], [0.55, -0.4], [0, -0.95], [-0.55, -0.4], [-1, 0.22], [-0.9, 0.78], [-0.45, 0.95]],
+    lines: Array.from({ length: 10 }, (_, i) => [i, (i + 1) % 10]),
+  },
+  rocket: {
+    pts: [[0, 1.15], [0.35, 0.55], [0.35, -0.4], [0.75, -0.95], [0.25, -0.7], [-0.25, -0.7], [-0.75, -0.95], [-0.35, -0.4], [-0.35, 0.55], [0, 0.15]],
+    lines: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [8, 0]],
+  },
+  ghost: {
+    pts: [[0, 1], [0.6, 0.78], [0.82, 0.15], [0.82, -0.85], [0.4, -0.55], [0, -0.85], [-0.4, -0.55], [-0.82, -0.85], [-0.82, 0.15], [-0.6, 0.78]],
+    lines: Array.from({ length: 10 }, (_, i) => [i, (i + 1) % 10]),
+  },
+};
+
+// ---------- renderer ----------
+const canvas = $('game');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+/* Quality, same approach as Planet Hop / Rocket Lab / Gap Jumper. The Mac mini (Intel Iris 5100)
+   starts on LOW. Q cycles levels by hand (saved), Shift+A goes back to automatic, F shows the fps.
+   No shadow maps: one point light on Spooky, glows are additive sprites. */
+const QUALITY = {
+  low:    { label: 'LOW',    pr: 1,    stars: 0.6, sparks: 6 },
+  medium: { label: 'MEDIUM', pr: 1.25, stars: 1,   sparks: 10 },
+  high:   { label: 'HIGH',   pr: 1.5,  stars: 1.4, sparks: 14 },
+};
+const LEVELS = ['low', 'medium', 'high'];
+function detectQuality() {
+  const saved = localStorage.getItem('spooky.quality');
+  if (saved && QUALITY[saved]) return { name: saved, manual: true };
+  const gl = renderer.getContext();
+  const ext = gl.getExtension('WEBGL_debug_renderer_info');
+  const gpu = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+  return { name: /intel|swiftshader|llvmpipe/i.test(gpu) ? 'low' : 'medium', manual: false, gpu };
+}
+const detected = detectQuality();
+let qName = detected.name, Q = QUALITY[qName], qManual = detected.manual;
+renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pr));
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(STAGES[0].sky);
+scene.fog = new THREE.Fog(STAGES[0].sky, 30, 110);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 600);
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+function applyQuality(name, why) {
+  qName = name; Q = QUALITY[name];
+  renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pr)); renderer.setSize(innerWidth, innerHeight);
+  perf.since = performance.now();
+  toast(`Quality: ${Q.label}${why ? ' (' + why + ')' : ''}`);
+}
+
+// ---------- textures ----------
+function canvasTex(w, h, draw) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const glowTex = canvasTex(128, 128, (g) => {
+  const gr = g.createRadialGradient(64, 64, 0, 64, 64, 63);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+});
+const moonTex = canvasTex(256, 128, (g, w, h) => {
+  g.fillStyle = '#e9e6d8'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 10; i++) { g.fillStyle = 'rgba(170,168,160,.5)'; g.beginPath(); g.ellipse(rand(0, w), rand(0, h), rand(14, 30), rand(8, 20), rand(0, 3), 0, 7); g.fill(); }
+  for (let i = 0; i < 40; i++) {
+    const x = rand(0, w), y = rand(0, h), r = rand(2, 8);
+    g.fillStyle = 'rgba(120,118,115,.35)'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(255,255,250,.4)'; g.lineWidth = 1.2; g.beginPath(); g.arc(x - 1, y - 1, r, 2.8, 6); g.stroke();
+  }
+});
+const glowMat = (color, opacity = 1) => new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity,
+  blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+
+// ---------- lights ----------
+const hemi = new THREE.HemisphereLight(0x9fb4ff, 0x1a2238, 1.5); scene.add(hemi);
+const moonLight = new THREE.DirectionalLight(0xdfe6ff, 1.4); moonLight.position.set(6, 10, 8); scene.add(moonLight);
+
+// ---------- Spooky ----------
+function makeGhost() {
+  const root = new THREE.Group();               // moves around
+  const body = new THREE.Group(); root.add(body); // squash, tilt and bob
+  const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x5a6a9a, side: THREE.DoubleSide });
+  // a lathe profile: wavy hem at the bottom, round head on top
+  const prof = [];
+  prof.push(new THREE.Vector2(0.98, 0));
+  prof.push(new THREE.Vector2(1.0, 0.45));
+  prof.push(new THREE.Vector2(0.98, 0.95));
+  for (let i = 0; i <= 12; i++) { const a = i / 12 * Math.PI / 2; prof.push(new THREE.Vector2(Math.max(0.001, 0.95 * Math.cos(a)), 1.25 + 0.95 * Math.sin(a))); }
+  const geo = new THREE.LatheGeometry(prof, 36);
+  const base = geo.attributes.position.array.slice();
+  const shell = new THREE.Mesh(geo, mat); body.add(shell);
+  const inner = new THREE.Mesh(new THREE.CircleGeometry(0.97, 24), lambert(0xc9d2f0, { emissive: 0x2a3456 }));
+  inner.rotation.x = -Math.PI / 2; inner.position.y = 0.18; body.add(inner);
+
+  const black = new THREE.MeshBasicMaterial({ color: 0x1c1a2e }), white = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const face = new THREE.Group(); body.add(face);
+  const eyes = [];
+  for (const s of [-1, 1]) {
+    const e = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 10), black);
+    e.scale.set(1, 1.35, 0.5); e.position.set(s * 0.32, 1.55, 0.9); face.add(e);
+    const sh = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), white); sh.position.set(s * 0.32 - 0.05, 1.62, 0.97); face.add(sh);
+    eyes.push(e);
+  }
+  const cheekMat = new THREE.MeshBasicMaterial({ color: 0xff9ec4, transparent: true, opacity: 0 });
+  for (const s of [-1, 1]) {
+    const c = new THREE.Mesh(new THREE.CircleGeometry(0.12, 14), cheekMat); c.position.set(s * 0.55, 1.33, 0.83); c.rotation.y = s * 0.55; face.add(c);
+  }
+  const brows = [];
+  for (const s of [-1, 1]) {
+    const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.16, 2, 6), black);
+    b.rotation.z = Math.PI / 2; b.position.set(s * 0.32, 1.86, 0.86); face.add(b); brows.push(b);
+  }
+  const mouthO = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), black); mouthO.scale.set(0.8, 1.1, 0.4); mouthO.position.set(0, 1.18, 0.96); face.add(mouthO);
+  const smile = (r, arc) => {
+    const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.035, 6, 18, arc), black);
+    m.rotation.z = Math.PI + (Math.PI - arc) / 2; m.position.set(0, 1.27, 0.96); face.add(m); return m;
+  };
+  const mouthSmall = smile(0.14, Math.PI * 0.55), mouthBig = smile(0.2, Math.PI);
+  // little arms
+  const arms = [];
+  for (const s of [-1, 1]) {
+    const pivot = new THREE.Group(); pivot.position.set(s * 0.92, 1.0, 0.1);
+    const a = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), mat); a.scale.set(1.5, 0.75, 0.75); a.position.x = s * 0.22; pivot.add(a);
+    body.add(pivot); arms.push(pivot);
+  }
+  const halo = new THREE.Sprite(glowMat(0x9fc4ff, 0.35)); halo.scale.setScalar(4.5); halo.position.y = 1.2; body.add(halo);
+  const light = new THREE.PointLight(0xbfd4ff, 6, 9, 1.6); light.position.set(0, 1.4, 1.2); root.add(light);
+
+  root.userData = { body, shell, base, mat, eyes, brows, mouthO, mouthSmall, mouthBig, cheekMat, arms, halo, light };
+  return root;
+}
+const ghost = makeGhost(); scene.add(ghost);
+const GHOST_CY = 1.3;   // centre of Spooky above its origin, for catching stars
+
+function setFace(kind) {
+  const U = ghost.userData;
+  U.mouthO.visible = kind === 'scared';
+  U.mouthSmall.visible = kind === 'ok';
+  U.mouthBig.visible = kind === 'happy' || kind === 'proud';
+  U.cheekMat.opacity = kind === 'scared' ? 0 : kind === 'ok' ? 0.45 : 0.8;
+  // worried brows tilt up in the middle; happy brows sit high and flat
+  const tilt = kind === 'scared' ? 0.45 : kind === 'ok' ? 0.15 : 0;
+  U.brows[0].rotation.z = Math.PI / 2 + tilt; U.brows[1].rotation.z = Math.PI / 2 - tilt;
+  const by = kind === 'scared' ? 1.9 : 1.86;
+  U.brows.forEach(b => b.position.y = by);
+  const glow = { scared: 0.3, ok: 0.42, happy: 0.52, proud: 0.62 }[kind];
+  U.halo.material.opacity = glow; U.light.intensity = 4 + glow * 10;
+  U.mat.emissive.setHex(kind === 'scared' ? 0x4a5a8a : kind === 'ok' ? 0x6a78a8 : 0x8a96c4);
+  S.face = kind;
+}
+
+// ---------- stars ----------
+const starShape = (() => {
+  const s = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.24 : 0.55;
+    const x = Math.cos(a) * r, y = Math.sin(a) * r;
+    i ? s.lineTo(x, y) : s.moveTo(x, y);
+  }
+  s.closePath(); return s;
+})();
+const starGeo = new THREE.ExtrudeGeometry(starShape, { depth: 0.16, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 1 });
+starGeo.center();
+const starMat = new THREE.MeshLambertMaterial({ color: 0xffd23f, emissive: 0xc88a00 });
+const starHaloMat = glowMat(0xffd76a, 0.75);
+function makeStar() {
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(starGeo, starMat));
+  const h = new THREE.Sprite(starHaloMat); h.scale.setScalar(2.6); g.add(h);
+  return g;
+}
+
+// sparkles for a catch (a small pool of sprites)
+const sparks = [];
+for (let i = 0; i < 40; i++) {
+  const s = new THREE.Sprite(glowMat(0xfff0a0, 1)); s.visible = false; s.scale.setScalar(0.5); scene.add(s);
+  sparks.push({ s, v: new THREE.Vector3(), life: 0 });
+}
+function burst(pos, n = Q.sparks, color = 0xfff0a0) {
+  let k = 0;
+  for (const p of sparks) {
+    if (p.life > 0) continue;
+    const a = rand(0, Math.PI * 2), sp = rand(2.5, 5);
+    p.s.position.copy(pos); p.v.set(Math.cos(a) * sp, Math.sin(a) * sp, rand(-1, 1));
+    p.life = rand(0.5, 0.8); p.s.visible = true; p.s.material.color.setHex(color);
+    if (++k >= n) break;
+  }
+}
+
+// ---------- far sky: stars and the Moon follow the camera (infinitely far away) ----------
+const skyRig = new THREE.Group(); scene.add(skyRig);
+let skyStars = null;
+function buildSkyStars() {
+  if (skyStars) { skyRig.remove(skyStars); skyStars.geometry.dispose(); }
+  const n = Math.round(700 * Q.stars), p = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) p.set([rand(-260, 260), rand(-150, 170), rand(-260, -180)], i * 3);
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  skyStars = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 2, sizeAttenuation: false, fog: false,
+    transparent: true, opacity: STAGES[0].starsOn, depthWrite: false }));
+  skyRig.add(skyStars);
+}
+buildSkyStars();
+const moon = new THREE.Group(); skyRig.add(moon);
+{
+  const m = new THREE.Mesh(new THREE.SphereGeometry(10, 48, 24), new THREE.MeshBasicMaterial({ map: moonTex, fog: false }));
+  moon.add(m);
+  const h = new THREE.Sprite(glowMat(0xfff7d6, 0.45)); h.scale.setScalar(44); moon.add(h);
+}
+moon.position.set(48, 34, -200);
+
+// ---------- the garden (world-fixed, at the bottom) ----------
+const garden = new THREE.Group(); scene.add(garden);
+{
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 200), lambert(0x1d3a2c));
+  ground.rotation.x = -Math.PI / 2; ground.position.set(0, -0.1, -60); garden.add(ground);
+  // a house with warm windows
+  const house = new THREE.Group(); house.position.set(-9, 0, -7); garden.add(house);
+  const walls = new THREE.Mesh(new THREE.BoxGeometry(6, 4.4, 4.5), lambert(0x8a6b8f)); walls.position.y = 2.2; house.add(walls);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(4.9, 2.8, 4), lambert(0x4a3557)); roof.rotation.y = Math.PI / 4; roof.position.y = 5.8; roof.scale.z = 0.85; house.add(roof);
+  const chim = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.6, 0.7), lambert(0x5e4466)); chim.position.set(1.6, 6.4, 0); house.add(chim);
+  const winMat = new THREE.MeshBasicMaterial({ color: 0xffd77a });
+  for (const [x, y] of [[-1.6, 3], [1.6, 3], [1.6, 1.2]]) {
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.1), winMat); w.position.set(x, y, 2.27); house.add(w);
+    const gl = new THREE.Sprite(glowMat(0xffc860, 0.4)); gl.scale.setScalar(3); gl.position.set(x, y, 2.4); house.add(gl);
+  }
+  const door = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 2), lambert(0x3a2a40)); door.position.set(-1.6, 1, 2.27); house.add(door);
+  // trees
+  const trunk = lambert(0x4a3524), leaves = [lambert(0x2f6b47), lambert(0x285e40), lambert(0x3a7a52)];
+  for (const [x, z, s] of [[7, -6, 1.3], [11, -10, 1.7], [-16, -12, 1.5], [15, -5, 1], [4, -14, 1.9], [-3, -16, 1.4], [19, -14, 1.6]]) {
+    const t = new THREE.Group(); t.position.set(x, 0, z); t.scale.setScalar(s); garden.add(t);
+    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 1.4, 8), trunk); tr.position.y = 0.7; t.add(tr);
+    for (let k = 0; k < 3; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry(1.6 - k * 0.35, 1.8, 10), pick(leaves)); c.position.y = 1.9 + k * 1.05; t.add(c); }
+  }
+  // a little fence
+  const wood = lambert(0x6d5a7a);
+  for (let i = 0; i < 14; i++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.1, 0.12), wood); p.position.set(-4 + i * 1.1, 0.55, -3.5); garden.add(p); }
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(15.5, 0.14, 0.1), wood); rail.position.set(3.15, 0.75, -3.5); garden.add(rail);
+  // fireflies by the house
+  for (let i = 0; i < 6; i++) {
+    const f = new THREE.Sprite(glowMat(0xd6ff7a, 0.9)); f.scale.setScalar(0.5);
+    f.position.set(rand(-12, 6), rand(0.6, 3), rand(-6, -2)); f.userData.ph = rand(0, 6); garden.add(f);
+    garden.userData.flies = (garden.userData.flies || []).concat(f);
+  }
+}
+
+// ---------- things that float past on the way up ----------
+const drifters = [];   // { obj, spin?, vx? }
+const cloudMat = lambert(0xc9c4ec, { emissive: 0x2c2a55, transparent: true, opacity: 0.92 });
+const puffGeo = new THREE.SphereGeometry(1, 14, 10);
+function makeCloud(s) {
+  const c = new THREE.Group();
+  for (let i = 0; i < 6; i++) {
+    const m = new THREE.Mesh(puffGeo, cloudMat);
+    const r = rand(0.9, 1.6); m.scale.set(r * 1.3, r, r);
+    m.position.set((i - 2.5) * 1.1 + rand(-0.3, 0.3), Math.sin(i / 5 * Math.PI) * 0.8 + rand(-0.2, 0.2), rand(-0.4, 0.4));
+    c.add(m);
+  }
+  c.scale.setScalar(s); return c;
+}
+function makeOwl() {
+  const o = new THREE.Group(), brown = lambert(0x8a5a3c), light = lambert(0xe9c99a), orange = lambert(0xff9a2e);
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.8, 18, 12), brown); body.scale.set(1, 1.15, 0.9); o.add(body);
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 10), light); belly.position.set(0, -0.15, 0.42); belly.scale.set(1, 1.1, 0.6); o.add(belly);
+  const eyeW = new THREE.MeshBasicMaterial({ color: 0xffffff }), eyeB = new THREE.MeshBasicMaterial({ color: 0x1c1a2e });
+  const eyes = [];
+  for (const s of [-1, 1]) {
+    const w = new THREE.Mesh(new THREE.CircleGeometry(0.27, 16), eyeW); w.position.set(s * 0.3, 0.35, 0.74); o.add(w);
+    const p = new THREE.Mesh(new THREE.CircleGeometry(0.13, 12), eyeB); p.position.set(s * 0.3, 0.35, 0.76); o.add(p); eyes.push(w, p);
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.45, 6), brown); ear.position.set(s * 0.45, 0.95, 0); ear.rotation.z = -s * 0.35; o.add(ear);
+  }
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.25, 6), orange); beak.rotation.x = Math.PI / 2 + 0.3; beak.position.set(0, 0.12, 0.82); o.add(beak);
+  o.userData.eyes = eyes; return o;
+}
+function makeRocket() {
+  const r = new THREE.Group();
+  const white = lambert(0xf4f4f4), red = lambert(0xe63946), dark = lambert(0x3a3e48);
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 3.4, 20), white); body.position.y = 2.4; r.add(body);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.6, 20), red); nose.position.y = 4.9; r.add(nose);
+  const eng = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.5, 0.7, 14), dark); eng.position.y = 0.35; r.add(eng);
+  const win = new THREE.Mesh(new THREE.CircleGeometry(0.3, 18), new THREE.MeshBasicMaterial({ color: 0x9fdcff })); win.position.set(0, 3.2, 0.76); r.add(win);
+  for (const s of [-1, 1]) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.2, 0.9), red); f.position.set(s * 0.8, 0.9, 0); f.rotation.z = s * 0.3; r.add(f); }
+  const flame = new THREE.Sprite(glowMat(0xffa040, 1)); flame.scale.set(1.6, 3, 1); flame.position.y = -1.2; r.add(flame);
+  r.userData.flame = flame; return r;
+}
+function makePlanet(color, ring) {
+  const p = new THREE.Group();
+  p.add(new THREE.Mesh(new THREE.SphereGeometry(1, 24, 14), lambert(color, { emissive: new THREE.Color(color).multiplyScalar(0.25) })));
+  if (ring) {
+    const r = new THREE.Mesh(new THREE.RingGeometry(1.4, 2.1, 40), new THREE.MeshBasicMaterial({ color: 0xe8d29c, side: THREE.DoubleSide, transparent: true, opacity: 0.8 }));
+    r.rotation.x = -Math.PI / 2 + 0.45; p.add(r);
+  }
+  return p;
+}
+function addDrifter(obj, extra = {}) { scene.add(obj); const d = { obj, ...extra }; drifters.push(d); return d; }
+function clearDrifters() { for (const d of drifters) scene.remove(d.obj); drifters.length = 0; }
+
+// ---------- sound effects (share the voice's AudioContext) ----------
+const AC = () => Speak.audio();
+function tone(f0, f1, dur, type = 'sine', vol = 0.16, delay = 0) {
+  try {
+    const ac = AC(); if (ac.state !== 'running') return;
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + delay;
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    o.connect(g); g.connect(ac.destination);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.start(t); o.stop(t + dur + 0.02);
+  } catch (e) {}
+}
+const NOTES = [523, 587, 659, 784, 880, 1047, 1175, 1319, 1568, 1760];
+const chime = i => { const f = NOTES[i % NOTES.length]; tone(f, f, 0.5, 'triangle', 0.14); tone(f * 2, f * 2, 0.35, 'sine', 0.05, 0.02); };
+const twinkle = () => [0, 2, 4, 5, 7, 9].forEach((n, i) => { const f = NOTES[n]; tone(f, f, 0.45, 'triangle', 0.1, i * 0.09); });
+const booSound = () => { tone(320, 160, 0.6, 'sine', 0.2); tone(330, 170, 0.6, 'triangle', 0.08, 0.01); };
+function whoosh(dur = 2) {
+  try {
+    const ac = AC(); if (ac.state !== 'running') return;
+    const len = ac.sampleRate * dur, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    const src = ac.createBufferSource(); src.buffer = buf;
+    const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.8;
+    const g = ac.createGain(), t = ac.currentTime;
+    f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(1500, t + dur * 0.5); f.frequency.exponentialRampToValueAtTime(300, t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.22, t + 0.4); g.gain.linearRampToValueAtTime(0, t + dur);
+    src.connect(f); f.connect(g); g.connect(ac.destination); src.start(t);
+  } catch (e) {}
+}
+
+// ---------- UI ----------
+function toast(text) { const t = $('toast'); t.textContent = text; t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.opacity = 0, 1800); }
+let bubbleTimer = 0;
+function bubble(text, secs = 4) { const b = $('bubble'); b.textContent = text; b.classList.add('show'); bubbleTimer = secs; }
+function show(el, on) { $(el).classList.toggle('hidden', !on); }
+const STAR_SVG = '<svg viewBox="0 0 40 40"><path d="M20 3l4.9 10.6 11.6 1.3-8.6 7.9 2.4 11.4L20 28.4 9.7 34.2l2.4-11.4-8.6-7.9 11.6-1.3z"/></svg>';
+const slots = [];
+for (let i = 0; i < PER_STAGE; i++) { $('jar').insertAdjacentHTML('beforeend', STAR_SVG); slots.push($('jar').lastElementChild); }
+function setJar(n, popAt = -1) {
+  slots.forEach((s, i) => {
+    s.classList.toggle('got', i < n);
+    if (i === popAt) { s.classList.remove('pop'); void s.getBoundingClientRect(); s.classList.add('pop'); }
+  });
+}
+
+// ---------- parent card ----------
+ParentCard.mount({
+  container: $('topbar'),
+  title: 'Little Spooky',
+  goal: 'Naming feelings (scared, braver, happy, proud), counting to ten out loud, and seeing pictures in the stars.',
+  say: ['"How does Spooky feel? How do you know?"', '"Let\'s count the stars together!"', '"What picture are the stars making?"', '"When do you feel a bit scared? What helps you?"'],
+  focus: 'Spooky\'s face. It starts worried (eyebrows up, a little "o" mouth) and ends with a big smile and a bright glow. Count each star out loud with the game.',
+  keepGoing: ['Guess the star picture before Spooky says it.', 'Press BOO! together and say "Boo!" in your biggest (or smallest) voice.', 'Make Spooky\'s scared face and happy face in a mirror.', 'Missed a star? It comes round again, so no hurry.'],
+  offScreen: 'Tonight, look out of the window for the Moon and stars. Then make a cosy "night light" with a torch under a blanket and talk about what helps when it\'s dark.',
+  words: ['ghost', 'star', 'up', 'catch', 'count', 'night', 'dark', 'scared', 'brave', 'happy', 'proud', 'clouds', 'Moon'],
+  onOpen: () => { S.paused = true; Speak.stop(); },
+  onClose: () => { S.paused = false; resumeQ.splice(0).forEach(r => r()); },
+});
+
+// ---------- game state ----------
+const S = {
+  mode: 'ready',       // ready | fly | show | end
+  stage: 0, caught: 0, total: 0, run: 0, paused: false, time: 0,
+  gx: 0, gy: 0.4, vx: 0, tx: 0, rise: 0, riseTarget: 0, lastCatch: 0, nextStarY: 7, lastStarX: 0,
+  face: 'scared', boo: 0, wave: 0, sky: new THREE.Color(STAGES[0].sky), event: {},
+};
+window.__sp = { S, get quality() { return qName; }, gpu: detected.gpu };
+
+// ---------- voice and little scripts ----------
+// Lines resolve when the voice ends (with a real-time cap, in case speech never reports back).
+// A script stops quietly when the game is restarted (S.run changes).
+const CANCEL = Symbol('cancel');
+const resumeQ = [], timers = [];
+const unpaused = () => S.paused ? new Promise(r => resumeQ.push(r)) : Promise.resolve();
+const wait = secs => new Promise(r => timers.push({ t: secs, r }));
+async function line(run, text, secs) {
+  await unpaused(); if (run !== S.run) throw CANCEL;
+  if (secs !== 0) bubble(text, secs || 2.5 + text.length * 0.06);
+  const cap = new Promise(r => setTimeout(r, 2500 + text.length * 110));
+  await Promise.race([Speak.speak(text), cap]);
+  if (run !== S.run) throw CANCEL;
+}
+async function pause(run, secs) { await wait(secs); await unpaused(); if (run !== S.run) throw CANCEL; }
+function script(fn) { const run = S.run; fn(run).catch(e => { if (e !== CANCEL) console.error(e); }); }
+const sayNow = text => { bubble(text, 2.2); Speak.speak(text); };
+
+Speak.preload([...NUMBERS, 'Boo!', 'Boo! Hee hee!', 'Boo! Did I scare you?']);
+
+// ---------- controls ----------
+const keys = {};
+const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), hit = new THREE.Vector3(), ndc = new THREE.Vector2();
+function aimAt(e) {
+  ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  if (ray.ray.intersectPlane(plane, hit)) S.tx = clamp(hit.x, -5, 5);
+}
+canvas.addEventListener('pointermove', aimAt);
+canvas.addEventListener('pointerdown', e => { aimAt(e); if (S.mode === 'ready') start(); });
+$('go').addEventListener('click', e => { e.stopPropagation(); start(); });
+$('boo').addEventListener('click', e => { e.stopPropagation(); boo(); });
+$('again').addEventListener('click', e => { e.stopPropagation(); reset(); });
+addEventListener('keydown', e => {
+  if (ParentCard.isOpen()) return;
+  if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { e.preventDefault(); keys[e.code] = true; }
+  else if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowUp') {
+    e.preventDefault();
+    if (S.mode === 'ready') start(); else if (S.mode === 'end' && e.code === 'Enter') reset(); else boo();
+  }
+  else if (e.code === 'KeyB') boo();
+  else if (e.code === 'Escape') location.href = 'index.html';
+  else if (e.code === 'KeyQ') {
+    const next = LEVELS[(LEVELS.indexOf(qName) + 1) % LEVELS.length];
+    qManual = true; localStorage.setItem('spooky.quality', next); applyQuality(next); buildSkyStars();
+  }
+  else if (e.code === 'KeyA' && e.shiftKey) { qManual = false; localStorage.removeItem('spooky.quality'); applyQuality(detectQuality().name, 'auto'); buildSkyStars(); }
+  else if (e.code === 'KeyF') { perf.show = !perf.show; $('fps').style.display = perf.show ? 'block' : 'none'; }
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+
+// ---------- game flow ----------
+function start() {
+  if (S.mode !== 'ready') return;
+  show('start', false);
+  S.mode = 'show';
+  script(async run => {
+    await line(run, "Hello! I'm Spooky, a little ghost.");
+    await line(run, "It's very dark tonight, and I feel a little bit scared.");
+    await line(run, 'Can you help me catch the stars? Move me with the mouse!');
+    flyOn();
+  });
+}
+function flyOn() { S.mode = 'fly'; S.riseTarget = 1.8; S.lastCatch = S.time; S.nextStarY = Math.max(S.nextStarY, S.gy + 7); }
+
+function boo() {
+  if (S.mode === 'ready' || S.boo > 0) return;
+  S.boo = 0.9; booSound();
+  if (S.mode === 'show') return;   // don't talk over the story
+  sayNow(pick(['Boo!', 'Boo! Hee hee!', 'Boo! Did I scare you?']));
+  // a boo near the owl makes it hoot
+  const owl = drifters.find(d => d.owl);
+  if (owl && Math.abs(owl.obj.position.y - S.gy) < 7) { owl.hop = 0.6; setTimeout(() => sayNow('Hoo hoo! You can\'t scare me, Spooky!'), 900); }
+}
+
+// stars to catch: three ahead at a time; missed ones float away and come round again
+const stars = [];
+function spawnStar() {
+  const st = makeStar();
+  let x = clamp(S.lastStarX + rand(-3.2, 3.2), -4.5, 4.5);
+  if (Math.abs(x - S.lastStarX) < 1.2) x = clamp(S.lastStarX + (x >= S.lastStarX ? 1.6 : -1.6), -4.5, 4.5);
+  const y = Math.max(S.nextStarY, S.gy + 9);
+  st.position.set(x, y, 0); scene.add(st);
+  stars.push({ obj: st, ph: rand(0, 6), catching: 0 });
+  S.lastStarX = x; S.nextStarY = y + rand(3.4, 4.2);
+}
+function clearStars() { for (const s of stars) scene.remove(s.obj); stars.length = 0; }
+
+function catchStar(s) {
+  s.catching = 0.001;
+  const i = S.caught; S.caught++; S.total++; S.lastCatch = S.time;
+  chime(i); burst(s.obj.position); setJar(S.caught, i);
+  bubble(NUMBERS[i], 1.4); Speak.speak(NUMBERS[i]);
+  S.wave = 0.6;
+  if (S.caught >= PER_STAGE) stageDone();
+  else stageEvents();
+}
+
+// a few surprises on the way: the owl in the clouds, a rocket in space
+function stageEvents() {
+  if (S.stage === 1 && S.caught === 3 && !S.event.owl) {
+    S.event.owl = true;
+    const c = makeCloud(1.2); const owl = makeOwl(); owl.position.set(0, 1.6, 0.6); c.add(owl);
+    const d = addDrifter(c, { owl: true }); c.position.set(-6.5, S.gy + 12, -2);
+    d.owlObj = owl;
+    script(async run => { await pause(run, 2.5); await line(run, 'Hoo hoo! Hello, Spooky! Up you go!'); });
+  }
+  if (S.stage === 2 && S.caught === 4 && !S.event.rocket) {
+    S.event.rocket = true;
+    const r = makeRocket(); r.scale.setScalar(0.8); r.rotation.z = -1.1;
+    addDrifter(r, { rocket: true, vx: 6 }).obj.position.set(-26, S.gy + 6, -6);
+    script(async run => { await pause(run, 1.5); await line(run, 'Look! A rocket! Wave hello!'); S.wave = 3; });
+  }
+}
+
+// after ten stars the stars make a picture in the sky
+const constellations = [];
+function stageDone() {
+  S.mode = 'show'; S.riseTarget = 0;
+  const st = STAGES[S.stage], shape = SHAPES[st.shape];
+  const centre = new THREE.Vector3(S.gx * 0.3, S.gy + 7.6, -8), size = 3.4;
+  const group = new THREE.Group(); scene.add(group);
+  const pts = shape.pts.map(([x, y]) => new THREE.Vector3(centre.x + x * size, centre.y + y * size, centre.z));
+  const items = pts.map((p, i) => {
+    const m = makeStar(); m.scale.setScalar(0.01); m.position.set(S.gx, S.gy + GHOST_CY, 0); group.add(m);
+    return { m, from: m.position.clone(), to: p, delay: i * 0.18 };
+  });
+  const lineGeo = new THREE.BufferGeometry();
+  const lp = new Float32Array(shape.lines.length * 6);
+  shape.lines.forEach(([a, b], k) => lp.set([pts[a].x, pts[a].y, pts[a].z - 0.1, pts[b].x, pts[b].y, pts[b].z - 0.1], k * 6));
+  lineGeo.setAttribute('position', new THREE.BufferAttribute(lp, 3));
+  lineGeo.setDrawRange(0, 0);
+  const lines = new THREE.LineSegments(lineGeo, new THREE.LineBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0.85, fog: false }));
+  group.add(lines);
+  const c = { group, items, lines, t: 0, drawn: 0, nLines: shape.lines.length };
+  constellations.push(c);
+  clearStars();
+
+  script(async run => {
+    await line(run, 'Ten! Ten stars!');
+    twinkle();
+    await line(run, st.ask);
+    await pause(run, 4);           // time to guess together
+    c.drawing = true; twinkle();
+    await pause(run, 1.6);
+    await line(run, st.reveal);
+    await line(run, st.feelAsk);
+    await pause(run, 3.5);         // time to answer
+    const nextFace = ['ok', 'happy', 'proud'][S.stage];
+    setFace(nextFace); S.boo = 0.9; burst(new THREE.Vector3(S.gx, S.gy + GHOST_CY, 0.5), Q.sparks, 0xbfd4ff);
+    await line(run, st.feel);
+    if (S.stage < STAGES.length - 1) {
+      S.stage++; S.caught = 0; S.event = {}; setJar(0);
+      whoosh(2.2);
+      await line(run, STAGES[S.stage].start);
+      flyOn();
+    } else {
+      finale(run);
+    }
+  });
+}
+
+async function finale(run) {
+  S.mode = 'end'; S.riseTarget = 0;
+  S.moonTo = true; whoosh(3);
+  await pause(run, 2.5);
+  await line(run, 'We made it to the Moon!');
+  await line(run, 'Thank you for helping me. Good night, friend!');
+  $('bubble').classList.remove('show'); show('done', true);
+  await line(run, "Tonight, let's look out of the window together. Can you see the Moon? Can you find some stars?", 0);
+}
+
+function reset() {
+  S.run++; Speak.stop(); timers.length = 0; resumeQ.length = 0;
+  clearStars(); clearDrifters();
+  for (const c of constellations) scene.remove(c.group); constellations.length = 0;
+  Object.assign(S, { mode: 'ready', stage: 0, caught: 0, gx: 0, gy: 0.4, vx: 0, tx: 0, rise: 0, riseTarget: 0,
+    nextStarY: 7, lastStarX: 0, boo: 0, wave: 0, event: {}, moonTo: false });
+  moon.position.set(48, 34, -200); moon.scale.setScalar(STAGES[0].moon);
+  setFace('scared'); setJar(0);
+  camera.position.set(0, 2.6, 15); lookV.set(0, 4, 0); camera.lookAt(lookV);   // back in the garden at once, no swoop
+  show('done', false); show('start', true);
+  bubble("Hello! Press Let's fly!", 4);
+}
+
+// ---------- simulation ----------
+const SKY = STAGES.map(st => new THREE.Color(st.sky));
+const tmpV = new THREE.Vector3(), lookV = new THREE.Vector3(0, 3, 0), camV = new THREE.Vector3();
+let cloudGap = 0;
+function update(dt) {
+  S.time += dt;
+  for (let i = timers.length - 1; i >= 0; i--) { timers[i].t -= dt; if (timers[i].t <= 0) { const r = timers[i].r; timers.splice(i, 1); r(); } }
+  if (bubbleTimer > 0) { bubbleTimer -= dt; if (bubbleTimer <= 0) $('bubble').classList.remove('show'); }
+
+  // --- Spooky moves: follows the pointer / arrows, always floating up ---
+  const dir = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
+  if (dir) S.tx = clamp(S.tx + dir * 6 * dt, -5, 5);
+  const want = clamp((S.tx - S.gx) * 4, -7, 7);
+  S.vx = lerp(S.vx, want, Math.min(1, dt * 6)); S.gx += S.vx * dt;
+  S.rise = lerp(S.rise, S.riseTarget, Math.min(1, dt * 1.5)); S.gy += S.rise * dt;
+
+  const U = ghost.userData, t = S.time;
+  ghost.position.set(S.gx + (S.face === 'scared' && Math.sin(t * 0.9) > 0.85 ? Math.sin(t * 50) * 0.04 : 0), S.gy + Math.sin(t * 2) * 0.18, 0);
+  U.body.rotation.z = lerp(U.body.rotation.z, -S.vx * 0.06, Math.min(1, dt * 6));
+  U.body.rotation.y = lerp(U.body.rotation.y, S.vx * 0.05, Math.min(1, dt * 6));
+  if (S.boo > 0) {   // boo: a stretch, a wiggle and a spin
+    S.boo = Math.max(0, S.boo - dt); const k = S.boo / 0.9;
+    U.body.scale.set(1 + Math.sin(k * Math.PI) * 0.2, 1 + Math.sin(k * Math.PI) * 0.25, 1);
+    U.body.rotation.y = (1 - k) * Math.PI * 2;
+  } else U.body.scale.set(1, 1 + Math.sin(t * 2.4) * 0.02, 1);
+  if (S.wave > 0) S.wave = Math.max(0, S.wave - dt);
+  U.arms[0].rotation.z = -0.3 + Math.sin(t * 3) * 0.25;
+  U.arms[1].rotation.z = 0.3 - Math.sin(t * 3) * 0.25 + (S.wave > 0 ? 0.9 + Math.sin(t * 14) * 0.5 : 0);
+  // the wavy hem ripples
+  const pos = U.shell.geometry.attributes.position, b = U.base;
+  for (let i = 0; i < pos.count; i++) {
+    const y = b[i * 3 + 1]; if (y > 0.5) continue;
+    const ang = Math.atan2(b[i * 3 + 2], b[i * 3]);
+    pos.array[i * 3 + 1] = y + Math.sin(ang * 6 + t * 5) * 0.12 * (1 - y / 0.5);
+  }
+  pos.needsUpdate = true;
+  // blink
+  const blink = (t % 3.6) < 0.12 ? 0.15 : 1;
+  U.eyes.forEach(e => e.scale.y = 1.35 * blink);
+
+  // --- stars to catch ---
+  if (S.mode === 'fly') {
+    const need = PER_STAGE - S.caught;
+    while (stars.filter(s => !s.catching).length < Math.min(3, need)) spawnStar();
+    // a gentle helping pull, which grows if a while passes without a catch
+    const help = 2.6 + clamp((S.time - S.lastCatch - 6) * 0.25, 0, 2.5);
+    const gc = tmpV.set(S.gx, S.gy + GHOST_CY, 0);
+    for (let i = stars.length - 1; i >= 0; i--) {
+      const s = stars[i], o = s.obj;
+      if (s.catching) continue;
+      o.rotation.y = Math.sin(t * 2 + s.ph) * 0.7; o.rotation.z = Math.sin(t * 1.4 + s.ph) * 0.2; o.position.x += Math.sin(t * 1.3 + s.ph) * 0.004;
+      const dx = gc.x - o.position.x, dy = gc.y - o.position.y, d = Math.hypot(dx, dy);
+      if (d < help) { const k = Math.min(1, dt * (help - d) * 1.4); o.position.x += dx * k; o.position.y += dy * k * 0.6; }
+      if (d < 1.25) catchStar(s);
+      else if (o.position.y < S.gy - 5) { scene.remove(o); stars.splice(i, 1); S.nextStarY = Math.max(S.nextStarY, S.gy + 9); }
+    }
+  }
+  for (let i = stars.length - 1; i >= 0; i--) {   // caught stars zip into Spooky and vanish
+    const s = stars[i]; if (!s.catching) continue;
+    s.catching += dt * 4; const o = s.obj;
+    o.position.lerp(tmpV.set(S.gx, S.gy + GHOST_CY, 0.4), Math.min(1, dt * 10)); o.scale.setScalar(Math.max(0.01, 1 - s.catching));
+    if (s.catching >= 1) { scene.remove(o); stars.splice(i, 1); }
+  }
+  for (const p of sparks) {
+    if (p.life <= 0) continue;
+    p.life -= dt; p.s.position.addScaledVector(p.v, dt); p.v.multiplyScalar(1 - dt * 2.5);
+    p.s.scale.setScalar(0.25 + p.life * 0.6); p.s.material.opacity = clamp(p.life * 2, 0, 1);
+    if (p.life <= 0) p.s.visible = false;
+  }
+
+  // --- star pictures: the ten stars fly into place, then the lines draw in ---
+  for (const c of constellations) {
+    c.t += dt;
+    for (const it of c.items) {
+      const u = clamp((c.t - it.delay) / 1.2, 0, 1), e = 1 - Math.pow(1 - u, 3);
+      it.m.position.lerpVectors(it.from, it.to, e); it.m.scale.setScalar(0.01 + e * 0.75); it.m.rotation.y = Math.sin(S.time * 1.5 + it.delay * 9) * 0.5;
+    }
+    if (c.drawing && c.drawn < c.nLines) { c.drawn = Math.min(c.nLines, c.drawn + dt * 7); c.lines.geometry.setDrawRange(0, Math.floor(c.drawn) * 2); }
+  }
+
+  // --- things drifting past ---
+  // a few wisps once Spooky is above the trees, then lots of clouds in stage two
+  if ((S.stage === 1 || (S.stage === 0 && S.gy > 10)) && S.mode !== 'ready') {
+    cloudGap -= S.rise * dt;
+    if (cloudGap <= 0) {
+      cloudGap = S.stage === 1 ? rand(3, 5) : rand(9, 14);
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const c = makeCloud(rand(0.8, 1.5)); c.position.set(side * rand(6, 13), S.gy + 14, rand(-14, -3));
+      addDrifter(c, { vx: rand(-0.3, 0.3) });
+    }
+  }
+  if (S.stage === 2 && S.mode === 'fly' && !S.event.planets) {
+    S.event.planets = true;
+    addDrifter(makePlanet(0xd0603a), { spin: 0.3 }).obj.position.set(9, S.gy + 13, -16);
+    const sat = makePlanet(0xe3c98f, true); sat.scale.setScalar(1.6); addDrifter(sat, { spin: 0.15 }).obj.position.set(-12, S.gy + 26, -22);
+  }
+  for (let i = drifters.length - 1; i >= 0; i--) {
+    const d = drifters[i], o = d.obj;
+    if (d.vx) o.position.x += d.vx * dt;
+    if (d.spin) o.rotation.y += d.spin * dt;
+    if (d.rocket) { o.position.y += dt * 2.2; const f = o.userData.flame; f.scale.y = 2.6 + Math.random(); }
+    if (d.owlObj) {
+      d.owlObj.rotation.y = Math.sin(t * 0.8) * 0.4;
+      if (d.hop > 0) { d.hop = Math.max(0, d.hop - dt); d.owlObj.position.y = 1.6 + Math.sin(d.hop / 0.6 * Math.PI) * 0.8; }
+    }
+    if (o.position.y < S.gy - 25 || Math.abs(o.position.x) > 40) { scene.remove(o); drifters.splice(i, 1); }
+  }
+  for (const f of garden.userData.flies) { f.position.y += Math.sin(t * 1.5 + f.userData.ph) * 0.006; f.material.opacity = 0.5 + 0.5 * Math.sin(t * 3 + f.userData.ph); }
+
+  // --- sky: colour, stars and Moon change with each stage ---
+  const st = STAGES[S.stage];
+  S.sky.lerp(SKY[S.stage], Math.min(1, dt * 0.6));
+  scene.background.copy(S.sky); scene.fog.color.copy(S.sky);
+  skyStars.material.opacity = lerp(skyStars.material.opacity, st.starsOn, Math.min(1, dt * 0.6));
+  hemi.intensity = lerp(hemi.intensity, S.stage === 2 ? 1.1 : 1.5, Math.min(1, dt * 0.6));
+  if (S.moonTo) {   // the finale: the Moon comes close and fills the sky behind Spooky
+    moon.position.lerp(tmpV.set(0, 9, -110), Math.min(1, dt * 0.7));
+    moon.scale.setScalar(lerp(moon.scale.x, 3, Math.min(1, dt * 0.7)));
+  } else moon.scale.setScalar(lerp(moon.scale.x, st.moon, Math.min(1, dt * 0.5)));
+  moon.rotation.y += dt * 0.02;
+
+  // --- camera: follows Spooky up, leaving room above for the stars ---
+  camV.set(S.gx * 0.35, S.gy + 2.2, 15);
+  camera.position.lerp(camV, Math.min(1, dt * 3));
+  lookV.lerp(tmpV.set(S.gx * 0.3, S.gy + (S.mode === 'end' ? 0.6 : 3.6), 0), Math.min(1, dt * (S.mode === 'end' ? 1.2 : 4)));
+  camera.lookAt(lookV);
+  skyRig.position.copy(camera.position);
+}
+
+// ---------- loop ----------
+const clock = new THREE.Clock();
+const perf = { t0: performance.now(), frames: 0, since: performance.now(), show: false };
+function trackPerf() {
+  const now = performance.now(); perf.frames++;
+  if (now - perf.t0 < 2000) return;
+  const fps = perf.frames * 1000 / (now - perf.t0); perf.t0 = now; perf.frames = 0;
+  $('fps').textContent = `${fps.toFixed(0)} fps · ${Q.label}`;
+  if (!qManual && fps < 42 && now - perf.since > 3000 && document.visibilityState === 'visible') {
+    const i = LEVELS.indexOf(qName); if (i > 0) { applyQuality(LEVELS[i - 1], 'auto'); buildSkyStars(); }
+  }
+}
+const render = () => renderer.render(scene, camera);
+function frame() {
+  requestAnimationFrame(frame);
+  const dt = Math.min(clock.getDelta(), 1 / 20);
+  trackPerf();
+  if (!S.paused) update(dt);
+  render();
+}
+
+// debugging: advance the game by `secs` without waiting for real frames (e.g. __sp.step(3))
+window.__sp.hush = () => Speak.stop();
+window.__sp.step = (secs) => { for (let t = 0; t < secs; t += 1 / 30) update(1 / 30); render(); return S.mode; };
+window.__sp.start = start;
+window.__sp.aim = x => { S.tx = x; };
+
+setFace('scared'); setJar(0); moon.scale.setScalar(STAGES[0].moon);
+camera.position.set(0, 2.6, 15); camera.lookAt(lookV);
+frame();
+setTimeout(() => { const l = $('loading'); l.style.opacity = 0; setTimeout(() => l.remove(), 600); }, 150);
+bubble("Hello! Press Let's fly!", 5);
+</script>
+</body>
+</html>
