@@ -42,7 +42,7 @@ Same stack as the existing arcade. No framework and no build step.
 
 **2D or 3D per game**
 - **2D canvas:** Feelings Faces, Sink or Float, Gravity Drop, Astronaut's Day, Star Pictures, Space Station Garden, Space Junk Clean-up, Mission Control, Kitchen Lab, and the theme games 1–16.
-- **Three.js 3D**, where the spectacle is the hook: Rocket Lab (the launch), Planet Hop, Day & Night (a spinning Earth).
+- **Three.js 3D**, where the spectacle is the hook: Rocket Lab (the launch), Planet Hop, Little Spooky, Day & Night (a spinning Earth).
 
 **Lessons from Gap Jumper (Mac mini, Intel Iris 5100)**
 - Copy its **LOW / MEDIUM / HIGH quality presets** (pixel ratio, shadow-map size, post-processing on or off, particle counts), saved in `localStorage`. Keep its hidden FPS counter for tuning. Default to LOW and check for a steady 60 fps on the Mac mini.
@@ -60,6 +60,8 @@ Skills and drill games: Count With Me, Add It Up, Match the Rocket, Build a Rock
 Find the Key, Apple Road, Duck Catcher, Plate Catch, Trophy Run (+ Kart), Gap Jumper.
 
 Roadmap games: **Rocket Lab** (`rocket-lab.html`, December 2026), **Planet Hop** (`planet-hop.html`, December 2026).
+
+Off-list request: **Little Spooky** (`little-spooky.html`, December 2026), a feelings + friendship game (see its parent card below).
 
 ## Space & experiments games (top priority, built on Theo's interests)
 
@@ -112,7 +114,9 @@ Give these a space flavour where it fits. For example, the Feelings Faces charac
 
 1. ~~**Rocket Lab**~~ ✅ built. Stages (1–3) + engines (1–3) set the height; no fins = lower and wobbly; colour never matters (the hidden lesson). A Moon rocket loops around the Moon before the parachute brings it home.
 2. ~~**Planet Hop**~~ ✅ built. Earth first (sets the green Earth-jump mark on a pole), then the Moon, Mars, Jupiter and Saturn. Every jump uses the same push, so height = 1 / gravity: Moon ≈ 6×, Mars ≈ 2.6×, Jupiter ≈ 0.4×, Saturn about the same as Earth (the surprise). Jupiter and Saturn have no ground, so the astronaut stands on a floating platform. Each place has a spoken description, a guess (higher / same / lower), a 🌡️ hot-or-cold button, and a passport stamp. Coming home after 3+ planets ends with the "Moon jumps in the living room" prompt. `__ph.step(seconds)` and `__ph.hush()` help testing.
-3. **Feelings Faces** (astronaut characters): the arcade has nothing for emotions yet.
+3. **Feelings Faces** (astronaut characters). Little Spooky (built December 2026, off-list) now covers lonely → happy; Feelings Faces would add sad, angry, scared, surprised and frustrated, plus "what helps".
+
+**Little Spooky** ✅ *built (off-list request)*. A little ghost who feels lonely floats up on its own; Theo steers left / right (mouse, touch or arrows) to catch stars. Stars come three at a time with only a small pull, so he steers to them himself; the pull grows after about 8 seconds without a catch (≈2 s per star when steering, ≈7 s hands-off). Missed stars float away and come round again. Every 10 stars (the star jar at the top, counted out loud) fly into a constellation that becomes a **star friend**: a heart (garden), a rocket (clouds, with an owl), and a ghost (space, with a rocket fly-by). Before each one the game asks "What do you think it is?" and "How does Spooky feel now?", and Spooky's face changes: lonely (sad brows, frown, droopy arms) → small smile → happy → beaming. It ends at the Moon with "look for the Moon and stars tonight, and who is your friend? Give them a hug or draw them a picture". English only (decided December 2026). A BOO! button (Space / B) makes Spooky spin and say "Boo!", which is just for fun. `__sp.step(seconds)`, `__sp.start()`, `__sp.aim(x)` and `__sp.hush()` help testing.
 4. **Sink or Float** / **Gravity Drop**: more experiments.
 5. **Space Station Garden**: care and responsibility, with progress he comes back to.
 
@@ -252,6 +256,14 @@ its card in the 👪 panel.
 - **Keep him going:** let him do every safe step himself (pouring, stirring) · Repeat it with one change (more vinegar?).
 - **Then off-screen:** *this is the activity.* Baking-soda volcano, ice melting in warm vs cold water, a balloon rocket.
 - **Words:** mix, pour, fizz, bubble, melt, warm, cold, change, experiment.
+
+### Little Spooky
+- **Goal:** naming feelings (lonely, a bit better, happy), what friends do for us, counting to ten out loud, and seeing pictures in the stars.
+- **Say:** "How does Spooky feel? How do you know?" · "Let's count the stars together!" · "What picture are the stars making?" · "When do you feel lonely? What helps?" · "Who are your friends?"
+- **Focus:** Spooky's face. It starts lonely (sad eyebrows, a little frown, droopy arms) and ends with a big smile and a bright glow. Count each star out loud with the game.
+- **Keep him going:** guess the star picture before Spooky says it · press BOO! together and say "Boo!" in your biggest (or smallest) voice · make Spooky's lonely face and happy face in a mirror · missed a star? It comes round again, so no hurry.
+- **Then off-screen:** tonight, look for the Moon and stars together. Then talk about his friends: give one a hug, or draw them a picture.
+- **Words:** ghost, star, up, catch, count, night, lonely, friend, happy, together, clouds, Moon.
 
 ### Feelings Faces (astronaut and alien characters)
 - **Goal:** naming emotions and knowing what helps (self-management, empathy).
