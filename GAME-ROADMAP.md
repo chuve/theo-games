@@ -59,7 +59,7 @@ Same stack as the existing arcade. No framework and no build step.
 Skills and drill games: Count With Me, Add It Up, Match the Rocket, Build a Rocket, Build Starship,
 Find the Key, Apple Road, Duck Catcher, Plate Catch, Trophy Run (+ Kart), Gap Jumper.
 
-Roadmap games: **Rocket Lab** (`rocket-lab.html`, December 2026), **Planet Hop** (`planet-hop.html`, December 2026).
+Roadmap games: **Rocket Lab** (`rocket-lab.html`, December 2026), **Planet Hop** (`planet-hop.html`, December 2026), **Feelings Faces** (`feelings-faces.html`, December 2026).
 
 Off-list request: **Little Spooky** (`little-spooky.html`, December 2026), a feelings + friendship game (see its parent card below).
 
@@ -87,7 +87,7 @@ Give these a space flavour where it fits. For example, the Feelings Faces charac
 4. **Weather Window**: pick sun, rain, snow or wind and watch a garden change. Ends with "What's the weather outside today?"
 
 ### Who We Are
-5. **Feelings Faces**: a character has a small problem. Pick the face that shows the feeling, then pick what helps (a hug, deep breaths, asking for help).
+5. **Feelings Faces** ✅ *built*: a character has a small problem. Pick the face that shows the feeling, then pick what helps (a hug, deep breaths, asking for help).
 6. **Build Me**: dress a character for the weather or activity (practises dressing / self-management).
 
 ### How We Express Ourselves
@@ -114,7 +114,7 @@ Give these a space flavour where it fits. For example, the Feelings Faces charac
 
 1. ~~**Rocket Lab**~~ ✅ built. Stages (1–3) + engines (1–3) set the height; no fins = lower and wobbly; colour never matters (the hidden lesson). A Moon rocket loops around the Moon before the parachute brings it home.
 2. ~~**Planet Hop**~~ ✅ built. Earth first (sets the green Earth-jump mark on a pole), then the Moon, Mars, Jupiter and Saturn. Every jump uses the same push, so height = 1 / gravity: Moon ≈ 6×, Mars ≈ 2.6×, Jupiter ≈ 0.4×, Saturn about the same as Earth (the surprise). Jupiter and Saturn have no ground, so the astronaut stands on a floating platform. Each place has a spoken description, a guess (higher / same / lower), a 🌡️ hot-or-cold button, and a passport stamp. Coming home after 3+ planets ends with the "Moon jumps in the living room" prompt. `__ph.step(seconds)` and `__ph.hush()` help testing.
-3. **Feelings Faces** (astronaut characters). Little Spooky (built December 2026, off-list) now covers lonely → happy; Feelings Faces would add sad, angry, scared, surprised and frustrated, plus "what helps".
+3. ~~**Feelings Faces**~~ ✅ built (2D canvas). Five space friends on a station, in a new random order each session: Mia (sad: her ice cream floats away), Zib the alien (angry: Bop bumps his block tower), Leo (scared: BANG, the lights go out), Pip the alien (surprised: a comet whooshes past) and Ava (frustrated: her boot won't go on). Each one: the problem happens → "How does X feel?" (three face buttons drawn from the same character) → the game circles the clues (eyebrows, eyes, mouth, tear, red face) whichever face he picked; a different pick gets "Hmm, let's look closely… I think X feels sad" → "Can you make a sad face too?" (4 s pause) → "What could help?" (three choices, every one works: hug, deep breaths with a growing balloon ring, ask for help, use words, turn on a light, try another way…) → the face goes calm, then happy → a reflection question ("When do you feel sad?") → a Next button, so the parent sets the pace. Some helps fix the problem, some don't (the hug doesn't bring Mia's ice cream back, but she still feels better). Captain Nova is the grown-up helper. It ends with all five friends together and the mirror prompt. English only. Click a friend to make them giggle. `__ff.step(seconds)`, `__ff.fast(true)`, `__ff.pick(i)` and `__ff.state()` help testing.
 
 **Little Spooky** ✅ *built (off-list request)*. A little ghost who feels lonely floats up on its own; Theo steers left / right (mouse, touch or arrows) to catch stars. Stars come three at a time with only a small pull, so he steers to them himself; the pull grows after about 8 seconds without a catch (≈2 s per star when steering, ≈7 s hands-off). Missed stars float away and come round again. Every 10 stars (the star jar at the top, counted out loud) fly into a constellation that becomes a **star friend**: a heart (garden), a rocket (clouds, with an owl), and a ghost (space, with a rocket fly-by). Before each one the game asks "What do you think it is?" and "How does Spooky feel now?", and Spooky's face changes: lonely (sad brows, frown, droopy arms) → small smile → happy → beaming. It ends at the Moon with "look for the Moon and stars tonight, and who is your friend? Give them a hug or draw them a picture". English only (decided December 2026). A BOO! button (Space / B) makes Spooky spin and say "Boo!", which is just for fun. `__sp.step(seconds)`, `__sp.start()`, `__sp.aim(x)` and `__sp.hush()` help testing.
 4. **Sink or Float** / **Gravity Drop**: more experiments.
