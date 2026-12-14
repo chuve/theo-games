@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Feelings Faces</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#141c44;
+    font-family:'Fredoka',system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none}
+  canvas#game{display:block;width:100vw;height:100vh;cursor:pointer;touch-action:none}
+  /* no backdrop-filter anywhere over the canvas: it is very slow on the Mac mini's GPU */
+  .panel{background:rgba(18,24,56,.82);border:2px solid rgba(255,255,255,.22);border-radius:20px;
+    box-shadow:0 8px 28px rgba(0,0,0,.25)}
+  .fade{transition:opacity .4s, transform .4s}
+  .hidden{opacity:0;pointer-events:none}
+
+  #title{position:fixed;top:18px;left:22px;z-index:10;font-size:30px;font-weight:700;letter-spacing:1px;
+    text-shadow:0 3px 0 rgba(0,0,0,.3)}
+  #title small{display:block;font-size:13px;font-weight:500;letter-spacing:3px;opacity:.85}
+  #topbar{position:fixed;top:18px;right:22px;z-index:20;display:flex;gap:10px;align-items:center}
+  #back{color:#fff;text-decoration:none;font-size:15px;font-weight:600;letter-spacing:1px;padding:12px 16px;
+    border-radius:12px;background:rgba(20,24,48,.72);border:1px solid rgba(255,255,255,.3)}
+  #back:hover{background:rgba(60,70,140,.85)}
+
+  #bubble{position:fixed;left:50%;top:80px;transform:translateX(-50%);z-index:25;max-width:min(1000px,86vw);text-align:center;
+    font-size:25px;font-weight:600;padding:10px 24px;pointer-events:none;opacity:0;transition:opacity .3s}
+  #bubble.show{opacity:1}
+
+  /* big choices: three faces, or three things that help */
+  #choices{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:20;display:flex;gap:22px;
+    transition:opacity .35s, transform .35s}
+  #choices.hidden{opacity:0;pointer-events:none;transform:translate(-50%,40px)}
+  .choice{width:196px;height:206px;border-radius:26px;border:4px solid rgba(255,255,255,.85);background:#2b3a7a;color:#fff;
+    cursor:pointer;font:700 25px 'Fredoka',sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:2px;box-shadow:0 7px 0 #17204a;padding:6px;transition:transform .15s, background .15s}
+  .choice:hover,.choice.focus{background:#4054b0;transform:translateY(-5px)}
+  .choice:active{transform:translateY(3px);box-shadow:0 3px 0 #17204a}
+  .choice canvas{width:146px;height:146px}
+  .choice .emo{font-size:86px;line-height:1.15}
+  @media (max-height:720px){
+    .choice{width:160px;height:168px;font-size:21px}
+    .choice canvas{width:116px;height:116px}
+    .choice .emo{font-size:66px}
+  }
+
+  .bigbtn{font:700 26px 'Fredoka',sans-serif;color:#fff;padding:14px 32px;border-radius:999px;border:3px solid #fff;cursor:pointer;
+    background:#ff7a59;margin:0 6px;text-decoration:none;display:inline-block;box-shadow:0 6px 0 #b3472d}
+  .bigbtn.alt{background:transparent;box-shadow:none}
+  #next{position:fixed;left:50%;bottom:34px;transform:translateX(-50%);z-index:21;font-size:32px;padding:16px 44px}
+  #next.hidden{transform:translate(-50%,30px)}
+  #start{position:fixed;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center;padding-bottom:60px}
+  #start .bigbtn{font-size:34px;padding:18px 44px;animation:pulse 1.6s ease-in-out infinite}
+  @keyframes pulse{0%,100%{scale:1}50%{scale:1.07}}
+
+  #done{position:fixed;inset:0;z-index:35;display:flex;align-items:flex-end;justify-content:center;padding-bottom:36px}
+  #done .box{padding:22px 34px;text-align:center;max-width:680px}
+  #done h2{margin:0 0 8px;font-size:32px}
+  #done p{margin:0 0 18px;font-size:21px;opacity:.92}
+</style>
+<script src="speak.js"></script>
+<script src="parent-card.js"></script>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="title">FEELINGS FACES<small>LOOK · NAME · HELP</small></div>
+<div id="topbar"><a id="back" href="index.html">← ARCADE</a></div>
+<div id="bubble" class="panel"></div>
+<div id="choices" class="hidden"></div>
+<button id="next" class="bigbtn hidden fade">Next friend ▶</button>
+
+<div id="start" class="fade"><button class="bigbtn" id="go">Meet the space friends! 🚀</button></div>
+
+<div id="done" class="hidden fade"><div class="box panel">
+  <h2>All the space friends feel better! 💛</h2>
+  <p>Let's find a mirror and make a <b>happy</b> face, a <b>sad</b> face and a <b>surprised</b> face!
+     Today, let's say our feelings out loud when they happen.</p>
+  <button class="bigbtn" id="again">Play again</button>
+  <a class="bigbtn alt" href="index.html">Arcade</a>
+</div></div>
+
+<script>
+/* =========================================================
+   Feelings Faces: astronauts and aliens on a space station each
+   have a small problem. Theo looks at the face, picks the feeling
+   (sad, angry, scared, surprised, frustrated), makes the face
+   himself, then picks something that helps. Every pick is fine:
+   a different feeling just leads to "let's look closely", and
+   every help works. No timer, no score. 2D canvas only.
+   ========================================================= */
+
+const $ = id => document.getElementById(id);
+const Speak = window.Speak;
+const canvas = $('game'), ctx = canvas.getContext('2d');
+
+// ---------- helpers ----------
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const cap = s => s[0].toUpperCase() + s.slice(1);
+const ease = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+
+// ---------- characters ----------
+const MIA  = { name: 'Mia', kind: 'astro', skin: '#f2c7a5', hair: '#5a3825', color: '#ff7a59', his: 'her' };
+const ZIB  = { name: 'Zib', kind: 'alien', skin: '#7ed957', color: '#3aa0ff', antenna: '#ffd23f', his: 'his' };
+const LEO  = { name: 'Leo', kind: 'astro', skin: '#a8714f', hair: '#1f1a17', color: '#4cc3ff', his: 'his' };
+const PIP  = { name: 'Pip', kind: 'alien', skin: '#c59bff', color: '#ff5fa2', antenna: '#7ef0ff', his: 'her' };
+const AVA  = { name: 'Ava', kind: 'astro', skin: '#f5d3b8', hair: '#e0a23a', color: '#a66bff', his: 'her' };
+const NOVA = { name: 'Captain Nova', kind: 'astro', skin: '#d99a6c', hair: '#2e2420', color: '#ffb703', badge: true };
+const BOP  = { name: 'Bop', kind: 'alien', skin: '#ff9f43', color: '#5f6cff', antenna: '#ff5f5f' };
+
+// ---------- faces ----------
+// tilt: inner eyebrow ends up (+) or down (-) · by: eyebrows raised · eye: how open · c: smile (+) / frown (-)
+// o: mouth open · wob: squiggly mouth · round: "O" mouth · tear, red, sweat, blush · arms: down (-1) … up (+1)
+const BASE = { tilt: 0, by: 0, eye: 1, c: 0, o: 0, wob: 0, round: 0, tear: 0, red: 0, sweat: 0, blush: 0, arms: 0 };
+const EX = {
+  happy:      { ...BASE, by: 0.1, c: 0.85, o: 0.28, blush: 1, arms: 0.25 },
+  calm:       { ...BASE, tilt: 0.1, eye: 0.3, c: 0.45, blush: 0.5, arms: -0.3 },
+  sad:        { ...BASE, tilt: 0.95, by: 0.1, eye: 0.8, c: -0.8, tear: 1, arms: -1 },
+  angry:      { ...BASE, tilt: -1, by: -0.35, eye: 0.72, c: -0.6, o: 0.16, red: 1, arms: -0.45 },
+  scared:     { ...BASE, tilt: 0.85, by: 0.6, eye: 1.45, c: -0.35, o: 0.35, wob: 1, sweat: 1, arms: 0.9 },
+  surprised:  { ...BASE, by: 0.9, eye: 1.5, o: 1, round: 1, arms: 1 },
+  frustrated: { ...BASE, tilt: -0.65, by: -0.15, eye: 0.62, c: -0.4, o: 0.04, wob: 1, red: 0.5, arms: -0.2 },
+  oops:       { ...BASE, tilt: 0.7, by: 0.25, eye: 1.1, c: -0.35, o: 0.1, arms: 0.3 },
+};
+const FEELS = ['sad', 'angry', 'scared', 'surprised', 'frustrated'];
+const INK = '#2a1d1a';
+
+function drawFace(g, r, e, t, look, blink) {
+  // red / blush tints first, so the features sit on top
+  if (e.red > 0.02) {
+    const gr = g.createRadialGradient(0, 0.1 * r, 0, 0, 0.1 * r, r);
+    gr.addColorStop(0, `rgba(255,60,50,${0.34 * e.red})`); gr.addColorStop(1, 'rgba(255,60,50,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill();
+  }
+  if (e.blush > 0.02) {
+    g.fillStyle = `rgba(255,110,140,${0.42 * e.blush})`;
+    for (const s of [-1, 1]) { g.beginPath(); g.ellipse(s * 0.56 * r, 0.24 * r, 0.15 * r, 0.09 * r, 0, 0, Math.PI * 2); g.fill(); }
+  }
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  // eyes
+  const eo = e.eye * (1 - blink * 0.94);
+  for (const s of [-1, 1]) {
+    const ex = s * 0.36 * r, ey = -0.04 * r;
+    if (eo < 0.45) {
+      g.strokeStyle = INK; g.lineWidth = 0.07 * r;
+      const up = e.c > 0.2 ? 1 : 0.15;
+      g.beginPath(); g.moveTo(ex - 0.15 * r, ey + 0.03 * r); g.quadraticCurveTo(ex, ey - 0.13 * r * up, ex + 0.15 * r, ey + 0.03 * r); g.stroke();
+    } else {
+      const ry = 0.19 * r * eo, rx = 0.15 * r * (0.9 + 0.12 * Math.min(eo, 1.5));
+      g.fillStyle = '#fff'; g.strokeStyle = INK; g.lineWidth = 0.028 * r;
+      g.beginPath(); g.ellipse(ex, ey, rx, ry, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+      const pr = 0.095 * r * (e.eye > 1.3 ? 0.78 : 1) * Math.min(1, eo / 0.8);
+      const px = ex + clamp(look.x, -1, 1) * (rx - pr) * 0.7, py = ey + clamp(look.y, -1, 1) * (ry - pr) * 0.6;
+      g.fillStyle = INK; g.beginPath(); g.arc(px, py, pr, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(px - pr * 0.35, py - pr * 0.4, pr * 0.35, 0, Math.PI * 2); g.fill();
+    }
+  }
+  // eyebrows
+  g.strokeStyle = '#3a2a22'; g.lineWidth = 0.078 * r;
+  const base = -0.34 * r - e.by * 0.14 * r - Math.max(0, eo - 1) * 0.08 * r;
+  for (const s of [-1, 1]) {
+    g.beginPath();
+    g.moveTo(s * 0.18 * r, base - e.tilt * 0.12 * r);
+    g.lineTo(s * 0.54 * r, base + e.tilt * 0.05 * r);
+    g.stroke();
+  }
+  // mouth
+  const y0 = 0.4 * r;
+  if (e.round > 0.5) {
+    g.fillStyle = '#6b1f2a'; g.strokeStyle = INK; g.lineWidth = 0.035 * r;
+    g.beginPath(); g.ellipse(0, y0 + 0.03 * r, 0.1 * r * (0.6 + 0.4 * e.o), 0.14 * r * Math.max(0.2, e.o), 0, 0, Math.PI * 2); g.fill(); g.stroke();
+  } else {
+    const w = 0.25 * r, h = 0.11 * r, N = 18, up = [], lo = [];
+    const tremble = e.wob * (e.sweat > 0.5 ? Math.sin(t * 22) * 0.006 * r : 0);
+    for (let i = 0; i <= N; i++) {
+      const u = i / N * 2 - 1, x = u * w;
+      const y = y0 + e.c * h * (1 - u * u) - e.c * h * 0.35 + Math.sin(u * Math.PI * 3) * e.wob * 0.035 * r + tremble;
+      up.push([x, y]); lo.push([x, y + e.o * 0.24 * r * (1 - u * u)]);
+    }
+    if (e.o > 0.06) {
+      g.fillStyle = '#6b1f2a'; g.strokeStyle = INK; g.lineWidth = 0.035 * r;
+      g.beginPath(); up.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
+      for (let i = lo.length - 1; i >= 0; i--) g.lineTo(lo[i][0], lo[i][1]);
+      g.closePath(); g.fill(); g.stroke();
+    } else {
+      g.strokeStyle = INK; g.lineWidth = 0.065 * r;
+      g.beginPath(); up.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke();
+    }
+  }
+  // a tear rolls down, a sweat drop for scared
+  if (e.tear > 0.05) drop(g, -0.44 * r, 0.18 * r + ((t * 0.45) % 1) * 0.32 * r, 0.075 * r, e.tear);
+  if (e.sweat > 0.05) drop(g, 0.7 * r, -0.38 * r + Math.sin(t * 3) * 0.02 * r, 0.08 * r, e.sweat);
+}
+function drop(g, x, y, s, a) {
+  g.fillStyle = `rgba(110,190,255,${0.95 * a})`; g.strokeStyle = `rgba(40,110,200,${a})`; g.lineWidth = s * 0.25;
+  g.beginPath(); g.moveTo(x, y - s * 1.6); g.quadraticCurveTo(x + s * 1.1, y - s * 0.2, x, y + s); g.quadraticCurveTo(x - s * 1.1, y - s * 0.2, x, y - s * 1.6);
+  g.fill(); g.stroke();
+}
+
+// the head on its own (also used on the face buttons). Origin = head centre.
+function faceGeo(ch, R) { return { y: 0.05 * R, r: (ch.kind === 'alien' ? 0.85 : 0.8) * R }; }
+function drawHead(g, ch, R, e, t, look = { x: 0, y: 0 }, blink = 0) {
+  const f = faceGeo(ch, R);
+  if (ch.kind === 'astro') {
+    g.fillStyle = '#f4f6fb'; g.strokeStyle = '#c3cbdd'; g.lineWidth = 0.05 * R;
+    g.beginPath(); g.arc(0, 0, 1.08 * R, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#bfe3ff'; g.beginPath(); g.arc(0, 0.02 * R, 0.94 * R, 0, Math.PI * 2); g.fill();
+    g.save(); g.beginPath(); g.arc(0, f.y, f.r, 0, Math.PI * 2); g.clip();
+    g.fillStyle = ch.skin; g.fillRect(-R, -R, 2 * R, 2 * R);
+    g.fillStyle = ch.hair; g.beginPath(); g.ellipse(0, f.y - 0.98 * R, 0.95 * R, 0.5 * R, 0, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(-0.25 * R, f.y - 0.52 * R, 0.4 * R, 0.13 * R, -0.35, 0, Math.PI * 2); g.fill();
+    g.restore();
+    g.save(); g.translate(0, f.y); drawFace(g, f.r, e, t, look, blink); g.restore();
+    g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 0.07 * R; g.lineCap = 'round';
+    g.beginPath(); g.arc(0, 0.02 * R, 0.84 * R, -2.5, -1.75); g.stroke();
+  } else {
+    // antennae wobble a little
+    for (const s of [-1, 1]) {
+      const tx = s * (0.62 * R) + Math.sin(t * 2.3 + s) * 0.06 * R, ty = -1.38 * R + e.by * -0.08 * R;
+      g.strokeStyle = ch.skin; g.lineWidth = 0.09 * R; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(s * 0.32 * R, -0.7 * R); g.quadraticCurveTo(s * 0.5 * R, -1.05 * R, tx, ty); g.stroke();
+      g.fillStyle = ch.antenna; g.beginPath(); g.arc(tx, ty, 0.14 * R, 0, Math.PI * 2); g.fill();
+    }
+    g.fillStyle = ch.skin; g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 0.04 * R;
+    g.beginPath(); g.ellipse(0, 0, 1.02 * R, 0.92 * R, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.ellipse(-0.4 * R, -0.5 * R, 0.3 * R, 0.16 * R, -0.5, 0, Math.PI * 2); g.fill();
+    g.save(); g.translate(0, f.y); drawFace(g, f.r, e, t, look, blink); g.restore();
+  }
+}
+
+// where a hand is, relative to the head centre, in R units
+function handPos(side, arms) {
+  const phi = lerp(0.2, 2.7, (arms + 1) / 2);
+  return { x: side * (0.58 + Math.sin(phi) * 0.85), y: 1.08 + Math.cos(phi) * 0.85 };
+}
+function drawBoot(g, x, y, R, col, flip = 1) {
+  g.save(); g.translate(x, y); g.scale(flip, 1);
+  g.fillStyle = col; g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 0.03 * R;
+  g.beginPath(); g.roundRect(-0.2 * R, -0.16 * R, 0.4 * R, 0.3 * R, 0.1 * R); g.fill(); g.stroke();
+  g.beginPath(); g.ellipse(0.12 * R, 0.06 * R, 0.2 * R, 0.1 * R, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+  g.restore();
+}
+
+// a whole character. x, y = head centre on screen.
+function drawChar(g, ch, x, y, R, e, t, o = {}) {
+  g.save(); g.translate(x, y); g.rotate(o.rot || 0);
+  const sc = o.sc || 1; g.scale(sc, sc);
+  const arms = e.arms + (o.wave ? Math.sin(t * 6) * 0.35 : 0);
+  const astro = ch.kind === 'astro';
+  const suit = astro ? '#eef1f8' : ch.color, limb = astro ? '#eef1f8' : ch.skin;
+  // legs and feet
+  for (const s of [-1, 1]) {
+    g.strokeStyle = limb; g.lineWidth = (astro ? 0.34 : 0.22) * R; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(s * 0.28 * R, 1.65 * R); g.lineTo(s * 0.32 * R, 2.2 * R); g.stroke();
+    if (astro && o.sockR && s === 1) {
+      g.fillStyle = '#fff'; g.strokeStyle = 'rgba(0,0,0,.2)'; g.lineWidth = 0.03 * R;
+      g.beginPath(); g.ellipse(s * 0.34 * R, 2.3 * R, 0.17 * R, 0.12 * R, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    } else if (astro) drawBoot(g, s * 0.34 * R, 2.3 * R, R, ch.color, s);
+    else { g.fillStyle = ch.skin; g.beginPath(); g.ellipse(s * 0.36 * R, 2.28 * R, 0.2 * R, 0.11 * R, 0, 0, Math.PI * 2); g.fill(); }
+  }
+  // backpack and body
+  if (astro) { g.fillStyle = '#c9d0e0'; g.beginPath(); g.roundRect(-0.72 * R, 0.85 * R, 1.44 * R, 0.85 * R, 0.25 * R); g.fill(); }
+  g.fillStyle = suit; g.strokeStyle = 'rgba(0,0,0,.14)'; g.lineWidth = 0.04 * R;
+  g.beginPath(); g.roundRect(-0.62 * R, 0.8 * R, 1.24 * R, 1.0 * R, 0.36 * R); g.fill(); g.stroke();
+  if (astro) {
+    g.fillStyle = ch.color; g.beginPath(); g.roundRect(-0.3 * R, 1.05 * R, 0.6 * R, 0.34 * R, 0.08 * R); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(-0.12 * R, 1.22 * R, 0.06 * R, 0, Math.PI * 2); g.arc(0.12 * R, 1.22 * R, 0.06 * R, 0, Math.PI * 2); g.fill();
+    if (ch.badge) star(g, 0.36 * R, 1.55 * R, 0.13 * R, '#ffd23f');
+  } else {
+    g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.arc(0, 1.25 * R, 0.13 * R, 0, Math.PI * 2); g.fill();
+  }
+  // arms
+  for (const s of [-1, 1]) {
+    const a = o.hug ? lerp(arms, 0.45, o.hug) : arms;
+    const h = handPos(s, a);
+    g.strokeStyle = limb; g.lineWidth = (astro ? 0.3 : 0.2) * R; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(s * 0.55 * R, 1.06 * R); g.lineTo(h.x * R, h.y * R); g.stroke();
+    g.fillStyle = astro ? ch.color : ch.skin;
+    g.beginPath(); g.arc(h.x * R, h.y * R, (astro ? 0.17 : 0.14) * R, 0, Math.PI * 2); g.fill();
+  }
+  drawHead(g, ch, R, e, t, o.look, o.blink || 0);
+  g.restore();
+}
+
+function star(g, x, y, r, col, rot = 0) {
+  g.fillStyle = col; g.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = rot - Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r;
+    i ? g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr) : g.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+  }
+  g.closePath(); g.fill();
+}
+function heart(g, x, y, s, col) {
+  g.fillStyle = col; g.beginPath();
+  g.moveTo(x, y + s * 0.35);
+  g.bezierCurveTo(x - s * 1.1, y - s * 0.4, x - s * 0.45, y - s * 1.05, x, y - s * 0.45);
+  g.bezierCurveTo(x + s * 0.45, y - s * 1.05, x + s * 1.1, y - s * 0.4, x, y + s * 0.35);
+  g.fill();
+}
+
+// ---------- the five little stories ----------
+// Each help: icon, label, steps (run in order) and an "after" line. Every help works.
+const SCENES = [
+  { who: MIA, feel: 'sad', prop: 'ice',
+    intro: ['This is Mia. Mia is an astronaut on the space station.', 'Mia has a yummy space ice cream. Mmm!'],
+    problem: "Oh no! The ice cream floated away, up, up, up. Mia can't reach it!",
+    clue: "Look at Mia's eyebrows. They go up in the middle. Her mouth goes down. And look, a little tear.",
+    helpQ: 'What could help Mia feel better?',
+    helps: [
+      { icon: '🤗', label: 'A hug', steps: [['friend', 2.6], ['say', 'Here comes Captain Nova.'], ['hug'], ['say', 'Captain Nova gives Mia a big, warm hug.']],
+        after: 'The ice cream is still up there, but the hug helps. Mia feels better.' },
+      { icon: '🙋', label: 'Ask for help', steps: [['say', 'Mia says: Captain Nova, can you help me, please?'], ['friend', 2.6], ['say', 'Of course, Mia!'], ['fix'], ['say', 'Captain Nova catches the ice cream. Here you go!']],
+        after: 'Asking for help worked. Mia feels better.' },
+      { icon: '💬', label: 'Talk about it', steps: [['friend', 2.3], ['say', 'Mia tells Captain Nova: I feel sad. My ice cream floated away.'], ['hearts'], ['say', "Captain Nova listens. Oh, Mia, that is sad. I'm here."]],
+        after: 'Talking about it helps. Mia feels better.' },
+    ],
+    reflect: 'When do you feel sad? What helps you feel better?' },
+
+  { who: ZIB, feel: 'angry', prop: 'tower',
+    intro: ['This is Zib. Zib is a little alien.', 'Zib built a tall tower. One, two, three, four blocks!'],
+    problem: 'Oh no! Bop zoomed in and bumped the tower. The blocks are flying everywhere!',
+    clue: "Look at Zib's eyebrows. They go down and squeeze together. His mouth is tight, and his face is red. Grrr!",
+    helpQ: 'What could help Zib?',
+    helps: [
+      { icon: '🌬️', label: 'Deep breaths', steps: [['breathe'], ['ex', 'calm'], ['say', "Bop says: Sorry, Zib! Let's build it again together."], ['bop', 2.9], ['fix']],
+        after: 'Breathing helps when we feel angry. Zib feels better.' },
+      { icon: '🗣️', label: 'Use words', steps: [['say', 'Zib says: Bop, please be careful with my tower!'], ['say', "Bop says: Oops! Sorry, Zib. Let's build it again."], ['bop', 2.9], ['fix']],
+        after: 'Using words helped. Zib feels better.' },
+      { icon: '🙋', label: 'Ask a grown-up', steps: [['say', 'Zib says: Captain Nova, can you help us?'], ['friend', 2.4], ['say', "Captain Nova says: Let's say sorry, and build it again together."], ['say', 'Bop says: Sorry, Zib!'], ['fix']],
+        after: 'The tower is back. Zib feels better.' },
+    ],
+    reflect: 'What makes you feel angry? What can you do when you feel angry?' },
+
+  { who: LEO, feel: 'scared', prop: 'dark',
+    intro: ['This is Leo. Leo is an astronaut too.', "It's night-time on the space station. Leo is getting ready for bed."],
+    problem: 'Suddenly: BANG! A big, loud noise! And the lights go out!',
+    clue: "Look at Leo's eyes. They are big and wide. His eyebrows go up, and his mouth is wobbly.",
+    helpQ: 'What could help Leo?',
+    helps: [
+      { icon: '🔦', label: 'Turn on a light', steps: [['say', 'Leo turns on the light.'], ['fix'], ['say', 'Look! It was only a box that fell over.']],
+        after: 'Phew! Leo feels safe now.' },
+      { icon: '🤗', label: 'A hug', steps: [['friend', 2.6], ['hug'], ['say', "Captain Nova gives Leo a big hug. You're safe, Leo."], ['fix'], ['say', 'The lights come back on. It was only a box!']],
+        after: 'Leo feels safe now.' },
+      { icon: '🌬️', label: 'Deep breaths', steps: [['breathe'], ['fix'], ['say', 'The lights come back on. Look, it was only a box that fell over!']],
+        after: 'Leo feels calm and safe now.' },
+    ],
+    reflect: 'What makes you feel scared? Who helps you feel safe?' },
+
+  { who: PIP, feel: 'surprised', prop: 'comet',
+    intro: ['This is Pip. Pip is a little alien.', 'Pip is looking out of the big window at the stars.'],
+    problem: 'Whoosh! A big, shiny comet zoomed past the window!',
+    clue: "Look at Pip's eyebrows. They go up, up, up! Her eyes are big and round, and her mouth makes an O. Oh!",
+    helpQ: 'What could Pip do now?',
+    helps: [
+      { icon: '🤩', label: 'Say "Wow!"', steps: [['say', 'Pip shouts: Wow! Wow, wow, wow!'], ['sparkle'], ['ex', 'happy']],
+        after: 'Surprises can be fun! Pip feels excited.' },
+      { icon: '🔭', label: 'Look closer', steps: [['say', 'Pip looks closer. Here it comes again!'], ['fix', 2.5], ['say', "It's a comet: a big ball of ice and dust, with a long, shiny tail."]],
+        after: 'Pip feels excited and happy.' },
+      { icon: '📣', label: 'Tell a friend', steps: [['friend', 2.5], ['say', 'Pip says: Captain Nova! I saw a comet!'], ['fix', 2], ['say', "Captain Nova says: Wow, Pip! Let's watch it together."]],
+        after: 'Sharing a surprise is fun. Pip feels happy.' },
+    ],
+    reflect: 'What surprised you today? Was it a happy surprise?' },
+
+  { who: AVA, feel: 'frustrated', prop: 'boot',
+    intro: ['This is Ava. Ava is an astronaut.', 'Ava is putting on her space boots, all by herself.'],
+    problem: "She pulls and pulls. But the boot won't go on! She tries again. And again!",
+    clue: "Look at Ava's eyebrows. They go down. Her mouth is squiggly, and her face is a bit red. Hmph!",
+    helpQ: 'What could help Ava?',
+    helps: [
+      { icon: '🌬️', label: 'Deep breaths', steps: [['breathe'], ['ex', 'calm'], ['say', 'Ava looks again, slowly. Oh! The boot is the wrong way round.'], ['fix']],
+        after: 'Now it fits! Ava feels proud.' },
+      { icon: '🙋', label: 'Ask for help', steps: [['say', 'Ava says: Captain Nova, can you help me, please?'], ['friend', 2.6], ['say', "Captain Nova says: Let's look. The boot is the wrong way round! Turn it around."], ['fix']],
+        after: 'Now it fits! Ava feels happy.' },
+      { icon: '🔄', label: 'Try another way', steps: [['ex', 'calm'], ['say', 'Ava stops and looks. Hmm. Maybe the boot is the wrong way round?'], ['fix']],
+        after: 'It fits! Trying another way worked. Ava feels proud.' },
+    ],
+    reflect: 'What is tricky for you? What do you do when something is hard?' },
+];
+const CLUES = { sad: ['eyebrows', 'mouth', 'tear'], angry: ['eyebrows', 'mouth', 'face'], scared: ['eyes', 'eyebrows', 'mouth'],
+  surprised: ['eyebrows', 'eyes', 'mouth'], frustrated: ['eyebrows', 'mouth', 'face'] };
+
+// ---------- sound (Web Audio, tiny) ----------
+function ac() { try { return Speak.audio(); } catch (e) { return null; } }
+function tone(f, dur, { type = 'sine', vol = 0.12, at = 0, to = null } = {}) {
+  const a = ac(); if (!a || a.state !== 'running') return;
+  const t0 = a.currentTime + at, o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t0); if (to) o.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g).connect(a.destination); o.start(t0); o.stop(t0 + dur + 0.05);
+}
+let noiseBuf = null;
+function noise(dur, { f = 800, q = 1, vol = 0.25, to = null, type = 'bandpass' } = {}) {
+  const a = ac(); if (!a || a.state !== 'running') return;
+  if (!noiseBuf) { noiseBuf = a.createBuffer(1, a.sampleRate, a.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const t0 = a.currentTime, s = a.createBufferSource(), fl = a.createBiquadFilter(), g = a.createGain();
+  s.buffer = noiseBuf; s.loop = true; fl.type = type; fl.Q.value = q; fl.frequency.setValueAtTime(f, t0);
+  if (to) fl.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + dur * 0.25); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  s.connect(fl).connect(g).connect(a.destination); s.start(t0); s.stop(t0 + dur + 0.05);
+}
+const SFX = {
+  pop: () => tone(660, 0.12, { type: 'triangle', to: 990, vol: 0.14 }),
+  chime: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.5, { at: i * 0.09, vol: 0.09 })),
+  boing: () => tone(220, 0.6, { to: 880, vol: 0.1 }),
+  bump: () => { tone(140, 0.25, { type: 'square', to: 60, vol: 0.08 }); noise(0.3, { f: 400, vol: 0.2 }); },
+  bang: () => { noise(0.7, { f: 300, type: 'lowpass', vol: 0.5 }); tone(90, 0.5, { to: 40, vol: 0.25 }); },
+  whoosh: () => noise(1.4, { f: 300, to: 3000, q: 2, vol: 0.28 }),
+  sparkle: () => [1319, 1568, 1760, 2093, 2637].forEach((f, i) => tone(f, 0.3, { at: i * 0.06, vol: 0.05, type: 'triangle' })),
+  hug: () => { tone(392, 0.7, { vol: 0.08 }); tone(494, 0.7, { at: 0.12, vol: 0.07 }); },
+  umph: () => tone(170, 0.15, { type: 'triangle', to: 110, vol: 0.12 }),
+  giggle: () => [880, 990, 880, 1046].forEach((f, i) => tone(f, 0.08, { at: i * 0.07, vol: 0.06, type: 'triangle' })),
+};
+
+// ---------- game state ----------
+const S = {
+  mode: 'ready', run: 0, paused: false, time: 0, idx: 0, order: [], sc: null,
+  ex: { ...EX.happy }, exT: 'happy', look: { x: 0, y: 0 }, lookT: { x: 0, y: 0 },
+  cx: -0.3, cxT: 0.42, wiggle: 0, blink: 0, blinkIn: 2.5, shake: 0,
+  breath: 0, breathT: 0, breathOn: false, hl: 0, hlT: 0,
+  friend: { on: false, rx: 9, tx: 9, ex: { ...EX.happy }, exT: 'happy', hug: 0, hugT: 0 },
+  bop: { on: false, rx: 12, tx: 12, ex: { ...EX.happy }, exT: 'happy', k: 2 },
+  fix: 0, fixT: 0, away: 0, awayT: 0, scatter: 0, scatterT: 0, dark: 0, darkT: 0, bang: 0, jiggle: 0,
+  comet: null, parts: [], blocks: [],
+};
+window.__ff = { S };
+
+// ---------- layout ----------
+let W = 0, H = 0, DPR = 1, bg = null, R = 100, CY = 300;
+function layout() {
+  R = Math.min(W * 0.115, H * 0.145);
+  R = Math.min(R, (H - 240 - 168) / 3.6);
+  R = Math.max(R, 40);
+  CY = 168 + 1.2 * R;
+}
+function resize() {
+  DPR = Math.min(devicePixelRatio || 1, 1.5);
+  W = innerWidth; H = innerHeight;
+  canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+  layout(); buildBg();
+}
+addEventListener('resize', resize);
+
+// the station wall, the big window, Earth: drawn once into an offscreen canvas
+const WIN = { x: 0, y: 0, w: 0, h: 0 };
+function buildBg() {
+  bg = document.createElement('canvas'); bg.width = canvas.width; bg.height = canvas.height;
+  const g = bg.getContext('2d'); g.scale(DPR, DPR);
+  const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#2a3568'); gr.addColorStop(1, '#1a2250');
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  // wall panels
+  g.strokeStyle = 'rgba(255,255,255,.06)'; g.lineWidth = 2;
+  for (let x = 0; x < W; x += 160) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
+  // window
+  Object.assign(WIN, { x: W * 0.05, y: H * 0.1, w: W * 0.9, h: H * 0.5 });
+  g.fillStyle = '#d7dcec'; g.beginPath(); g.roundRect(WIN.x - 14, WIN.y - 14, WIN.w + 28, WIN.h + 28, 48); g.fill();
+  g.save(); g.beginPath(); g.roundRect(WIN.x, WIN.y, WIN.w, WIN.h, 36); g.clip();
+  g.fillStyle = '#070b24'; g.fillRect(WIN.x, WIN.y, WIN.w, WIN.h);
+  for (let i = 0; i < 140; i++) {
+    g.fillStyle = `rgba(255,255,255,${rand(0.3, 0.9).toFixed(2)})`;
+    const s = Math.random() < 0.15 ? 2.5 : 1.4; g.fillRect(WIN.x + Math.random() * WIN.w, WIN.y + Math.random() * WIN.h, s, s);
+  }
+  // Earth, peeking in at the bottom right of the window
+  const ex = WIN.x + WIN.w * 0.82, ey = WIN.y + WIN.h * 1.55, er = WIN.h * 1.05;
+  const eg = g.createRadialGradient(ex - er * 0.3, ey - er * 0.4, er * 0.2, ex, ey, er);
+  eg.addColorStop(0, '#4fa8ff'); eg.addColorStop(1, '#1b4fa8');
+  g.fillStyle = eg; g.beginPath(); g.arc(ex, ey, er, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#4caf50';
+  for (const [dx, dy, rx, ry] of [[-0.35, -0.82, 0.22, 0.08], [0.05, -0.9, 0.16, 0.06], [-0.6, -0.68, 0.12, 0.07]]) {
+    g.beginPath(); g.ellipse(ex + dx * er, ey + dy * er, rx * er, ry * er, 0.2, 0, Math.PI * 2); g.fill();
+  }
+  g.strokeStyle = 'rgba(140,200,255,.5)'; g.lineWidth = 10; g.beginPath(); g.arc(ex, ey, er + 4, 0, Math.PI * 2); g.stroke();
+  // the Moon
+  g.fillStyle = '#e8e4d8'; g.beginPath(); g.arc(WIN.x + WIN.w * 0.12, WIN.y + WIN.h * 0.25, WIN.h * 0.08, 0, Math.PI * 2); g.fill();
+  g.fillStyle = 'rgba(0,0,0,.08)'; g.beginPath(); g.arc(WIN.x + WIN.w * 0.11, WIN.y + WIN.h * 0.23, WIN.h * 0.022, 0, Math.PI * 2); g.fill();
+  g.restore();
+  // window frame bars
+  g.strokeStyle = '#b9c0d6'; g.lineWidth = 8;
+  for (const f of [1 / 3, 2 / 3]) { g.beginPath(); g.moveTo(WIN.x + WIN.w * f, WIN.y); g.lineTo(WIN.x + WIN.w * f, WIN.y + WIN.h); g.stroke(); }
+  // a handrail and floor strip
+  g.fillStyle = '#3b4785'; g.fillRect(0, H * 0.86, W, H * 0.14);
+  g.fillStyle = '#ffd23f'; g.fillRect(0, H * 0.86, W, 5);
+  g.strokeStyle = '#8f9bc9'; g.lineWidth = 10; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(W * 0.06, H * 0.72); g.lineTo(W * 0.94, H * 0.72); g.stroke();
+}
+
+// ---------- particles ----------
+function hearts(x, y, n = 8) {
+  for (let i = 0; i < n; i++) S.parts.push({ k: 'heart', x: x + rand(-R, R), y: y + rand(-R * 0.5, R * 0.5), vx: rand(-20, 20), vy: rand(-90, -40), life: rand(1.6, 2.4), max: 2.4, s: rand(10, 18), col: ['#ff5f8f', '#ff86b3', '#ff4f6d'][i % 3] });
+}
+function sparkles(x, y, n = 18, spread = 1.5) {
+  for (let i = 0; i < n; i++) {
+    const a = rand(0, Math.PI * 2), v = rand(60, 220);
+    S.parts.push({ k: 'spark', x: x + rand(-R, R) * spread * 0.3, y: y + rand(-R, R) * spread * 0.3, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.9, 1.6), max: 1.6, s: rand(7, 15), col: ['#ffd23f', '#fff3b0', '#7ef0ff', '#ff9ff3'][i % 4], rot: rand(0, 6) });
+  }
+}
+
+// ---------- voice and little scripts (pattern from Little Spooky) ----------
+const CANCEL = Symbol('cancel');
+const resumeQ = [], timers = [];
+let bubbleTimer = 0, fast = false;
+function bubble(text, secs = 4) { const b = $('bubble'); b.textContent = text; b.classList.add('show'); bubbleTimer = secs; }
+function show(el, on) { $(el).classList.toggle('hidden', !on); }
+const unpaused = () => S.paused ? new Promise(r => resumeQ.push(r)) : Promise.resolve();
+const wait = secs => new Promise(r => timers.push({ t: secs, r }));
+async function line(run, text, secs) {
+  await unpaused(); if (run !== S.run) throw CANCEL;
+  bubble(text, secs || 3 + text.length * 0.06);
+  if (fast) { await wait(0.3); } else {
+    const cap = new Promise(r => setTimeout(r, 2500 + text.length * 110));
+    await Promise.race([Speak.speak(text), cap]);
+  }
+  await unpaused();   // if the parent card opened mid-line, say it again after it closes
+  if (run !== S.run) throw CANCEL;
+}
+async function pause(run, secs) { await wait(secs); await unpaused(); if (run !== S.run) throw CANCEL; }
+function script(fn) { const run = S.run; fn(run).catch(e => { if (e !== CANCEL) console.error(e); }); }
+
+// ---------- choices ----------
+let chooseResolve = null, nextResolve = null, focusIdx = -1;
+function choose(run, items, sc) {
+  const box = $('choices'); box.innerHTML = ''; focusIdx = -1;
+  items.forEach((it, i) => {
+    const b = document.createElement('button'); b.className = 'choice';
+    if (it.face) {
+      const c = document.createElement('canvas'); c.width = c.height = 220;
+      const g = c.getContext('2d'); g.translate(110, 120);
+      drawHead(g, sc.who, 78, EX[it.face], 0.5);
+      b.appendChild(c);
+    } else {
+      const e = document.createElement('div'); e.className = 'emo'; e.textContent = it.icon; b.appendChild(e);
+    }
+    const l = document.createElement('div'); l.textContent = it.label; b.appendChild(l);
+    b.addEventListener('click', ev => { ev.stopPropagation(); pickChoice(i); });
+    box.appendChild(b);
+  });
+  show('choices', true);
+  return new Promise(res => { chooseResolve = v => { if (run === S.run) res(items[v].val); }; });
+}
+function pickChoice(i) {
+  if (!chooseResolve || S.paused) return;
+  const r = chooseResolve; chooseResolve = null;
+  SFX.pop(); show('choices', false); r(i);
+}
+function waitNext(run, label) {
+  $('next').textContent = label; show('next', true);
+  return new Promise(res => { nextResolve = () => { if (run === S.run) res(); }; });
+}
+function pressNext() {
+  if (!nextResolve || S.paused) return;
+  const r = nextResolve; nextResolve = null; SFX.pop(); show('next', false); r();
+}
+
+// ---------- parent card ----------
+ParentCard.mount({
+  container: $('topbar'),
+  title: 'Feelings Faces',
+  goal: 'Naming emotions and knowing what helps (self-management, empathy). Five space friends each feel something: sad, angry, scared, surprised, frustrated.',
+  say: ['"How does Mia feel?"', '"How do you know? Look at the face."', '"What could help?"', '"When did you feel like that?"'],
+  focus: 'Facial clues: eyes, mouth, eyebrows (the game circles them). When it asks "Can you make a sad face?", make the face together, in a mirror if you can.',
+  keepGoing: ['Act out each feeling with your whole body.', 'Pick a different help next time and see what happens.', 'Let him invent a problem for the alien.', 'A different face pick is fine: the game says "let\'s look closely" and names the feeling.'],
+  offScreen: 'Throughout the day, name feelings as they happen: "You look proud of that tower!"',
+  words: ['happy', 'sad', 'angry', 'scared', 'surprised', 'frustrated', 'proud', 'calm', 'help', 'hug'],
+  onOpen: () => { S.paused = true; Speak.stop(); },
+  onClose: () => { S.paused = false; resumeQ.splice(0).forEach(r => r()); },
+});
+
+// ---------- game flow ----------
+function setupScene(sc) {
+  S.sc = sc; S.cx = -0.35; S.cxT = 0.42; S.exT = 'happy'; Object.assign(S.ex, EX.happy);
+  S.lookT = { x: 0, y: 0 }; S.fix = S.fixT = 0; S.away = S.awayT = 0; S.scatter = S.scatterT = 0;
+  S.dark = S.darkT = 0; S.bang = 0; S.jiggle = 0; S.comet = null; S.hl = S.hlT = 0; S.breathOn = false; S.breath = S.breathT = 0;
+  S.friend.on = false; S.friend.rx = S.friend.tx = 9; S.friend.hugT = 0; S.friend.exT = 'happy';
+  S.bop.on = false; S.bop.rx = S.bop.tx = 12; S.bop.exT = 'happy';
+  S.blocks = [0, 1, 2, 3].map(i => ({ hx: 1.95, hy: 2.1 - i * 0.48, sx: rand(1.6, 3.3), sy: rand(-1.0, 2.2), sr: rand(-2.5, 2.5), col: ['#ff5f5f', '#ffd23f', '#5fd07a', '#5fa8ff'][i] }));
+}
+
+const TRIGGERS = {
+  ice: async run => { S.awayT = 1; SFX.boing(); S.lookT = { x: 1, y: -1 }; await pause(run, 1.4); },
+  tower: async run => {
+    S.bop.on = true; S.bop.rx = (W - S.cx * W) / R + 2; S.bop.tx = 2.3; S.bop.k = 5;
+    await pause(run, 0.8);
+    SFX.bump(); S.scatterT = 1; S.bop.tx = 3.8; S.bop.k = 2; S.bop.exT = 'oops'; S.lookT = { x: 1, y: 0 };
+    await pause(run, 0.8);
+  },
+  dark: async run => { SFX.bang(); S.bang = 1; S.shake = 0.5; S.darkT = 0.6; S.lookT = { x: 1, y: 0.3 }; await pause(run, 0.4); },
+  comet: async run => { S.comet = { p: 0, dur: 2.2, slow: false }; SFX.whoosh(); S.lookT = { x: 0.6, y: -1 }; await pause(run, 0.6); },
+  boot: async run => { S.jiggle = 1; S.lookT = { x: 0.3, y: 1 }; for (let i = 0; i < 4; i++) { SFX.umph(); S.shake = 0.25; await pause(run, 0.55); } },
+};
+const FIXES = {
+  ice: () => { SFX.boing(); S.lookT = { x: 0.6, y: 0.4 }; },
+  tower: () => { SFX.chime(); },
+  dark: () => { S.darkT = 0; SFX.pop(); },
+  comet: () => { S.comet = { p: 0, dur: 7, slow: true }; S.lookT = { x: 0.6, y: -1 }; SFX.sparkle(); },
+  boot: () => { S.jiggle = 0; SFX.pop(); },
+};
+
+async function steps(run, sc, list) {
+  for (const [k, a] of list) {
+    if (k === 'say') await line(run, a);
+    else if (k === 'friend') { S.friend.on = true; if (S.friend.rx > 6) S.friend.rx = (W - S.cx * W) / R + 2; S.friend.tx = a; await pause(run, 1.5); }
+    else if (k === 'hug') { S.friend.tx = 1.55; await pause(run, 0.9); S.friend.hugT = 1; SFX.hug(); hearts(S.cx * W + R * 0.8, CY); await pause(run, 1.2); }
+    else if (k === 'hearts') { hearts(S.cx * W + R, CY - R * 0.3); SFX.hug(); }
+    else if (k === 'sparkle') { sparkles(S.cx * W, CY - R * 0.5, 26, 3); SFX.sparkle(); }
+    else if (k === 'ex') S.exT = a;
+    else if (k === 'bop') { S.bop.tx = a; S.bop.exT = 'happy'; await pause(run, 1); }
+    else if (k === 'fix') { S.fixT = 1; FIXES[sc.prop](); await pause(run, a || 1.6); }
+    else if (k === 'breathe') await breathe(run);
+  }
+}
+async function breathe(run) {
+  await line(run, "Let's breathe together, slow and deep, like a big balloon.");
+  S.breathOn = true;
+  for (let i = 0; i < 3; i++) {
+    S.breathT = 1; await line(run, 'Breathe in…', 3); await pause(run, 1.4);
+    S.breathT = 0; await line(run, 'And out…', 3); await pause(run, 1.4);
+    if (i === 1) S.exT = 'calm';
+  }
+  S.breathOn = false;
+}
+
+function runScene() {
+  const sc = S.order[S.idx];
+  setupScene(sc);
+  script(async run => {
+    const n = sc.who.name, his = sc.who.his;
+    await pause(run, 1.2);
+    for (const l of sc.intro) await line(run, l);
+    await TRIGGERS[sc.prop](run);
+    S.exT = sc.feel;
+    await line(run, sc.problem);
+    await pause(run, 1);
+    // 1. name the feeling
+    await line(run, `How does ${n} feel? Look at ${his} face.`);
+    const opts = shuffle([sc.feel, ...shuffle(FEELS.filter(f => f !== sc.feel)).slice(0, 2)]);
+    const picked = await choose(run, opts.map(f => ({ face: f, label: cap(f), val: f })), sc);
+    S.hlT = 1;
+    if (picked === sc.feel) await line(run, `Yes! ${n} feels ${sc.feel}.`);
+    else await line(run, `${cap(picked)}? Hmm, let's look closely.`);
+    await line(run, sc.clue);
+    if (picked !== sc.feel) await line(run, `I think ${n} feels ${sc.feel}.`);
+    S.hlT = 0;
+    // 2. make the face too
+    await line(run, `Can you make a ${sc.feel} face, like ${n}?`);
+    await pause(run, 4);
+    // 3. what helps
+    await line(run, sc.helpQ);
+    const h = sc.helps[await choose(run, sc.helps.map((h, i) => ({ icon: h.icon, label: h.label, val: i })), sc)];
+    await steps(run, sc, h.steps);
+    if (S.exT !== 'happy') { S.exT = 'calm'; await pause(run, 0.6); }
+    S.exT = 'happy'; S.friend.hugT = 0; SFX.chime(); sparkles(S.cx * W, CY - R * 0.4, 12);
+    await line(run, h.after);
+    await pause(run, 0.6);
+    // 4. bring it home
+    await line(run, sc.reflect);
+    await pause(run, 1);
+    await waitNext(run, S.idx < S.order.length - 1 ? 'Next friend ▶' : 'Finish ⭐');
+    S.cxT = 1.6; S.friend.tx = 14; S.bop.tx = 16;
+    await pause(run, 1.3);
+    S.idx++;
+    if (S.idx < S.order.length) runScene(); else finale();
+  });
+}
+
+function start() {
+  if (S.mode !== 'ready') return;
+  show('start', false);
+  S.mode = 'play'; S.run++;
+  S.order = shuffle(SCENES); S.idx = 0;
+  script(async run => {
+    await line(run, "Hello! Let's meet some friends on the space station.");
+    await line(run, 'Each friend has a feeling. Let\'s look at their faces and find out what helps!');
+    runScene();
+  });
+}
+
+function finale() {
+  S.mode = 'end'; S.sc = null;
+  script(async run => {
+    SFX.chime(); sparkles(W / 2, H * 0.4, 30, 4);
+    await line(run, 'All our space friends feel better now. Feelings come and go, and something always helps!');
+    show('done', true);
+    await line(run, "Let's find a mirror together. Can you make a happy face? A sad face? A surprised face?");
+  });
+}
+function reset() {
+  S.run++; Speak.stop(); show('done', false); show('choices', false); show('next', false);
+  chooseResolve = nextResolve = null; S.mode = 'ready'; start();
+}
+
+// ---------- input ----------
+canvas.addEventListener('pointerdown', e => {
+  if (S.mode === 'ready') { start(); return; }
+  if (S.mode === 'play' && S.sc && Math.hypot(e.clientX - S.cx * W, e.clientY - (CY + R * 0.6)) < R * 1.6 && S.wiggle <= 0) { S.wiggle = 0.6; SFX.giggle(); }
+});
+$('go').addEventListener('click', e => { e.stopPropagation(); start(); });
+$('next').addEventListener('click', e => { e.stopPropagation(); pressNext(); });
+$('again').addEventListener('click', e => { e.stopPropagation(); reset(); });
+addEventListener('keydown', e => {
+  if (ParentCard.isOpen()) return;
+  const btns = [...$('choices').children], open = !!chooseResolve;
+  if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+    e.preventDefault(); if (!open) return;
+    focusIdx = focusIdx < 0 ? (e.code === 'ArrowLeft' ? btns.length - 1 : 0) : (focusIdx + (e.code === 'ArrowLeft' ? -1 : 1) + btns.length) % btns.length;
+    btns.forEach((b, i) => b.classList.toggle('focus', i === focusIdx));
+  } else if (e.code === 'Space' || e.code === 'Enter') {
+    e.preventDefault();
+    if (S.mode === 'ready') start();
+    else if (open && focusIdx >= 0) pickChoice(focusIdx);
+    else if (nextResolve) pressNext();
+    else if (S.mode === 'end' && !$('done').classList.contains('hidden')) reset();
+  } else if (e.code === 'Escape') location.href = 'index.html';
+});
+
+// ---------- update ----------
+function lerpEx(cur, name, k) { const t = EX[name]; for (const key in t) cur[key] += (t[key] - cur[key]) * k; }
+function update(dt) {
+  S.time += dt;
+  for (let i = timers.length - 1; i >= 0; i--) { timers[i].t -= dt; if (timers[i].t <= 0) { const r = timers[i].r; timers.splice(i, 1); r(); } }
+  if (bubbleTimer > 0) { bubbleTimer -= dt; if (bubbleTimer <= 0) $('bubble').classList.remove('show'); }
+  const k = Math.min(1, dt * 4.5);
+  lerpEx(S.ex, S.exT, k);
+  S.look.x += (S.lookT.x - S.look.x) * k; S.look.y += (S.lookT.y - S.look.y) * k;
+  S.cx += (S.cxT - S.cx) * Math.min(1, dt * 1.8);
+  S.hl += (S.hlT - S.hl) * Math.min(1, dt * 5);
+  S.fix += (S.fixT - S.fix) * Math.min(1, dt * 1.6);
+  S.away += (S.awayT - S.away) * Math.min(1, dt * 0.9);
+  S.scatter += (S.scatterT - S.scatter) * Math.min(1, dt * 3);
+  S.dark += (S.darkT - S.dark) * Math.min(1, dt * (S.darkT > S.dark ? 9 : 2));
+  S.breath += (S.breathT - S.breath) * Math.min(1, dt * 1.3);
+  S.bang = Math.max(0, S.bang - dt * 0.7); S.shake = Math.max(0, S.shake - dt); S.wiggle = Math.max(0, S.wiggle - dt);
+  for (const c of [S.friend, S.bop]) {
+    c.rx += (c.tx - c.rx) * Math.min(1, dt * (c.k || 2)); lerpEx(c.ex, c.exT, k);
+    if (c.hugT !== undefined) c.hug += (c.hugT - c.hug) * Math.min(1, dt * 4);
+  }
+  // blinking (not while eyes are already shut)
+  S.blinkIn -= dt; if (S.blinkIn <= 0) { S.blink = 0.14; S.blinkIn = rand(2.5, 5); }
+  S.blink = Math.max(0, S.blink - dt);
+  if (S.comet) { S.comet.p += dt / S.comet.dur; if (S.comet.p > 1.2) S.comet = null; }
+  for (let i = S.parts.length - 1; i >= 0; i--) {
+    const p = S.parts[i]; p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt;
+    if (p.k === 'spark') { p.vx *= 0.96; p.vy *= 0.96; p.rot += dt * 3; }
+    if (p.life <= 0) S.parts.splice(i, 1);
+  }
+}
+
+// ---------- render ----------
+function render() {
+  const g = ctx, t = S.time;
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  g.drawImage(bg, 0, 0, W, H);
+  // blinking console lights
+  ['#ff5f5f', '#5fd07a', '#ffd23f'].forEach((c, i) => {
+    g.fillStyle = c; g.globalAlpha = 0.4 + 0.6 * (Math.sin(t * (1.3 + i * 0.7) + i) > 0 ? 1 : 0.3);
+    g.beginPath(); g.arc(W * 0.08 + i * 26, H * 0.79, 7, 0, Math.PI * 2); g.fill();
+  });
+  g.globalAlpha = 1;
+  drawComet(g);
+
+  if (S.mode === 'ready' || S.mode === 'end') { drawLineup(g, t); drawParts(g); return; }
+  const sc = S.sc; if (!sc) { drawParts(g); return; }
+  const sx = (S.shake > 0 ? Math.sin(t * 60) * S.shake * 10 : 0);
+  const cx = S.cx * W + sx, bob = Math.sin(t * 1.3) * R * 0.06, cy = CY + bob;
+  const blink = S.blink > 0 && S.ex.eye > 0.5 ? 1 : 0;
+
+  drawPropBack(g, sc, cx, cy, t);
+  // breathing balloon ring
+  if (S.breathOn || S.breath > 0.02) {
+    const rr = R * (1.7 + 0.7 * S.breath);
+    g.strokeStyle = `rgba(126,240,255,${0.25 + 0.35 * S.breath})`; g.lineWidth = 10 + 8 * S.breath;
+    g.beginPath(); g.arc(cx, cy + R * 0.7, rr, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = `rgba(126,240,255,${0.05 + 0.08 * S.breath})`; g.fill();
+  }
+  if (S.bop.on) drawChar(g, BOP, cx + S.bop.rx * R, cy + R * 0.25 + Math.sin(t * 1.7) * R * 0.05, R, S.bop.ex, t, { sc: 0.72, rot: Math.sin(t * 1.1) * 0.06, look: { x: -1, y: 0 } });
+  if (S.friend.on) drawChar(g, NOVA, cx + S.friend.rx * R, cy - R * 0.1 + Math.sin(t * 1.2 + 1) * R * 0.05, R, S.friend.ex, t,
+    { sc: 1.08, rot: -0.04 - S.friend.hug * 0.12, look: { x: -1, y: 0.2 }, hug: S.friend.hug });
+
+  const wig = S.wiggle > 0 ? Math.sin(S.wiggle * 30) * 0.12 * (S.wiggle / 0.6) : 0;
+  const sc2 = 1 + 0.05 * S.breath;
+  drawChar(g, sc.who, cx, cy, R, S.ex, t, {
+    rot: Math.sin(t * 0.9) * 0.04 + wig + S.friend.hug * 0.06, sc: sc2, look: S.look, blink,
+    sockR: sc.prop === 'boot' && S.fix < 0.97, hug: S.friend.hug * 0.6,
+  });
+  drawPropFront(g, sc, cx, cy, t);
+  if (S.hl > 0.02) drawClues(g, sc, cx, cy, t);
+  // lights out: dim the room, but keep faces readable
+  if (S.dark > 0.01) {
+    g.fillStyle = `rgba(4,6,26,${S.dark})`; g.fillRect(0, 0, W, H);
+    const nl = g.createRadialGradient(cx, cy, R * 0.5, cx, cy, R * 2.6);
+    nl.addColorStop(0, `rgba(255,220,150,${S.dark * 0.35})`); nl.addColorStop(1, 'rgba(255,220,150,0)');
+    g.fillStyle = nl; g.fillRect(0, 0, W, H);
+  }
+  if (S.bang > 0) {
+    const s = 1 + (1 - S.bang) * 0.4;
+    g.save(); g.translate(cx + 3.1 * R, cy + 0.2 * R); g.scale(s, s); g.rotate(-0.15);
+    g.globalAlpha = Math.min(1, S.bang * 2);
+    g.font = `700 ${Math.round(R * 0.6)}px Fredoka, sans-serif`; g.textAlign = 'center';
+    g.lineWidth = 10; g.strokeStyle = '#c2410c'; g.strokeText('BANG!', 0, 0);
+    g.fillStyle = '#ffd23f'; g.fillText('BANG!', 0, 0);
+    g.restore(); g.globalAlpha = 1;
+  }
+  drawParts(g);
+}
+
+function drawComet(g) {
+  const c = S.comet; if (!c) return;
+  const p = c.slow ? c.p : ease(Math.min(1, c.p));
+  const x = lerp(WIN.x + WIN.w + 120, WIN.x - 260, p), y = lerp(WIN.y + WIN.h * 0.12, WIN.y + WIN.h * (c.slow ? 0.45 : 0.7), p);
+  const size = c.slow ? 26 : 16;
+  g.save(); g.beginPath(); g.roundRect(WIN.x, WIN.y, WIN.w, WIN.h, 36); g.clip();
+  const tl = c.slow ? 320 : 240, dx = 0.92, dy = -0.38 * (c.slow ? 0.6 : 1);
+  const gr = g.createLinearGradient(x, y, x + dx * tl, y + dy * tl);
+  gr.addColorStop(0, 'rgba(190,240,255,.9)'); gr.addColorStop(1, 'rgba(190,240,255,0)');
+  g.fillStyle = gr; g.beginPath();
+  g.moveTo(x - dy * size, y + dx * size * 0.2); g.lineTo(x + dx * tl, y + dy * tl); g.lineTo(x + dy * size, y - dx * size * 0.2); g.closePath(); g.fill();
+  g.fillStyle = '#fff'; g.shadowColor = '#bff3ff'; g.shadowBlur = 24;
+  g.beginPath(); g.arc(x, y, size * 0.7, 0, Math.PI * 2); g.fill();
+  g.restore();
+}
+
+function drawPropBack(g, sc, cx, cy, t) {
+  if (sc.prop === 'tower') {
+    for (const b of S.blocks) {
+      const k = S.scatter * (1 - S.fix);
+      const x = cx + lerp(b.hx, b.sx, k) * R, y = cy + lerp(b.hy, b.sy, k) * R + Math.sin(t * 1.5 + b.sr) * k * R * 0.08;
+      g.save(); g.translate(x, y); g.rotate(b.sr * k + Math.sin(t * 0.8 + b.sr) * 0.2 * k);
+      const s = 0.46 * R;
+      g.fillStyle = b.col; g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 3;
+      g.beginPath(); g.roundRect(-s / 2, -s / 2, s, s, 6); g.fill(); g.stroke();
+      g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(-s * 0.3, -s * 0.3, s * 0.25, s * 0.25);
+      g.restore();
+    }
+  }
+  if (sc.prop === 'dark') {
+    // a box on the shelf; the BANG is it falling over
+    const k = Math.min(1, S.bang < 1 && (S.darkT > 0 || S.fix > 0) ? 1 : 0);
+    const x = cx + 3.1 * R, y = cy + lerp(1.1, 2.05, k) * R;
+    g.fillStyle = '#8f9bc9'; g.fillRect(cx + 2.5 * R, cy + 1.32 * R, 1.2 * R, 0.1 * R);
+    g.save(); g.translate(x, y); g.rotate(k * 1.2);
+    g.fillStyle = '#c98b4f'; g.strokeStyle = '#7a5230'; g.lineWidth = 3;
+    g.beginPath(); g.roundRect(-0.36 * R, -0.3 * R, 0.72 * R, 0.6 * R, 6); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(-0.36 * R, -0.05 * R); g.lineTo(0.36 * R, -0.05 * R); g.stroke();
+    g.restore();
+  }
+}
+function drawPropFront(g, sc, cx, cy, t) {
+  if (sc.prop === 'ice') {
+    const h = handPos(1, S.ex.arms);
+    const hx = h.x, hy = h.y - 0.32;
+    const k = S.away * (1 - S.fix);
+    const x = cx + lerp(hx, 3.9, k) * R + Math.sin(t * 1.2) * k * R * 0.1, y = cy + lerp(hy, -0.9, k) * R;
+    g.save(); g.translate(x, y); g.rotate(k * (0.4 + Math.sin(t) * 0.3));
+    const s = R * 0.32;
+    g.fillStyle = '#e0a458'; g.beginPath(); g.moveTo(-s * 0.55, 0); g.lineTo(s * 0.55, 0); g.lineTo(0, s * 1.4); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(0,0,0,.15)'; g.lineWidth = 2; g.stroke();
+    g.fillStyle = '#ff9fc7'; g.beginPath(); g.arc(0, -s * 0.15, s * 0.62, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#fff3e0'; g.beginPath(); g.arc(-s * 0.15, -s * 0.75, s * 0.45, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ff4f6d'; g.beginPath(); g.arc(0.05 * s, -s * 1.2, s * 0.16, 0, Math.PI * 2); g.fill();
+    g.restore();
+  }
+  if (sc.prop === 'boot') {
+    // the boot jiggles backwards at the foot; when it's fixed it turns round and slides on
+    const fx = cx + 0.34 * R, fy = cy + 2.3 * R, f = S.fix;
+    if (f < 0.97) {
+      const jig = S.jiggle ? Math.sin(t * 14) * 0.07 * R : 0;
+      const x = lerp(fx + 0.32 * R + jig, fx, ease(f)), y = lerp(fy + 0.05 * R, fy, f);
+      drawBoot(g, x, y, R, AVA.color, lerp(-1, 1, ease(f)));
+    }
+  }
+}
+
+function drawClues(g, sc, cx, cy, t) {
+  const f = faceGeo(sc.who, R), r = f.r, fx = cx, fy = cy + f.y;
+  const a = S.hl * (0.65 + 0.35 * Math.sin(t * 6));
+  g.save();
+  g.strokeStyle = `rgba(255,210,63,${a})`; g.lineWidth = 5; g.setLineDash([12, 8]);
+  g.font = `600 ${Math.round(Math.max(15, R * 0.17))}px Fredoka, sans-serif`; g.textAlign = 'right';
+  const lab = (txt, x, y) => { g.lineWidth = 5; g.strokeStyle = `rgba(20,24,56,${S.hl})`; g.setLineDash([]); g.strokeText(txt, x, y); g.fillStyle = `rgba(255,236,160,${S.hl})`; g.fillText(txt, x, y); g.setLineDash([12, 8]); };
+  const parts = CLUES[sc.feel], lx = fx - r * 1.45;
+  for (const p of parts) {
+    g.strokeStyle = `rgba(255,210,63,${a})`; g.lineWidth = 5;
+    g.beginPath();
+    if (p === 'eyebrows') { g.ellipse(fx, fy - 0.4 * r, 0.72 * r, 0.2 * r, 0, 0, Math.PI * 2); g.stroke(); lab('eyebrows', lx, fy - 0.36 * r); }
+    if (p === 'eyes') { g.ellipse(fx, fy - 0.04 * r, 0.7 * r, 0.32 * r, 0, 0, Math.PI * 2); g.stroke(); lab('eyes', lx, fy + 0.04 * r); }
+    if (p === 'mouth') { g.ellipse(fx, fy + 0.45 * r, 0.42 * r, 0.24 * r, 0, 0, Math.PI * 2); g.stroke(); lab('mouth', lx, fy + 0.52 * r); }
+    if (p === 'tear') { g.arc(fx - 0.44 * r, fy + 0.34 * r, 0.17 * r, 0, Math.PI * 2); g.stroke(); lab('tear', lx, fy + 0.9 * r); }
+    if (p === 'face') { g.arc(fx, fy, r * 1.08, 0, Math.PI * 2); g.stroke(); lab('red face', lx, fy + 0.9 * r); }
+  }
+  g.restore();
+}
+
+function drawLineup(g, t) {
+  const cast = [MIA, ZIB, LEO, PIP, AVA], rr = Math.min(W * 0.055, H * 0.085);
+  cast.forEach((ch, i) => {
+    const x = W * (0.18 + i * 0.16), y = H * 0.36 + Math.sin(t * 1.3 + i) * rr * 0.15;
+    drawChar(g, ch, x, y, rr, EX.happy, t + i, { rot: Math.sin(t * 0.9 + i) * 0.06, wave: S.mode === 'end' || i % 2 === 0, look: { x: 0, y: 0.3 } });
+  });
+}
+function drawParts(g) {
+  for (const p of S.parts) {
+    g.globalAlpha = clamp(p.life / p.max * 1.5, 0, 1);
+    if (p.k === 'heart') heart(g, p.x, p.y, p.s, p.col); else star(g, p.x, p.y, p.s, p.col, p.rot);
+  }
+  g.globalAlpha = 1;
+}
+
+// ---------- loop ----------
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min((now - last) / 1000, 1 / 20); last = now;
+  if (!S.paused) update(dt);
+  render();
+}
+
+// testing helpers: __ff.step(3) advances 3 s without real frames; __ff.fast(true) skips speech waits
+window.__ff.step = secs => { for (let t = 0; t < secs; t += 1 / 30) update(1 / 30); render(); return S.mode; };
+window.__ff.fast = on => { fast = on; if (on) Speak.stop(); };
+window.__ff.hush = () => Speak.stop();
+window.__ff.start = start;
+window.__ff.pick = i => { if (chooseResolve) pickChoice(i); else if (nextResolve) pressNext(); };
+window.__ff.state = () => ({ mode: S.mode, idx: S.idx, scene: S.sc && S.sc.feel, choosing: !!chooseResolve, next: !!nextResolve, bubble: $('bubble').textContent });
+
+resize();
+requestAnimationFrame(frame);
+bubble('Hello! Press the big button to meet the space friends.', 6);
+</script>
+</body>
+</html>
