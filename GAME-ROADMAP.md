@@ -35,7 +35,7 @@ Same stack as the existing arcade. No framework and no build step.
 | Game | One self-contained `.html` file, plain JS, linked from `index.html` | every game |
 | Calm click/drag games | 2D `<canvas>` (+ HTML for buttons/cards) | `count-game.html`, `shape-match.html` |
 | "Wow" 3D games | Three.js 0.170 via CDN import map | `gap-jumper.html` |
-| Voice | `tts-proxy/` (Node + Express → ElevenLabs). Each line is saved on the server (`CACHE_DIR`, a Coolify persistent volume) so it costs credits only once, and again in the browser's IndexedDB; falls back to `speechSynthesis` | `count-game.html`, `speak.js` |
+| Voice | `tts-proxy/` (Node + Express → ElevenLabs). Each line is saved on the server (`CACHE_DIR`, a Coolify persistent volume) so it costs credits only once, and again in the browser's IndexedDB; falls back to `speechSynthesis`. Games use it only through `speak.js` | `speak.js` |
 | Sound / music | Web Audio oscillators and noise in the page (`synth-music.js` / `synth-catch.js` are Node scripts that render `music.mp3` / `catch.mp3`) | `rocket-lab.html`, `count-game.html` |
 | Saved progress | `localStorage` (namespaced, e.g. `garden.state`) | `gap-jumper.html`, `key-hunt.html` |
 | Hosting | Static site on Coolify, deployed by GitHub Actions on push to master; the voice proxy deploys separately | `.github/workflows/` |
@@ -50,7 +50,7 @@ Same stack as the existing arcade. No framework and no build step.
 - Keep shadows simple or baked. Use a few big shapes rather than lots of small meshes.
 
 **Planned shared code**
-- **`speak.js`** (built with Rocket Lab): `Speak.speak(text, {lang})`, `Speak.stop()`, `Speak.audio()`. It wraps the TTS proxy, the shared IndexedDB cache, the `speechSynthesis` fallback and EN/RU, and it queues speech until the first click. Every new game uses it. The older games still carry their own copy of the TTS code; moving them over is optional cleanup.
+- **`speak.js`** (built with Rocket Lab): `Speak.speak(text, {lang})`, `Speak.stop()`, `Speak.audio()`. It wraps the TTS proxy, the shared IndexedDB cache, the `speechSynthesis` fallback and EN/RU, and it queues speech until the first click. Every game that speaks uses it: the older ones (Add, Count, Key Hunt, both Rocket games, Shape Match) were moved over in December 2026. Their `getAudio()` now returns `Speak.audio()`, so sound effects and voice share one AudioContext.
 - **`parent-card.js`** (built with Rocket Lab): `ParentCard.mount({container, title, goal, say, focus, keepGoing, offScreen, words, onOpen, onClose})` renders the 👪 button and card. Use `onOpen` / `onClose` to pause and resume the game.
 - **Testing tip:** the browser preview pane runs pages at a few fps when it isn't on screen. Rocket Lab exposes `__rl.step(seconds)` to advance the game deterministically from the console.
 

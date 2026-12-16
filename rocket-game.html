@@ -328,6 +328,7 @@
   <button id="play-again" onclick="resetGame()">Play Again! 🚀</button>
 </div>
 
+<script src="speak.js"></script>
 <script>
 // ── Starfield ──────────────────────────────────────────────────────────────
 const canvas = document.getElementById('stars-bg');
@@ -359,11 +360,11 @@ function drawStars(ts) {
 requestAnimationFrame(drawStars);
 
 // ── Audio ──────────────────────────────────────────────────────────────────
-let audioCtx;
+// One AudioContext shared with the voice (speak.js), as in the newer games.
 function getAudio() {
-  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  if (audioCtx.state === 'suspended') audioCtx.resume();
-  return audioCtx;
+  const ac = Speak.audio();
+  if (ac.state === 'suspended') ac.resume();
+  return ac;
 }
 
 function playTone(freq, duration, type = 'sine', vol = 0.35) {
@@ -410,23 +411,6 @@ function playCelebration() {
 }
 
 // ── Guided Mode ───────────────────────────────────────────────────────────
-const TTS_PROXY = 'https://tts.theo-games.chuve.co';
-
-const idbReady = new Promise(res => {
-  const r = indexedDB.open('tts-cache-v1', 1);
-  r.onupgradeneeded = e => e.target.result.createObjectStore('audio');
-  r.onsuccess = e => res(e.target.result);
-  r.onerror   = () => res(null);
-});
-async function idbGet(key) {
-  const db = await idbReady; if (!db) return null;
-  return new Promise(res => { const r = db.transaction('audio').objectStore('audio').get(key); r.onsuccess = () => res(r.result ?? null); r.onerror = () => res(null); });
-}
-async function idbSet(key, val) {
-  const db = await idbReady; if (!db) return;
-  new Promise(res => { const tx = db.transaction('audio','readwrite'); tx.objectStore('audio').put(val, key); tx.oncomplete = res; });
-}
-
 let guidedMode = false;
 let guidedSeq  = [];   // piece ids in random play order
 let guidedIdx  = 0;
@@ -460,51 +444,13 @@ function applyGuidedHighlight() {
   });
 }
 
-function speakFallback(text) {
-  window.speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'en-US'; u.rate = 0.88; u.pitch = 1.1; u.volume = 1;
-  const vv = window.speechSynthesis.getVoices();
-  const pick = vv.find(v => v.lang.startsWith('en') && /samantha|karen|moira|zoe|victoria|female/i.test(v.name))
-            || vv.find(v => v.lang.startsWith('en'));
-  if (pick) u.voice = pick;
-  window.speechSynthesis.speak(u);
-}
-
-function playAudioBuf(buf) {
-  const ac = getAudio(), src = ac.createBufferSource();
-  src.buffer = buf; src.connect(ac.destination); src.start();
-}
-
-async function speakTarget() {
+function speakTarget() {
   if (!guidedMode || guidedIdx >= guidedSeq.length) return;
   const piece = PIECES.find(p => p.id === guidedSeq[guidedIdx]);
   const num   = getTargetNum();
   const text  = `Press number ${num}`;
 
-  // Check IndexedDB first
-  try {
-    const stored = await idbGet(text);
-    if (stored) {
-      playAudioBuf(await getAudio().decodeAudioData(stored));
-      return;
-    }
-  } catch(e) {}
-
-  // Fetch via proxy and persist
-  try {
-    const res = await fetch(`${TTS_PROXY}/tts`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text })
-    });
-    if (!res.ok) throw new Error(res.status);
-    const arrayBuf = await res.arrayBuffer();
-    idbSet(text, arrayBuf.slice(0));
-    playAudioBuf(await getAudio().decodeAudioData(arrayBuf));
-  } catch(e) {
-    speakFallback(text);
-  }
+  Speak.speak(text);
 }
 
 // ── Rocket pieces definition ───────────────────────────────────────────────

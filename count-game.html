@@ -222,6 +222,7 @@
 </div>
 
 
+<script src="speak.js"></script>
 <script>
 // ── Starfield ──────────────────────────────────────────────────────────────
 const canvas = document.getElementById('stars-bg');
@@ -253,11 +254,11 @@ function drawStars(ts) {
 requestAnimationFrame(drawStars);
 
 // ── Audio ──────────────────────────────────────────────────────────────────
-let audioCtx;
+// One AudioContext shared with the voice (speak.js), as in the newer games.
 function getAudio() {
-  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  if (audioCtx.state === 'suspended') audioCtx.resume();
-  return audioCtx;
+  const ac = Speak.audio();
+  if (ac.state === 'suspended') ac.resume();
+  return ac;
 }
 
 function playTone(freq, duration, type = 'sine', vol = 0.35) {
@@ -302,61 +303,9 @@ function spawnConfetti(n = 80) {
 }
 
 // ── Text-to-speech ────────────────────────────────────────────────────────
-const TTS_PROXY = 'https://tts.theo-games.chuve.co';
-
-const idbReady = new Promise(res => {
-  const r = indexedDB.open('tts-cache-v1', 1);
-  r.onupgradeneeded = e => e.target.result.createObjectStore('audio');
-  r.onsuccess = e => res(e.target.result);
-  r.onerror   = () => res(null);
-});
-async function idbGet(key) {
-  const db = await idbReady; if (!db) return null;
-  return new Promise(res => { const r = db.transaction('audio').objectStore('audio').get(key); r.onsuccess = () => res(r.result ?? null); r.onerror = () => res(null); });
-}
-async function idbSet(key, val) {
-  const db = await idbReady; if (!db) return;
-  new Promise(res => { const tx = db.transaction('audio','readwrite'); tx.objectStore('audio').put(val, key); tx.oncomplete = res; });
-}
-
-function speakFallback(text) {
-  window.speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'en-US'; u.rate = 0.88; u.pitch = 1.1; u.volume = 1;
-  const vv = window.speechSynthesis.getVoices();
-  const pick = vv.find(v => v.lang.startsWith('en') && /samantha|karen|moira|zoe|victoria|female/i.test(v.name))
-            || vv.find(v => v.lang.startsWith('en'));
-  if (pick) u.voice = pick;
-  window.speechSynthesis.speak(u);
-}
-
-function playAudioBuf(buf) {
-  const ac = getAudio(), src = ac.createBufferSource();
-  src.buffer = buf; src.connect(ac.destination); src.start();
-  return src;
-}
-
-let currentSrc = null;
-async function speak(text) {
-  try { currentSrc && currentSrc.stop(); } catch(e) {}
-  window.speechSynthesis.cancel();
-  try {
-    const stored = await idbGet(text);
-    if (stored) { currentSrc = playAudioBuf(await getAudio().decodeAudioData(stored)); return; }
-  } catch(e) {}
-  try {
-    const res = await fetch(`${TTS_PROXY}/tts`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text })
-    });
-    if (!res.ok) throw new Error(res.status);
-    const buf = await res.arrayBuffer();
-    idbSet(text, buf.slice(0));
-    currentSrc = playAudioBuf(await getAudio().decodeAudioData(buf));
-  } catch(e) {
-    speakFallback(text);
-  }
+// Voice: speak.js (ElevenLabs via tts-proxy, cached; browser voice as a fallback).
+function speak(text) {
+  return Speak.speak(text);
 }
 
 // ── Praise pool ─────────────────────────────────────────────────────────
