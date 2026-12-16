@@ -1,0 +1,1272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Space Station Garden</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#141c44;
+    font-family:'Fredoka',system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none}
+  canvas#game{display:block;width:100vw;height:100vh;cursor:pointer;touch-action:none}
+  /* no backdrop-filter anywhere over the canvas: it is very slow on the Mac mini's GPU */
+  .panel{background:rgba(18,24,56,.84);border:2px solid rgba(255,255,255,.22);border-radius:20px;
+    box-shadow:0 8px 28px rgba(0,0,0,.25)}
+  .fade{transition:opacity .4s, transform .4s}
+  .hidden{opacity:0;pointer-events:none}
+
+  #title{position:fixed;top:18px;left:22px;z-index:10;font-size:28px;font-weight:700;letter-spacing:1px;
+    text-shadow:0 3px 0 rgba(0,0,0,.3)}
+  #title small{display:block;font-size:13px;font-weight:500;letter-spacing:3px;opacity:.85}
+  #topbar{position:fixed;top:18px;right:22px;z-index:20;display:flex;gap:10px;align-items:center}
+  #back,#albumBtn{color:#fff;text-decoration:none;font:600 15px 'Fredoka',sans-serif;letter-spacing:1px;padding:12px 16px;cursor:pointer;
+    border-radius:12px;background:rgba(20,24,48,.72);border:1px solid rgba(255,255,255,.3)}
+  #back:hover,#albumBtn:hover{background:rgba(60,70,140,.85)}
+
+  #bubble{position:fixed;left:50%;top:80px;transform:translateX(-50%);z-index:25;max-width:min(1000px,80vw);text-align:center;
+    font-size:25px;font-weight:600;padding:10px 24px;pointer-events:none;opacity:0;transition:opacity .3s}
+  #bubble.show{opacity:1}
+
+  /* care tools and ceremony buttons share the bottom bar */
+  #tools{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:20;display:flex;gap:16px;transition:opacity .35s, transform .35s}
+  #tools.hidden{opacity:0;pointer-events:none;transform:translate(-50%,40px)}
+  .tool{width:118px;height:106px;border-radius:24px;border:4px solid rgba(255,255,255,.85);background:#2b3a7a;color:#fff;cursor:pointer;
+    font:700 19px 'Fredoka',sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;
+    box-shadow:0 7px 0 #17204a;transition:transform .15s, background .15s, opacity .2s}
+  .tool .emo{font-size:52px;line-height:1.1}
+  .tool:hover,.tool.focus{background:#4054b0;transform:translateY(-5px)}
+  .tool:active{transform:translateY(3px);box-shadow:0 3px 0 #17204a}
+  .tool.big{width:170px;height:130px;font-size:24px;background:#2f8f4e;box-shadow:0 7px 0 #1b5e31;animation:pulse 1.6s ease-in-out infinite}
+  .tool.big .emo{font-size:64px}
+  #tools.busy .tool{opacity:.55;pointer-events:none}
+
+  #choices{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:21;display:flex;gap:18px;transition:opacity .35s, transform .35s}
+  #choices.hidden{opacity:0;pointer-events:none;transform:translate(-50%,40px)}
+  .choice{width:168px;height:150px;border-radius:26px;border:4px solid rgba(255,255,255,.85);background:#2b3a7a;color:#fff;cursor:pointer;
+    font:700 23px 'Fredoka',sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    box-shadow:0 7px 0 #17204a;padding:6px;transition:transform .15s, background .15s}
+  .choice .emo{font-size:66px;line-height:1.15}
+  .choice:hover,.choice.focus{background:#4054b0;transform:translateY(-5px)}
+
+  .bigbtn{font:700 26px 'Fredoka',sans-serif;color:#fff;padding:14px 32px;border-radius:999px;border:3px solid #fff;cursor:pointer;
+    background:#2f8f4e;margin:0 6px;text-decoration:none;display:inline-block;box-shadow:0 6px 0 #1b5e31}
+  .bigbtn.alt{background:transparent;box-shadow:none}
+  #start{position:fixed;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center;padding-bottom:40px}
+  #start .bigbtn{font-size:34px;padding:18px 44px;animation:pulse 1.6s ease-in-out infinite}
+  @keyframes pulse{0%,100%{scale:1}50%{scale:1.06}}
+
+  #done{position:fixed;inset:0;z-index:35;display:flex;align-items:flex-end;justify-content:center;padding-bottom:30px}
+  #done .box{padding:20px 32px;text-align:center;max-width:640px}
+  #done h2{margin:0 0 8px;font-size:30px}
+  #done p{margin:0 0 16px;font-size:21px;opacity:.92}
+
+  #album{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(8,10,24,.7)}
+  #album .box{width:min(760px,92vw);max-height:84vh;overflow:auto;padding:22px 28px;text-align:center}
+  #album h2{margin:0 0 12px;font-size:30px}
+  .arow{display:flex;align-items:center;gap:10px;margin:10px 0;padding:8px 12px;border-radius:16px;background:rgba(255,255,255,.07)}
+  .arow .who{width:130px;text-align:left;font-size:20px;font-weight:600}
+  .arow canvas{width:70px;height:95px;border-radius:10px;background:#1d2a62}
+  .pc-extra{margin-top:14px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  .pc-extra button{font:600 14px system-ui,sans-serif;padding:8px 14px;border-radius:999px;border:1px solid #c9c3b3;background:#f3efe4;color:#262a3a;cursor:pointer}
+</style>
+<script src="speak.js"></script>
+<script src="parent-card.js"></script>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="title">SPACE GARDEN<small>WATER · LIGHT · CARE</small></div>
+<div id="topbar"><button id="albumBtn">📒 MY GARDEN</button><a id="back" href="index.html">← ARCADE</a></div>
+<div id="bubble" class="panel"></div>
+<div id="tools" class="hidden"></div>
+<div id="choices" class="hidden"></div>
+
+<div id="start" class="fade"><button class="bigbtn" id="go">Visit the garden 🌱</button></div>
+
+<div id="done" class="hidden fade"><div class="box panel">
+  <h2 id="doneTitle">Goodnight! 🌙</h2>
+  <p>Is there a plant at home that's thirsty too? Let's go and give it a drink! 🪴</p>
+  <button class="bigbtn" id="keep">Keep playing</button>
+  <a class="bigbtn alt" href="index.html">Arcade</a>
+</div></div>
+
+<div id="album" class="hidden fade"><div class="box panel">
+  <h2>📒 My Garden</h2>
+  <div id="albumList"></div>
+  <button class="bigbtn" id="albumClose" style="margin-top:12px">Back to the garden</button>
+</div></div>
+
+<script>
+/* =========================================================
+   Space Station Garden: Theo is the gardener astronaut. One plant
+   at a time grows on the space station, one stage per real day,
+   but only after that day's needs are met (water, light, tidy,
+   a song, plant food). The plant shows its needs as clues and
+   Captain Nova asks "What does it need today?". It never dies:
+   after days away it's just droopy and thirsty. Fully grown →
+   harvest → photo strip goes to the album → pick a new seed.
+   Saved in localStorage ('garden.state'). 2D canvas only.
+   ========================================================= */
+
+const $ = id => document.getElementById(id);
+const Speak = window.Speak;
+const canvas = $('game'), ctx = canvas.getContext('2d');
+
+// ---------- helpers ----------
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const ease = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+const k01 = (v, a, b) => clamp((v - a) / (b - a), 0, 1);
+const hash = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const mixHex = (a, b, t) => {
+  const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), A = p(a), B = p(b);
+  return '#' + A.map((v, i) => Math.round(lerp(v, B[i], t)).toString(16).padStart(2, '0')).join('');
+};
+
+const NOVA = { name: 'Captain Nova', kind: 'astro', skin: '#d99a6c', hair: '#2e2420', color: '#ffb703', badge: true };
+
+// ---------- faces (shared with Feelings Faces) ----------
+// tilt: inner eyebrow ends up (+) or down (-) · by: eyebrows raised · eye: how open · c: smile (+) / frown (-)
+// o: mouth open · wob: squiggly mouth · round: "O" mouth · tear, red, sweat, blush · arms: down (-1) … up (+1)
+const BASE = { tilt: 0, by: 0, eye: 1, c: 0, o: 0, wob: 0, round: 0, tear: 0, red: 0, sweat: 0, blush: 0, arms: 0 };
+const EX = {
+  happy:      { ...BASE, by: 0.1, c: 0.85, o: 0.28, blush: 1, arms: 0.25 },
+  calm:       { ...BASE, tilt: 0.1, eye: 0.3, c: 0.45, blush: 0.5, arms: -0.3 },
+  sad:        { ...BASE, tilt: 0.95, by: 0.1, eye: 0.8, c: -0.8, tear: 1, arms: -1 },
+  angry:      { ...BASE, tilt: -1, by: -0.35, eye: 0.72, c: -0.6, o: 0.16, red: 1, arms: -0.45 },
+  scared:     { ...BASE, tilt: 0.85, by: 0.6, eye: 1.45, c: -0.35, o: 0.35, wob: 1, sweat: 1, arms: 0.9 },
+  surprised:  { ...BASE, by: 0.9, eye: 1.5, o: 1, round: 1, arms: 1 },
+  frustrated: { ...BASE, tilt: -0.65, by: -0.15, eye: 0.62, c: -0.4, o: 0.04, wob: 1, red: 0.5, arms: -0.2 },
+  oops:       { ...BASE, tilt: 0.7, by: 0.25, eye: 1.1, c: -0.35, o: 0.1, arms: 0.3 },
+};
+const FEELS = ['sad', 'angry', 'scared', 'surprised', 'frustrated'];
+const INK = '#2a1d1a';
+
+function drawFace(g, r, e, t, look, blink) {
+  // red / blush tints first, so the features sit on top
+  if (e.red > 0.02) {
+    const gr = g.createRadialGradient(0, 0.1 * r, 0, 0, 0.1 * r, r);
+    gr.addColorStop(0, `rgba(255,60,50,${0.34 * e.red})`); gr.addColorStop(1, 'rgba(255,60,50,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill();
+  }
+  if (e.blush > 0.02) {
+    g.fillStyle = `rgba(255,110,140,${0.42 * e.blush})`;
+    for (const s of [-1, 1]) { g.beginPath(); g.ellipse(s * 0.56 * r, 0.24 * r, 0.15 * r, 0.09 * r, 0, 0, Math.PI * 2); g.fill(); }
+  }
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  // eyes
+  const eo = e.eye * (1 - blink * 0.94);
+  for (const s of [-1, 1]) {
+    const ex = s * 0.36 * r, ey = -0.04 * r;
+    if (eo < 0.45) {
+      g.strokeStyle = INK; g.lineWidth = 0.07 * r;
+      const up = e.c > 0.2 ? 1 : 0.15;
+      g.beginPath(); g.moveTo(ex - 0.15 * r, ey + 0.03 * r); g.quadraticCurveTo(ex, ey - 0.13 * r * up, ex + 0.15 * r, ey + 0.03 * r); g.stroke();
+    } else {
+      const ry = 0.19 * r * eo, rx = 0.15 * r * (0.9 + 0.12 * Math.min(eo, 1.5));
+      g.fillStyle = '#fff'; g.strokeStyle = INK; g.lineWidth = 0.028 * r;
+      g.beginPath(); g.ellipse(ex, ey, rx, ry, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+      const pr = 0.095 * r * (e.eye > 1.3 ? 0.78 : 1) * Math.min(1, eo / 0.8);
+      const px = ex + clamp(look.x, -1, 1) * (rx - pr) * 0.7, py = ey + clamp(look.y, -1, 1) * (ry - pr) * 0.6;
+      g.fillStyle = INK; g.beginPath(); g.arc(px, py, pr, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(px - pr * 0.35, py - pr * 0.4, pr * 0.35, 0, Math.PI * 2); g.fill();
+    }
+  }
+  // eyebrows
+  g.strokeStyle = '#3a2a22'; g.lineWidth = 0.078 * r;
+  const base = -0.34 * r - e.by * 0.14 * r - Math.max(0, eo - 1) * 0.08 * r;
+  for (const s of [-1, 1]) {
+    g.beginPath();
+    g.moveTo(s * 0.18 * r, base - e.tilt * 0.12 * r);
+    g.lineTo(s * 0.54 * r, base + e.tilt * 0.05 * r);
+    g.stroke();
+  }
+  // mouth
+  const y0 = 0.4 * r;
+  if (e.round > 0.5) {
+    g.fillStyle = '#6b1f2a'; g.strokeStyle = INK; g.lineWidth = 0.035 * r;
+    g.beginPath(); g.ellipse(0, y0 + 0.03 * r, 0.1 * r * (0.6 + 0.4 * e.o), 0.14 * r * Math.max(0.2, e.o), 0, 0, Math.PI * 2); g.fill(); g.stroke();
+  } else {
+    const w = 0.25 * r, h = 0.11 * r, N = 18, up = [], lo = [];
+    const tremble = e.wob * (e.sweat > 0.5 ? Math.sin(t * 22) * 0.006 * r : 0);
+    for (let i = 0; i <= N; i++) {
+      const u = i / N * 2 - 1, x = u * w;
+      const y = y0 + e.c * h * (1 - u * u) - e.c * h * 0.35 + Math.sin(u * Math.PI * 3) * e.wob * 0.035 * r + tremble;
+      up.push([x, y]); lo.push([x, y + e.o * 0.24 * r * (1 - u * u)]);
+    }
+    if (e.o > 0.06) {
+      g.fillStyle = '#6b1f2a'; g.strokeStyle = INK; g.lineWidth = 0.035 * r;
+      g.beginPath(); up.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
+      for (let i = lo.length - 1; i >= 0; i--) g.lineTo(lo[i][0], lo[i][1]);
+      g.closePath(); g.fill(); g.stroke();
+    } else {
+      g.strokeStyle = INK; g.lineWidth = 0.065 * r;
+      g.beginPath(); up.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke();
+    }
+  }
+  // a tear rolls down, a sweat drop for scared
+  if (e.tear > 0.05) drop(g, -0.44 * r, 0.18 * r + ((t * 0.45) % 1) * 0.32 * r, 0.075 * r, e.tear);
+  if (e.sweat > 0.05) drop(g, 0.7 * r, -0.38 * r + Math.sin(t * 3) * 0.02 * r, 0.08 * r, e.sweat);
+}
+function drop(g, x, y, s, a) {
+  g.fillStyle = `rgba(110,190,255,${0.95 * a})`; g.strokeStyle = `rgba(40,110,200,${a})`; g.lineWidth = s * 0.25;
+  g.beginPath(); g.moveTo(x, y - s * 1.6); g.quadraticCurveTo(x + s * 1.1, y - s * 0.2, x, y + s); g.quadraticCurveTo(x - s * 1.1, y - s * 0.2, x, y - s * 1.6);
+  g.fill(); g.stroke();
+}
+
+// the head on its own (also used on the face buttons). Origin = head centre.
+function faceGeo(ch, R) { return { y: 0.05 * R, r: (ch.kind === 'alien' ? 0.85 : 0.8) * R }; }
+function drawHead(g, ch, R, e, t, look = { x: 0, y: 0 }, blink = 0) {
+  const f = faceGeo(ch, R);
+  if (ch.kind === 'astro') {
+    g.fillStyle = '#f4f6fb'; g.strokeStyle = '#c3cbdd'; g.lineWidth = 0.05 * R;
+    g.beginPath(); g.arc(0, 0, 1.08 * R, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#bfe3ff'; g.beginPath(); g.arc(0, 0.02 * R, 0.94 * R, 0, Math.PI * 2); g.fill();
+    g.save(); g.beginPath(); g.arc(0, f.y, f.r, 0, Math.PI * 2); g.clip();
+    g.fillStyle = ch.skin; g.fillRect(-R, -R, 2 * R, 2 * R);
+    g.fillStyle = ch.hair; g.beginPath(); g.ellipse(0, f.y - 0.98 * R, 0.95 * R, 0.5 * R, 0, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(-0.25 * R, f.y - 0.52 * R, 0.4 * R, 0.13 * R, -0.35, 0, Math.PI * 2); g.fill();
+    g.restore();
+    g.save(); g.translate(0, f.y); drawFace(g, f.r, e, t, look, blink); g.restore();
+    g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 0.07 * R; g.lineCap = 'round';
+    g.beginPath(); g.arc(0, 0.02 * R, 0.84 * R, -2.5, -1.75); g.stroke();
+  } else {
+    // antennae wobble a little
+    for (const s of [-1, 1]) {
+      const tx = s * (0.62 * R) + Math.sin(t * 2.3 + s) * 0.06 * R, ty = -1.38 * R + e.by * -0.08 * R;
+      g.strokeStyle = ch.skin; g.lineWidth = 0.09 * R; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(s * 0.32 * R, -0.7 * R); g.quadraticCurveTo(s * 0.5 * R, -1.05 * R, tx, ty); g.stroke();
+      g.fillStyle = ch.antenna; g.beginPath(); g.arc(tx, ty, 0.14 * R, 0, Math.PI * 2); g.fill();
+    }
+    g.fillStyle = ch.skin; g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 0.04 * R;
+    g.beginPath(); g.ellipse(0, 0, 1.02 * R, 0.92 * R, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.ellipse(-0.4 * R, -0.5 * R, 0.3 * R, 0.16 * R, -0.5, 0, Math.PI * 2); g.fill();
+    g.save(); g.translate(0, f.y); drawFace(g, f.r, e, t, look, blink); g.restore();
+  }
+}
+
+// where a hand is, relative to the head centre, in R units
+function handPos(side, arms) {
+  const phi = lerp(0.2, 2.7, (arms + 1) / 2);
+  return { x: side * (0.58 + Math.sin(phi) * 0.85), y: 1.08 + Math.cos(phi) * 0.85 };
+}
+function drawBoot(g, x, y, R, col, flip = 1) {
+  g.save(); g.translate(x, y); g.scale(flip, 1);
+  g.fillStyle = col; g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 0.03 * R;
+  g.beginPath(); g.roundRect(-0.2 * R, -0.16 * R, 0.4 * R, 0.3 * R, 0.1 * R); g.fill(); g.stroke();
+  g.beginPath(); g.ellipse(0.12 * R, 0.06 * R, 0.2 * R, 0.1 * R, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+  g.restore();
+}
+
+// a whole character. x, y = head centre on screen.
+function drawChar(g, ch, x, y, R, e, t, o = {}) {
+  g.save(); g.translate(x, y); g.rotate(o.rot || 0);
+  const sc = o.sc || 1; g.scale(sc, sc);
+  const arms = e.arms + (o.wave ? Math.sin(t * 6) * 0.35 : 0);
+  const astro = ch.kind === 'astro';
+  const suit = astro ? '#eef1f8' : ch.color, limb = astro ? '#eef1f8' : ch.skin;
+  // legs and feet
+  for (const s of [-1, 1]) {
+    g.strokeStyle = limb; g.lineWidth = (astro ? 0.34 : 0.22) * R; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(s * 0.28 * R, 1.65 * R); g.lineTo(s * 0.32 * R, 2.2 * R); g.stroke();
+    if (astro && o.sockR && s === 1) {
+      g.fillStyle = '#fff'; g.strokeStyle = 'rgba(0,0,0,.2)'; g.lineWidth = 0.03 * R;
+      g.beginPath(); g.ellipse(s * 0.34 * R, 2.3 * R, 0.17 * R, 0.12 * R, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    } else if (astro) drawBoot(g, s * 0.34 * R, 2.3 * R, R, ch.color, s);
+    else { g.fillStyle = ch.skin; g.beginPath(); g.ellipse(s * 0.36 * R, 2.28 * R, 0.2 * R, 0.11 * R, 0, 0, Math.PI * 2); g.fill(); }
+  }
+  // backpack and body
+  if (astro) { g.fillStyle = '#c9d0e0'; g.beginPath(); g.roundRect(-0.72 * R, 0.85 * R, 1.44 * R, 0.85 * R, 0.25 * R); g.fill(); }
+  g.fillStyle = suit; g.strokeStyle = 'rgba(0,0,0,.14)'; g.lineWidth = 0.04 * R;
+  g.beginPath(); g.roundRect(-0.62 * R, 0.8 * R, 1.24 * R, 1.0 * R, 0.36 * R); g.fill(); g.stroke();
+  if (astro) {
+    g.fillStyle = ch.color; g.beginPath(); g.roundRect(-0.3 * R, 1.05 * R, 0.6 * R, 0.34 * R, 0.08 * R); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(-0.12 * R, 1.22 * R, 0.06 * R, 0, Math.PI * 2); g.arc(0.12 * R, 1.22 * R, 0.06 * R, 0, Math.PI * 2); g.fill();
+    if (ch.badge) star(g, 0.36 * R, 1.55 * R, 0.13 * R, '#ffd23f');
+  } else {
+    g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.arc(0, 1.25 * R, 0.13 * R, 0, Math.PI * 2); g.fill();
+  }
+  // arms
+  for (const s of [-1, 1]) {
+    const a = o.hug ? lerp(arms, 0.45, o.hug) : arms;
+    const h = handPos(s, a);
+    g.strokeStyle = limb; g.lineWidth = (astro ? 0.3 : 0.2) * R; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(s * 0.55 * R, 1.06 * R); g.lineTo(h.x * R, h.y * R); g.stroke();
+    g.fillStyle = astro ? ch.color : ch.skin;
+    g.beginPath(); g.arc(h.x * R, h.y * R, (astro ? 0.17 : 0.14) * R, 0, Math.PI * 2); g.fill();
+  }
+  drawHead(g, ch, R, e, t, o.look, o.blink || 0);
+  g.restore();
+}
+
+function star(g, x, y, r, col, rot = 0) {
+  g.fillStyle = col; g.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = rot - Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r;
+    i ? g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr) : g.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+  }
+  g.closePath(); g.fill();
+}
+function heart(g, x, y, s, col) {
+  g.fillStyle = col; g.beginPath();
+  g.moveTo(x, y + s * 0.35);
+  g.bezierCurveTo(x - s * 1.1, y - s * 0.4, x - s * 0.45, y - s * 1.05, x, y - s * 0.45);
+  g.bezierCurveTo(x + s * 0.45, y - s * 1.05, x + s * 1.1, y - s * 0.4, x, y + s * 0.35);
+  g.fill();
+}
+
+
+// the pot's faces
+Object.assign(EX, {
+  thirsty: { ...BASE, tilt: 0.5, by: 0.1, eye: 0.6, c: -0.3, o: 0.3 },
+  hungry:  { ...BASE, eye: 1.1, by: 0.3, o: 0.8, round: 1 },
+  lonely:  { ...BASE, tilt: 0.9, eye: 0.8, c: -0.6 },
+  tired:   { ...BASE, tilt: 0.2, eye: 0.55, c: -0.1 },
+  worried: { ...BASE, tilt: 0.6, by: 0.2, eye: 1.15, c: -0.25, o: 0.1 },
+  sleepy:  { ...BASE, eye: 0.2, c: 0.25, blush: 0.4 },
+  full:    { ...BASE, eye: 0.3, c: 0.7, blush: 1 },
+  wow:     { ...BASE, by: 0.6, eye: 1.3, o: 0.7, round: 1, blush: 0.5 },
+});
+
+// ---------- plants ----------
+const TYPES = {
+  bean:       { label: 'Bean', emoji: '🫘', seed: '🫘', names: ['Beanie', 'Sprout', 'Captain Leaf', 'Zoomy'],
+                h: 3.0, stemW: 0.09, leaves: 6, leafLen: 0.62, leafWid: 0.3, leafCol: '#43a047', stemCol: '#5cb85c', fruits: 3,
+                s5: 'Look! {N} has little flowers!', s6: '{N} has bean pods! Lots of beans!',
+                harvest: "Let's pick the beans! Tap the basket.", eat: 'Mmm! Astronauts can eat these beans!' },
+  sunflower:  { label: 'Sunflower', emoji: '🌻', seed: '🌰', names: ['Sunny', 'Goldie', 'Tall Tom', 'Star'],
+                h: 3.2, stemW: 0.14, leaves: 6, leafLen: 0.8, leafWid: 0.42, leafCol: '#3f9b3a', stemCol: '#58a845', fruits: 1,
+                s5: 'Look! A big bud at the very top!', s6: 'A giant yellow sunflower! And look, seeds in the middle!',
+                harvest: "Let's collect the sunflower seeds! Tap the basket.", eat: 'Sunflower seeds! Birds love them, and people do too.' },
+  tomato:     { label: 'Tomato', emoji: '🍅', seed: '🌰', names: ['Tomtom', 'Rosie', 'Bouncy', 'Red Rocket'],
+                h: 2.3, stemW: 0.1, leaves: 7, leafLen: 0.55, leafWid: 0.32, leafCol: '#2e7d32', stemCol: '#4c9a3c', fruits: 4,
+                s5: 'Look! Little yellow flowers!', s6: 'Tomatoes! Red, round tomatoes!',
+                harvest: "Let's pick the tomatoes! Tap the basket.", eat: "Tomatoes for the astronauts' lunch! Yum!" },
+  strawberry: { label: 'Strawberry', emoji: '🍓', seed: '🌰', names: ['Berry', 'Sweetie', 'Dotty', 'Ruby'],
+                h: 0.8, stemW: 0.06, leaves: 6, leafLen: 0.3, leafWid: 0.2, leafCol: '#388e3c', stemCol: '#6aa84f', fruits: 3,
+                s5: 'Look! Little white flowers!', s6: 'Strawberries! Red and sweet!',
+                harvest: "Let's pick the strawberries! Tap the basket.", eat: 'Sweet strawberries! Yum, yum!' },
+  lettuce:    { label: 'Lettuce', emoji: '🥬', seed: '🌰', names: ['Crunchy', 'Leafy', 'Lulu', 'Munch'],
+                h: 0.6, stemW: 0.06, leaves: 10, leafLen: 0.5, leafWid: 0.3, leafCol: '#7cc242', stemCol: '#9ed36a', fruits: 1,
+                s5: '{N} is getting big and round! So many leaves!', s6: 'The lettuce is ready to pick!',
+                harvest: "Let's pick the lettuce! Tap the basket.", eat: 'Real astronauts grew lettuce on the space station, and ate it!' },
+};
+const STAGE_LINES = [
+  '', 'Look! {N} has roots! Roots grow down into the soil and drink the water.',
+  'Wow! A little sprout popped up out of the soil!', 'Look! {N} has its first leaves!',
+  '{N} is getting bigger and taller! More leaves!',
+];
+const MAX = 6;
+
+function leafShape(g, x, y, len, wid, ang, col) {
+  if (len < 0.5) return;
+  g.save(); g.translate(x, y); g.rotate(ang);
+  g.fillStyle = col; g.beginPath(); g.moveTo(0, 0);
+  g.quadraticCurveTo(len * 0.45, -wid, len, 0); g.quadraticCurveTo(len * 0.45, wid, 0, 0); g.fill();
+  g.strokeStyle = 'rgba(0,0,0,.16)'; g.lineWidth = Math.max(1, len * 0.04);
+  g.beginPath(); g.moveTo(len * 0.05, 0); g.lineTo(len * 0.85, 0); g.stroke();
+  g.restore();
+}
+function flower(g, x, y, r, petal, center, n = 5) {
+  if (r < 0.5) return;
+  g.fillStyle = petal;
+  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; g.beginPath(); g.ellipse(x + Math.cos(a) * r * 0.6, y + Math.sin(a) * r * 0.6, r * 0.55, r * 0.38, a, 0, Math.PI * 2); g.fill(); }
+  g.fillStyle = center; g.beginPath(); g.arc(x, y, r * 0.38, 0, Math.PI * 2); g.fill();
+}
+
+// Draws a plant with its base at the soil surface (0,0); up is -y. s is a continuous stage 0…6.
+// o: droop (0-1), pale (0-1), lean (toward the lamp), t (time), picked (fruits already picked)
+function drawPlant(g, typeName, s, u, o = {}) {
+  const T = TYPES[typeName], t = o.t || 0, droop = o.droop || 0, pale = o.pale || 0, lean = o.lean || 0;
+  const leafCol = mixHex(T.leafCol, '#d4d98a', pale * 0.75), stemCol = mixHex(T.stemCol, '#cfd48c', pale * 0.6);
+  const sway = Math.sin(t * 1.1) * 0.6 + (o.wiggle || 0);
+  const bloom = k01(s, 4.2, 5.0), fruit = k01(s, 5.2, 6.0), picked = o.picked || 0;
+
+  // seed and roots, under the soil (the pot is see-through)
+  const rootK = k01(s, 0.2, 1.3);
+  if (rootK > 0) {
+    const n = 3 + Math.min(4, Math.floor(s));
+    g.strokeStyle = '#f2e2c0'; g.lineCap = 'round';
+    for (let i = 0; i < n; i++) {
+      const len = u * (0.45 + 0.5 * hash(i)) * rootK * (0.6 + 0.4 * k01(s, 1, 4)), dx = (hash(i + 9) - 0.5) * u * 1.4 * rootK;
+      g.lineWidth = Math.max(1.5, u * 0.035 * (1 - i / (n + 2)));
+      g.beginPath(); g.moveTo(0, u * 0.28);
+      g.quadraticCurveTo(dx * 0.3 + Math.sin(i * 2.1) * u * 0.12, u * 0.28 + len * 0.5, dx, u * 0.28 + len); g.stroke();
+    }
+  }
+  if (s < 3) {
+    g.globalAlpha = 1 - k01(s, 2.2, 3);
+    g.fillStyle = typeName === 'bean' ? '#e9d3b1' : '#8a6a4a'; g.strokeStyle = 'rgba(0,0,0,.3)'; g.lineWidth = 1.5;
+    g.beginPath(); g.ellipse(0, u * 0.25, u * (typeName === 'bean' ? 0.17 : 0.1), u * (typeName === 'bean' ? 0.11 : 0.07), 0.2, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.globalAlpha = 1;
+  }
+  if (s < 1.5) return [];
+
+  const fruitPts = [];
+  const grow = ease(k01(s, 1.5, 5.0));
+  if (typeName === 'strawberry' || typeName === 'lettuce') {
+    // low plants: a rosette from the soil
+    const n = typeName === 'lettuce' ? 3 + Math.floor(k01(s, 1.5, 6) * 9) : 2 + Math.floor(k01(s, 1.5, 4.5) * 4);
+    if (typeName === 'lettuce') {
+      const head = u * (0.25 + 0.75 * grow) * (1 + fruit * 0.15);
+      for (let i = 0; i < n; i++) {
+        const a = -Math.PI / 2 + (i / n - 0.5) * Math.PI * 1.25 + Math.sin(t + i) * 0.02, ln = head * (0.75 + 0.3 * hash(i + 3));
+        leafShape(g, 0, 0, ln, ln * 0.62, a + droop * (a < -Math.PI / 2 ? -0.5 : 0.5), mixHex(leafCol, '#4f9a2c', hash(i) * 0.4));
+      }
+      if (s > 3) { g.fillStyle = mixHex('#c8ec8a', '#e4ef9a', pale); g.beginPath(); g.ellipse(0, -head * 0.38, head * 0.45 * k01(s, 3, 6), head * 0.4 * k01(s, 3, 6), 0, 0, Math.PI * 2); g.fill(); }
+      if (picked < 1) fruitPts.push({ x: 0, y: -head * 0.4, kind: 'lettuce' });
+      return fruitPts;
+    }
+    // strawberry: trefoil leaves on stalks, flowers and berries on arching stems
+    for (let i = 0; i < n; i++) {
+      const a = -Math.PI / 2 + (i / Math.max(1, n - 1) - 0.5) * 1.6 + Math.sin(t * 1.1 + i) * 0.04 + droop * (i < n / 2 ? -0.6 : 0.6);
+      const L = u * (0.35 + 0.55 * grow) * (0.8 + 0.3 * hash(i)), x = Math.cos(a) * L, y = Math.sin(a) * L;
+      g.strokeStyle = stemCol; g.lineWidth = u * 0.05; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(x * 0.3, y * 0.7, x, y); g.stroke();
+      const lk = u * 0.32 * k01(s, 1.8 + i * 0.25, 2.6 + i * 0.25);
+      for (const d of [-0.7, 0, 0.7]) leafShape(g, x, y, lk, lk * 0.55, a + d + droop * 0.4, leafCol);
+    }
+    for (let i = 0; i < 3; i++) {
+      const x = [-1.0, 1.0, 0.3][i] * u, y = [-0.4, -0.4, -1.0][i] * u;
+      if (bloom <= 0) break;
+      g.strokeStyle = stemCol; g.lineWidth = u * 0.035;
+      g.beginPath(); g.moveTo(0, -u * 0.05); g.quadraticCurveTo(x * 0.5, -u * 0.6, x, y); g.stroke();
+      if (fruit < 0.5) flower(g, x, y, u * 0.13 * bloom * (1 - fruit * 2), '#ffffff', '#ffd23f');
+      if (fruit > 0 && i >= picked) {
+        const fr = u * 0.24 * fruit; g.fillStyle = mixHex('#cfe8a0', '#e8283a', fruit);
+        g.beginPath(); g.moveTo(x - fr, y); g.quadraticCurveTo(x, y + fr * 2.2, x + fr, y); g.quadraticCurveTo(x, y - fr * 0.5, x - fr, y); g.fill();
+        g.fillStyle = '#ffe9a8'; for (let d = 0; d < 4; d++) g.fillRect(x - fr * 0.4 + (d % 2) * fr * 0.7, y + fr * (0.3 + 0.4 * (d >> 1)), Math.max(2, fr * 0.12), Math.max(2, fr * 0.12));
+        g.fillStyle = '#3f9b3a'; g.beginPath(); g.ellipse(x, y - fr * 0.1, fr * 0.6, fr * 0.2, 0, 0, Math.PI * 2); g.fill();
+        fruitPts.push({ x, y: y + fr, kind: 'strawberry' });
+      }
+    }
+    return fruitPts;
+  }
+
+  // tall plants: one curving stem
+  const H = T.h * u * grow;
+  const tipX = lean * 0.3 * H + sway * 0.03 * H + droop * 0.28 * H, tipY = -H * (1 - droop * 0.12);
+  const cX = lean * 0.05 * H + droop * 0.22 * H, cY = -H * 0.5;
+  const P = f => { const b = 2 * (1 - f) * f, c = f * f; return { x: b * cX + c * tipX, y: b * cY + c * tipY }; };
+  g.strokeStyle = stemCol; g.lineWidth = Math.max(2, u * T.stemW * (0.5 + 0.5 * grow)); g.lineCap = 'round';
+  g.beginPath(); for (let f = 0; f <= 1.001; f += 0.1) { const p = P(f); f ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y); } g.stroke();
+  // seed leaves at the tip while it is small
+  const cot = k01(s, 1.7, 2.2) * (1 - k01(s, 3.2, 4));
+  if (cot > 0) { const p = P(1); for (const sd of [-1, 1]) leafShape(g, p.x, p.y, u * 0.28 * cot, u * 0.2 * cot, sd < 0 ? Math.PI + 0.5 - droop : -0.5 + droop, mixHex(leafCol, '#9ccc65', 0.4)); }
+  // leaves along the stem
+  const joints = [];
+  for (let i = 0; i < T.leaves; i++) {
+    const si = 2.4 + i * (2.1 / T.leaves), kk = k01(s, si, si + 0.6);
+    const f = 0.18 + 0.72 * (i / T.leaves), p = P(f), side = i % 2 ? 1 : -1;
+    joints.push(p);
+    const base = -0.45 + Math.sin(t * 1.3 + i) * 0.05, ang = side > 0 ? base + droop * 1.05 : Math.PI - base - droop * 1.05;
+    leafShape(g, p.x, p.y, u * T.leafLen * kk * (1 - f * 0.25), u * T.leafWid * kk * (1 - f * 0.25), ang, leafCol);
+  }
+  const tip = P(1);
+  if (typeName === 'sunflower') {
+    const bud = k01(s, 3.6, 4.8), open = k01(s, 4.9, 5.8);
+    if (bud > 0) {
+      const r = u * (0.12 + 0.12 * bud + 0.2 * open) * (1 + fruit * 0.12);
+      if (open > 0) {
+        g.fillStyle = '#ffc928';
+        for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2 + 0.1; g.beginPath(); g.ellipse(tip.x + Math.cos(a) * r * 1.25, tip.y + Math.sin(a) * r * 1.25, r * 0.6 * open, r * 0.22, a, 0, Math.PI * 2); g.fill(); }
+      }
+      g.fillStyle = open > 0 ? '#6b3f1f' : '#5fa83a'; g.beginPath(); g.arc(tip.x, tip.y, r, 0, Math.PI * 2); g.fill();
+      if (fruit > 0 && picked < 1) {
+        g.fillStyle = `rgba(30,18,8,${0.8 * fruit})`;
+        for (let i = 0; i < 26; i++) { const a = i * 2.4, rr = r * 0.85 * Math.sqrt(i / 26); g.beginPath(); g.arc(tip.x + Math.cos(a) * rr, tip.y + Math.sin(a) * rr, r * 0.07, 0, Math.PI * 2); g.fill(); }
+        fruitPts.push({ x: tip.x, y: tip.y, kind: 'seeds' });
+      }
+    }
+    return fruitPts;
+  }
+  // small leaves at the very tip
+  if (s > 2.6) leafShape(g, tip.x, tip.y, u * 0.2 * k01(s, 2.6, 3.4), u * 0.12, -Math.PI / 2 + lean * 0.4 + droop, leafCol);
+  // flowers, then fruit, at a few joints
+  const spots = typeName === 'bean' ? [1, 2, 5] : [1, 2, 4, 6];
+  spots.forEach((j, idx) => {
+    const p = joints[Math.min(j, joints.length - 1)]; if (!p) return;
+    const side = j % 2 ? 1 : -1, x = p.x + side * u * 0.12, y = p.y + u * 0.05;
+    if (fruit < 0.6) flower(g, x, y, u * 0.1 * bloom * (1 - fruit * 1.6), typeName === 'bean' ? '#e9d5ff' : '#ffd23f', typeName === 'bean' ? '#a855f7' : '#f59e0b');
+    if (fruit > 0 && idx >= picked) {
+      if (typeName === 'bean') {
+        const L = u * 0.75 * fruit, px = x + side * u * 0.2;
+        g.save(); g.translate(px, y); g.rotate(-side * 0.55 + Math.sin(t + j) * 0.05);
+        g.fillStyle = '#9be05a'; g.strokeStyle = '#3f7d22'; g.lineWidth = Math.max(2, u * 0.03);
+        g.beginPath(); g.roundRect(-u * 0.08, 0, u * 0.16, L, u * 0.08); g.fill(); g.stroke();
+        g.fillStyle = 'rgba(255,255,255,.25)'; for (let b = 0; b < 3; b++) { g.beginPath(); g.arc(0, L * (0.25 + b * 0.25), u * 0.035, 0, Math.PI * 2); g.fill(); }
+        g.restore();
+        fruitPts.push({ x: px, y: y + L * 0.5, kind: 'pod' });
+      } else {
+        const r = u * 0.17 * fruit;
+        g.fillStyle = mixHex('#8fd16a', '#e53935', fruit); g.beginPath(); g.arc(x, y + r, r, 0, Math.PI * 2); g.fill();
+        g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.arc(x - r * 0.35, y + r * 0.65, r * 0.25, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#2e7d32'; star(g, x, y + r * 0.1, r * 0.45, '#2e7d32');
+        fruitPts.push({ x, y: y + r, kind: 'tomato' });
+      }
+    }
+  });
+  return fruitPts;
+}
+
+// the see-through space pot. (0,0) = middle of the soil surface.
+function drawPotBack(g, u, soil, wet) {
+  g.fillStyle = 'rgba(190,225,255,.18)'; g.strokeStyle = 'rgba(220,240,255,.7)'; g.lineWidth = Math.max(2, u * 0.04);
+  g.beginPath(); g.roundRect(-1.1 * u, -0.25 * u, 2.2 * u, 1.45 * u, 0.18 * u); g.fill(); g.stroke();
+  if (soil > 0) {
+    const top = lerp(1.2, 0.02, soil) * u;
+    g.fillStyle = mixHex('#c4935a', '#5c3a1e', wet);
+    g.beginPath(); g.roundRect(-1.04 * u, top, 2.08 * u, 1.16 * u - top + 0.02 * u, [0, 0, 0.14 * u, 0.14 * u]); g.fill();
+    g.fillStyle = 'rgba(0,0,0,.12)';
+    for (let i = 0; i < 14; i++) { const x = (hash(i) - 0.5) * 1.9 * u, y = top + hash(i + 40) * (1.15 * u - top); g.beginPath(); g.arc(x, y, u * 0.03, 0, Math.PI * 2); g.fill(); }
+  }
+}
+function drawPotFront(g, u, face, t, look, blink) {
+  g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = Math.max(2, u * 0.05); g.lineCap = 'round';
+  g.beginPath(); g.moveTo(-0.92 * u, -0.1 * u); g.lineTo(-0.92 * u, 0.9 * u); g.stroke();
+  // the solid base with a face
+  const grd = g.createLinearGradient(0, 1.2 * u, 0, 2 * u); grd.addColorStop(0, '#ff8a5c'); grd.addColorStop(1, '#e0603a');
+  g.fillStyle = grd; g.beginPath(); g.roundRect(-1.2 * u, 1.18 * u, 2.4 * u, 0.82 * u, 0.25 * u); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(-1.05 * u, 1.26 * u, 2.1 * u, 0.06 * u);
+  if (face) { g.save(); g.translate(0, 1.6 * u); drawFace(g, 0.42 * u, face, t, look || { x: 0, y: 0 }, blink || 0); g.restore(); }
+}
+
+// ---------- sound ----------
+function ac() { try { return Speak.audio(); } catch (e) { return null; } }
+function tone(f, dur, { type = 'sine', vol = 0.12, at = 0, to = null } = {}) {
+  const a = ac(); if (!a || a.state !== 'running') return;
+  const t0 = a.currentTime + at, o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t0); if (to) o.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g).connect(a.destination); o.start(t0); o.stop(t0 + dur + 0.05);
+}
+let noiseBuf = null;
+function noise(dur, { f = 800, q = 1, vol = 0.2, to = null, type = 'bandpass' } = {}) {
+  const a = ac(); if (!a || a.state !== 'running') return;
+  if (!noiseBuf) { noiseBuf = a.createBuffer(1, a.sampleRate, a.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const t0 = a.currentTime, s = a.createBufferSource(), fl = a.createBiquadFilter(), g = a.createGain();
+  s.buffer = noiseBuf; s.loop = true; fl.type = type; fl.Q.value = q; fl.frequency.setValueAtTime(f, t0);
+  if (to) fl.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + dur * 0.25); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  s.connect(fl).connect(g).connect(a.destination); s.start(t0); s.stop(t0 + dur + 0.05);
+}
+const SFX = {
+  pop: () => tone(660, 0.12, { type: 'triangle', to: 990, vol: 0.14 }),
+  chime: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.5, { at: i * 0.09, vol: 0.09 })),
+  grow: () => [392, 440, 523, 587, 659, 784].forEach((f, i) => tone(f, 0.4, { at: i * 0.12, vol: 0.07, type: 'triangle' })),
+  water: () => noise(1.3, { f: 1800, q: 0.7, vol: 0.12 }),
+  drip: () => tone(rand(900, 1300), 0.08, { to: 500, vol: 0.06 }),
+  click: () => { noise(0.08, { f: 3000, vol: 0.25 }); tone(1800, 0.05, { vol: 0.05 }); },
+  hum: () => tone(110, 1.4, { type: 'sawtooth', vol: 0.03, to: 140 }),
+  vac: () => noise(0.5, { f: 600, to: 2400, q: 3, vol: 0.12 }),
+  shake: () => [0, 0.12, 0.24].forEach(at => setTimeout(() => noise(0.1, { f: 4000, vol: 0.12 }), at * 1000)),
+  rumble: () => tone(70, 0.6, { type: 'triangle', vol: 0.15, to: 50 }),
+  lamp: () => { tone(880, 0.08, { type: 'square', vol: 0.04 }); tone(220, 0.8, { vol: 0.04, at: 0.05 }); },
+  giggle: () => [880, 990, 880, 1046].forEach((f, i) => tone(f, 0.08, { at: i * 0.07, vol: 0.06, type: 'triangle' })),
+};
+// the sing-along: our own little tune, one lyric line per phrase
+const SONG = [
+  { words: 'Grow, grow, little plant,', notes: [[392, 1], [330, 1], [392, 1], [440, 1], [392, 1], [330, 2]] },
+  { words: 'drink your water, yes you can!', notes: [[330, 1], [294, 1], [330, 1], [392, 1], [330, 1], [262, 2]] },
+  { words: 'Reach up high to the light,', notes: [[392, 1], [330, 1], [392, 1], [440, 1], [523, 1], [440, 2]] },
+  { words: 'growing, growing, day and night!', notes: [[392, 1], [330, 1], [294, 1], [330, 1], [262, 3]] },
+];
+const BEAT = 0.42;
+
+// ---------- saved garden ----------
+const KEY = 'garden.state';
+let dayOffset = +(localStorage.getItem('garden.dayOffset') || 0);   // testing only (__sg.nextDay)
+const today = () => new Date(Date.now() + dayOffset * 864e5).toLocaleDateString('sv-SE');
+const daysBetween = (a, b) => Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 864e5);
+const weekday = d => new Date(d + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short' });
+const fresh = () => ({ v: 1, plant: null, album: [], metDay: null, grewFor: null, needsDay: null, needs: [], done: [], lastVisit: null, reveal: null, missed: false, lastType: null });
+let G;
+try { G = { ...fresh(), ...JSON.parse(localStorage.getItem(KEY) || 'null') }; } catch (e) { G = fresh(); }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) {} };
+
+function pickNeeds() {
+  const n = ['water'], extra = shuffle(['light', 'tidy', 'sing']);
+  if (G.plant.stage === 2 || G.plant.stage === 4) n.push('feed');
+  n.push(extra[0]);
+  if (n.length < 3 && Math.random() < 0.5) n.push(extra[1]);
+  return n;
+}
+// a new day: grow one stage if yesterday's (or any earlier day's) needs were met, then pick today's needs
+function syncDay() {
+  const t = today();
+  if (G.plant && G.metDay && G.metDay < t && G.grewFor !== G.metDay && G.plant.stage < MAX) {
+    G.reveal = { from: G.plant.stage }; G.plant.stage++; G.grewFor = G.metDay;
+  }
+  if (G.needsDay !== t) {
+    G.missed = !!(G.lastVisit && daysBetween(G.lastVisit, t) >= 2);
+    G.needsDay = t; G.done = [];
+    G.needs = G.plant && G.plant.stage < MAX && G.metDay !== t ? pickNeeds() : [];
+  }
+  save();
+}
+const N = () => (G.plant && G.plant.name) || 'our plant';
+const fill = s => s.replace(/\{N\}/g, N());
+const remaining = () => G.needs.filter(k => !G.done.includes(k));
+
+// ---------- game state (not saved) ----------
+const S = {
+  mode: 'ready', run: 0, paused: false, time: 0, busy: false, idle: 0, hints: 0,
+  stageDraw: 0, soil: 1, wet: 1, droop: 0, pale: 0, lamp: 1, lampT: 1, lean: 0, night: 0, nightT: 0,
+  crumbs: [], drone: null, can: null, shaker: null, flash: 0, wiggle: 0, singing: 0,
+  potFace: { ...EX.happy }, faceOverride: null, faceTimer: 0, blink: 0, blinkIn: 3,
+  nova: { ...EX.happy }, novaArms: 0, parts: [], bubbles: [], fruitPts: [], picked: 0, typeDraw: 'bean', seedDrop: 1,
+};
+window.__sg = { S, get G() { return G; } };
+
+// ---------- layout ----------
+let W = 0, H = 0, DPR = 1, bg = null, U = 90, PX = 0, SY = 0, NX = 0, NY = 0, RN = 60, LX = 0, LY = 0;
+function layout() {
+  U = clamp(Math.min(W * 0.085, (H - 270) / 5.6), 36, 120);
+  PX = W * 0.54; SY = H - 132 - 2.05 * U;
+  RN = U * 0.78; NX = W * 0.2; NY = SY + 0.05 * U;
+  LX = PX + 2.1 * U; LY = Math.max(SY - 3.5 * U, 150);
+}
+const WIN = { x: 0, y: 0, w: 0, h: 0 };
+function resize() {
+  DPR = Math.min(devicePixelRatio || 1, 1.5);
+  W = innerWidth; H = innerHeight;
+  canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+  layout(); buildBg();
+}
+addEventListener('resize', resize);
+function buildBg() {
+  bg = document.createElement('canvas'); bg.width = canvas.width; bg.height = canvas.height;
+  const g = bg.getContext('2d'); g.scale(DPR, DPR);
+  const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#2a3568'); gr.addColorStop(1, '#1a2250');
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  g.strokeStyle = 'rgba(255,255,255,.06)'; g.lineWidth = 2;
+  for (let x = 0; x < W; x += 160) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
+  // a round window with Earth
+  const wx = W * 0.3, wy = H * 0.3, wr = Math.min(W * 0.09, H * 0.13);
+  Object.assign(WIN, { x: wx, y: wy, r: wr });
+  g.fillStyle = '#d7dcec'; g.beginPath(); g.arc(wx, wy, wr + 14, 0, Math.PI * 2); g.fill();
+  g.save(); g.beginPath(); g.arc(wx, wy, wr, 0, Math.PI * 2); g.clip();
+  g.fillStyle = '#070b24'; g.fillRect(wx - wr, wy - wr, wr * 2, wr * 2);
+  for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(255,255,255,${rand(0.3, 0.9).toFixed(2)})`; g.fillRect(wx - wr + Math.random() * wr * 2, wy - wr + Math.random() * wr * 2, 1.6, 1.6); }
+  const ex = wx + wr * 0.3, ey = wy + wr * 1.1, er = wr * 1.1;
+  const eg = g.createRadialGradient(ex - er * 0.3, ey - er * 0.4, er * 0.2, ex, ey, er); eg.addColorStop(0, '#4fa8ff'); eg.addColorStop(1, '#1b4fa8');
+  g.fillStyle = eg; g.beginPath(); g.arc(ex, ey, er, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#4caf50'; g.beginPath(); g.ellipse(ex - er * 0.3, ey - er * 0.8, er * 0.25, er * 0.08, 0.2, 0, Math.PI * 2); g.fill();
+  g.restore();
+  // garden shelf and floor
+  g.fillStyle = '#8f9bc9'; g.fillRect(PX - 2.6 * U, SY + 2.0 * U, 5.2 * U, 0.16 * U);
+  g.fillStyle = '#3b4785'; g.fillRect(0, H - 120, W, 120);
+  g.fillStyle = '#7ccf6a'; g.fillRect(0, H - 120, W, 5);
+  // the lamp's arm from the ceiling
+  g.strokeStyle = '#8f9bc9'; g.lineWidth = 6; g.beginPath(); g.moveTo(LX, 0); g.lineTo(LX, LY - 0.3 * U); g.stroke();
+}
+
+// ---------- particles ----------
+function sparkles(x, y, n = 18, spread = 1) {
+  for (let i = 0; i < n; i++) {
+    const a = rand(0, Math.PI * 2), v = rand(50, 200);
+    S.parts.push({ k: 'spark', x: x + rand(-U, U) * spread * 0.4, y: y + rand(-U, U) * spread * 0.4, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.9, 1.6), max: 1.6, s: rand(6, 13), col: ['#ffd23f', '#fff3b0', '#7ef0ff', '#b9f6a0'][i % 4], rot: rand(0, 6) });
+  }
+}
+function hearts(x, y, n = 6) {
+  for (let i = 0; i < n; i++) S.parts.push({ k: 'heart', x: x + rand(-U, U), y: y + rand(-U * 0.5, U * 0.5), vx: rand(-20, 20), vy: rand(-90, -40), life: rand(1.4, 2.2), max: 2.2, s: rand(9, 16), col: ['#ff5f8f', '#ff86b3', '#ff4f6d'][i % 3] });
+}
+function note(x, y) { S.parts.push({ k: 'note', x, y, vx: rand(-25, 25), vy: rand(-70, -40), life: 2, max: 2, s: rand(22, 32), col: pick(['#ffd23f', '#7ef0ff', '#ff9ff3', '#b9f6a0']), ch: pick(['♪', '♫']) }); }
+
+// ---------- voice and little scripts (pattern from Little Spooky) ----------
+const CANCEL = Symbol('cancel');
+const resumeQ = [], timers = [], anims = [];
+let bubbleTimer = 0, fast = false;
+function bubble(text, secs = 4) { const b = $('bubble'); b.textContent = text; b.classList.add('show'); bubbleTimer = secs; }
+function show(el, on) { $(el).classList.toggle('hidden', !on); }
+const unpaused = () => S.paused ? new Promise(r => resumeQ.push(r)) : Promise.resolve();
+const wait = secs => new Promise(r => timers.push({ t: secs, r }));
+const tween = (secs, fn) => new Promise(r => anims.push({ t: 0, d: secs, fn, r }));
+async function line(run, text, secs) {
+  await unpaused(); if (run !== S.run) throw CANCEL;
+  bubble(text, secs || 3 + text.length * 0.06);
+  if (fast) await wait(0.3);
+  else { const cap = new Promise(r => setTimeout(r, 2500 + text.length * 110)); await Promise.race([Speak.speak(text), cap]); }
+  await unpaused(); if (run !== S.run) throw CANCEL;
+}
+async function pause(run, secs) { await wait(secs); await unpaused(); if (run !== S.run) throw CANCEL; }
+function script(fn) { const run = S.run; return fn(run).catch(e => { if (e !== CANCEL) console.error(e); }); }
+
+// ---------- buttons: care tools, one-off ceremony buttons, choices ----------
+const TOOLS = [
+  { k: 'water', icon: '💧', label: 'Water' }, { k: 'light', icon: '💡', label: 'Light' }, { k: 'sing', icon: '🎵', label: 'Sing' },
+  { k: 'tidy', icon: '🧹', label: 'Tidy' }, { k: 'feed', icon: '🌱', label: 'Food' },
+];
+let focusIdx = -1;
+function showTools() {
+  const box = $('tools'); box.innerHTML = ''; focusIdx = -1;
+  for (const t of TOOLS) {
+    const b = document.createElement('button'); b.className = 'tool';
+    b.innerHTML = `<div class="emo">${t.icon}</div><div>${t.label}</div>`;
+    b.addEventListener('click', e => { e.stopPropagation(); useTool(t.k); });
+    box.appendChild(b);
+  }
+  box.classList.remove('busy'); show('tools', true);
+}
+function bigButton(run, icon, label) {
+  const box = $('tools'); box.innerHTML = ''; focusIdx = -1; box.classList.remove('busy');
+  const b = document.createElement('button'); b.className = 'tool big';
+  b.innerHTML = `<div class="emo">${icon}</div><div>${label}</div>`;
+  show('tools', true);
+  return new Promise(res => b.addEventListener('click', e => {
+    e.stopPropagation(); if (S.paused || run !== S.run) return; SFX.pop(); show('tools', false); res();
+  }, { once: true }), box.appendChild(b));
+}
+let chooseResolve = null;
+function choose(run, items) {
+  const box = $('choices'); box.innerHTML = ''; focusIdx = -1;
+  items.forEach((it, i) => {
+    const b = document.createElement('button'); b.className = 'choice';
+    b.innerHTML = `<div class="emo">${it.icon}</div><div>${it.label}</div>`;
+    b.addEventListener('click', ev => { ev.stopPropagation(); pickChoice(i); });
+    box.appendChild(b);
+  });
+  show('choices', true);
+  return new Promise(res => { chooseResolve = i => { if (run === S.run) res(items[i].val); }; });
+}
+function pickChoice(i) {
+  if (!chooseResolve || S.paused) return;
+  const r = chooseResolve; chooseResolve = null; SFX.pop(); show('choices', false); r(i);
+}
+
+// ---------- parent card ----------
+ParentCard.mount({
+  container: $('topbar'),
+  title: 'Space Station Garden',
+  goal: 'Care, responsibility, patience, and what living things need. The plant grows one stage per real day, after that day\'s needs are met. It never dies.',
+  say: ['"What does the plant need today?"', '"How do you know? Look at the leaves."', '"How is it changing?"', '"Let\'s see what happened while we were away!"'],
+  focus: 'The clues: droopy leaves and dry soil = thirsty, pale leaves = needs light, bits floating = tidy up, sad pot = wants a song, rumbling tummy = plant food. Then the change since last time (the photo strip on the right).',
+  keepGoing: ['He is the "gardener astronaut" in charge.', 'Sing the song together, loudly or in a whisper.', 'Compare the photos: "Look how small it was on Monday!"', 'Visits are short on purpose: a little every day.'],
+  offScreen: 'Water a real plant at home together: "Is there a plant that\'s thirsty too?"',
+  words: ['seed', 'soil', 'root', 'leaf', 'flower', 'water', 'light', 'grow', 'need', 'care', 'every day'],
+  onOpen: () => { S.paused = true; Speak.stop(); },
+  onClose: () => { S.paused = false; resumeQ.splice(0).forEach(r => r()); },
+});
+(() => {   // parent-only extras inside the card: grow now, start again
+  const box = document.createElement('div'); box.className = 'pc-extra';
+  box.innerHTML = '<button id="pcGrow">🌱 Grow a stage now</button><button id="pcReset">🔄 Start the garden again</button>';
+  document.querySelector('.pc-card').insertBefore(box, document.querySelector('.pc-close'));
+  $('pcGrow').addEventListener('click', () => {
+    if (!G.plant || G.plant.stage >= MAX) return alert('There is no plant growing right now.');
+    G.reveal = { from: G.plant.stage }; G.plant.stage++; G.grewFor = G.metDay = null;
+    G.needsDay = null; syncDay(); location.reload();
+  });
+  $('pcReset').addEventListener('click', () => {
+    if (!confirm('Start the space garden again? The plant and the album will be cleared.')) return;
+    localStorage.removeItem(KEY); localStorage.removeItem('garden.dayOffset'); location.reload();
+  });
+})();
+
+// ---------- album ----------
+function thumb(type, stage) {
+  const c = document.createElement('canvas'); c.width = 140; c.height = 190;
+  const u = 36, g = c.getContext('2d'); g.translate(70, 190 - 2.08 * u);
+  g.save();
+  drawPotBack(g, u, 1, 0.8); drawPlant(g, type, stage, u, { t: 1 }); drawPotFront(g, u, null, 0);
+  g.restore(); return c;
+}
+function renderAlbum() {
+  const list = $('albumList'); list.innerHTML = '';
+  const rows = [...G.album].reverse();
+  if (G.plant) rows.unshift({ ...G.plant, growing: true });
+  if (!rows.length) list.innerHTML = '<p style="font-size:20px">Your plants will live here.</p>';
+  for (const p of rows) {
+    const r = document.createElement('div'); r.className = 'arow';
+    r.innerHTML = `<div class="who">${TYPES[p.type].emoji} ${p.name}${p.growing ? '<br><small>growing now</small>' : ''}</div>`;
+    for (const ph of p.photos) r.appendChild(thumb(p.type, ph.stage));
+    list.appendChild(r);
+  }
+}
+$('albumBtn').addEventListener('click', e => {
+  e.stopPropagation(); renderAlbum(); show('album', true);
+  if (!S.paused) { S.paused = true; S.albumPaused = true; Speak.stop(); }
+});
+$('albumClose').addEventListener('click', e => {
+  e.stopPropagation(); show('album', false);
+  if (S.albumPaused) { S.albumPaused = false; S.paused = false; resumeQ.splice(0).forEach(r => r()); }
+});
+
+// ---------- the visit ----------
+function setScene() {
+  const p = G.plant, r = remaining();
+  S.typeDraw = p ? p.type : 'bean';
+  S.stageDraw = p ? (G.reveal ? G.reveal.from : p.stage) : 0;
+  S.soil = p ? 1 : 0; S.seedDrop = 1; S.picked = 0;
+  const thirsty = r.includes('water');
+  S.wet = thirsty ? 0 : 0.8; S.droop = thirsty ? (G.missed ? 1 : 0.6) : 0;
+  S.pale = r.includes('light') ? 1 : 0; S.lamp = S.lampT = r.includes('light') ? 0 : 1;
+  S.crumbs = r.includes('tidy') ? makeCrumbs() : [];
+}
+function makeCrumbs() {
+  return [0, 1, 2, 3].map(i => ({ x: [-2.0, 1.9, -1.3, 2.4][i], y: [-2.6, -2.9, -1.2, -1.6][i], ph: rand(0, 6), kind: i % 2 ? 'leaf' : 'crumb', sc: 1 }));
+}
+
+function begin() {
+  if (S.mode !== 'ready') return;
+  show('start', false); S.run++; S.mode = 'intro';
+  const firstEver = !G.plant && !G.album.length;
+  G.lastVisit = today(); save();
+  script(async run => {
+    if (!G.plant) return planting(run, firstEver);
+    if (G.reveal) await reveal(run);
+    if (G.plant.stage >= MAX) return harvest(run);
+    if (G.metDay === today()) {
+      await line(run, `Hello again, gardener astronaut! ${N()} already has everything it needs today.`);
+      await line(run, `It will grow while we sleep. Let's see it tomorrow!`);
+      return freePlay();
+    }
+    if (G.missed && !S.revealedNow) await line(run, `${N()} says: I missed you! I'm so thirsty!`);
+    else if (!S.revealedNow) await line(run, pick([`Hello, gardener astronaut! ${N()} is happy to see you.`, `Good to see you, gardener astronaut! Let's look after ${N()}.`]));
+    await line(run, `What does ${N()} need today? Look closely!`);
+    S.mode = 'care'; S.idle = 0; S.hints = 0; showTools();
+  });
+}
+
+async function reveal(run) {
+  S.revealing = true; S.nightT = 0.55; S.night = 0.55;
+  await line(run, pick(['Good morning, gardener astronaut!', 'Hello again, gardener astronaut!']) + " Let's see what happened while we were away!");
+  S.nightT = 0; SFX.lamp(); await pause(run, 0.8);
+  const from = G.reveal.from, to = G.plant.stage;
+  SFX.grow();
+  await tween(3, k => { S.stageDraw = lerp(from, to, ease(k)); if (Math.random() < 0.3) sparkles(PX, SY - U * 1.2, 1, 2); });
+  S.faceOverride = 'wow'; S.faceTimer = 2.5;
+  sparkles(PX, SY - U * 1.5, 20, 2);
+  const T = TYPES[G.plant.type];
+  await line(run, fill(to === 5 ? T.s5 : to === 6 ? T.s6 : STAGE_LINES[to]));
+  G.reveal = null; save(); S.revealing = false; S.revealedNow = true;
+  if (G.missed) await line(run, `${N()} missed you! It's a bit thirsty.`);
+}
+
+async function planting(run, firstEver) {
+  S.mode = 'ceremony';
+  let type = 'bean';
+  if (firstEver) {
+    await line(run, "Hello, gardener astronaut! I'm Captain Nova. Welcome to the space garden!");
+    await line(run, "Plants grow on the space station too. Let's grow one together! Here is a bean seed.");
+  } else {
+    await line(run, "What should we grow next?");
+    const opts = Object.keys(TYPES).filter(k => k !== G.lastType);
+    type = await choose(run, opts.map(k => ({ icon: TYPES[k].emoji, label: TYPES[k].label, val: k })));
+    await line(run, `A ${TYPES[type].label.toLowerCase()}! Good idea.`);
+  }
+  const T = TYPES[type];
+  S.typeDraw = type; S.stageDraw = 0; S.soil = 0; S.seedDrop = 0; S.wet = 0; S.droop = 0; S.pale = 0; S.crumbs = []; S.lampT = 1;
+  await line(run, 'First, our space pot needs soil. Tap the soil!');
+  await bigButton(run, '🟫', 'Soil');
+  SFX.vac(); await tween(1.2, k => { S.soil = ease(k); });
+  await line(run, 'Now the seed. Tap the seed!');
+  await bigButton(run, T.seed, 'Seed');
+  SFX.pop(); await tween(1.2, k => { S.seedDrop = ease(k); });
+  await line(run, 'In it goes, into the soil. Now a little water. Tap the water!');
+  await bigButton(run, '💧', 'Water');
+  await pourWater(run);
+  const names = T.names;
+  await line(run, `What should we call our ${T.label.toLowerCase()}? ${names.slice(0, 3).join(', ')}, or ${names[3]}?`);
+  const name = await choose(run, names.map((n, i) => ({ icon: ['⭐', '🚀', '🌙', '🪐'][i], label: n, val: n })));
+  G.plant = { type, name, stage: 0, photos: [{ stage: 0, day: today() }], planted: today() };
+  G.metDay = today(); G.needsDay = today(); G.needs = []; G.done = []; G.reveal = null; save();
+  S.faceOverride = 'wow'; S.faceTimer = 2; hearts(PX, SY + U, 6); SFX.chime();
+  await line(run, `Hello, ${name}!`);
+  await line(run, `Plants grow while we sleep. Let's come back tomorrow and see what happened!`);
+  await goodnight(run);
+}
+
+async function harvest(run) {
+  S.mode = 'ceremony';
+  const T = TYPES[G.plant.type], ph = G.plant.photos;
+  if (ph[ph.length - 1].stage !== G.plant.stage) {   // the fully grown photo, before we pick
+    ph.push({ stage: G.plant.stage, day: today() }); save(); S.flash = 1; SFX.click();
+    await line(run, `Click! A photo of ${N()}, all grown up.`);
+  }
+  await line(run, T.harvest);
+  for (let i = 0; i < T.fruits; i++) {
+    await bigButton(run, '🧺', 'Pick');
+    const f = S.fruitPts[0] || { x: 0, y: -U };
+    const from = { x: PX + f.x, y: SY + f.y };
+    S.flying = { x: from.x, y: from.y, kind: f.kind };
+    S.picked++; SFX.pop();
+    await tween(0.7, k => { S.flying.x = lerp(from.x, NX + RN * 0.9, k); S.flying.y = lerp(from.y, NY + RN * 0.9, k) - Math.sin(k * Math.PI) * U; });
+    S.flying = null; S.basket = (S.basket || 0) + 1; sparkles(NX + RN, NY + RN, 6);
+    if (T.fruits > 1) await line(run, ['One!', 'Two!', 'Three!', 'Four!'][i] + (i === T.fruits - 1 ? ' All done!' : ''));
+  }
+  await line(run, T.eat);
+  G.album.push({ type: G.plant.type, name: G.plant.name, photos: G.plant.photos, done: today() });
+  G.lastType = G.plant.type; const old = N();
+  G.plant = null; G.metDay = null; G.needs = []; G.done = []; save();
+  await line(run, `Our photos of ${old} are in the garden album now. And we have new seeds!`);
+  S.basket = 0;
+  await tween(1, k => { S.soil = 1 - k; S.stageDraw = 6 * (1 - k); });
+  return planting(run, false);
+}
+
+async function goodnight(run) {
+  S.mode = 'ending';
+  const p = G.plant, last = p.photos[p.photos.length - 1];
+  if (!last || last.stage !== p.stage) {
+    p.photos.push({ stage: p.stage, day: today() }); save();
+    S.flash = 1; SFX.click();
+    await line(run, `Click! A photo of ${N()} for our album.`);
+  }
+  S.nightT = 0.6;
+  await line(run, `Goodnight, ${N()}!`);
+  $('doneTitle').textContent = `Goodnight, ${N()}! 🌙`;
+  show('done', true);
+  await line(run, "Is there a plant at home that's thirsty too? Let's go and give it a drink!");
+}
+function freePlay() { S.mode = 'free'; showTools(); }
+
+// ---------- care tools ----------
+const CLUES = {
+  water: "Look at {N}'s leaves. They're droopy, and the soil looks dry. What does {N} need?",
+  light: "Look, {N}'s leaves are pale, and the lamp is off. What helps plants be green and strong?",
+  tidy: 'Look! Little bits are floating around the garden. What could we do?',
+  sing: '{N} looks a bit lonely. What could cheer {N} up?',
+  feed: "Listen! {N}'s tummy is rumbling. The soil needs some plant food.",
+};
+function useTool(k) {
+  if (S.busy || S.paused || !['care', 'free', 'ending'].includes(S.mode)) return;
+  S.busy = true; S.idle = 0; $('tools').classList.add('busy'); SFX.pop();
+  if (S.mode === 'ending') { show('done', false); S.nightT = 0; S.mode = 'free'; }
+  script(async run => {
+    const care = S.mode === 'care', needed = care && remaining().includes(k);
+    await JOBS[k](run, needed);
+    if (needed) { G.done.push(k); save(); }
+    S.busy = false; $('tools').classList.remove('busy');
+    if (!care) return;
+    const r = remaining();
+    if (needed && !r.length) return finishCare(run);
+    if (needed) await line(run, pick([`What else does ${N()} need?`, 'Anything else? Look closely!']));
+    else if (r.length) await line(run, fill(CLUES[r[0]]));
+  });
+}
+async function finishCare(run) {
+  S.mode = 'ending'; show('tools', false);
+  G.metDay = today(); save();
+  SFX.chime(); hearts(PX, SY - U, 8);
+  await line(run, `You did it! ${N()} has everything it needs today.`);
+  await goodnight(run);
+}
+
+async function pourWater(run) {
+  S.can = { x: W * 0.5, y: H + 60, tilt: 0 };
+  const tx = PX - 1.3 * U, ty = SY - 1.4 * U, x0 = S.can.x, y0 = S.can.y;
+  await tween(0.8, k => { S.can.x = lerp(x0, tx, ease(k)); S.can.y = lerp(y0, ty, ease(k)); });
+  await tween(0.3, k => { S.can.tilt = 0.7 * k; });
+  SFX.water();
+  for (let i = 0; i < 14; i++) {
+    S.parts.push({ k: 'drop', x: S.can.x + U * 0.55, y: S.can.y + U * 0.1, vx: rand(10, 60), vy: rand(60, 120), life: 1.2, max: 1.2, s: rand(4, 7), col: '#7ec8ff', tx: PX + rand(-0.8, 0.8) * U, ty: SY });
+    if (i % 3 === 0) SFX.drip();
+    await wait(0.07);
+  }
+  await tween(0.9, k => { S.wet = Math.max(S.wet, k * 0.85); });
+  await tween(0.3, k => { S.can.tilt = 0.7 * (1 - k); });
+  await tween(0.6, k => { S.can.x = lerp(tx, W * 0.5, k); S.can.y = lerp(ty, H + 80, k); });
+  S.can = null;
+}
+const JOBS = {
+  async water(run, needed) {
+    const full = !needed && S.wet > 0.5;
+    await pourWater(run);
+    if (needed) {
+      await tween(1.2, k => { S.droop = S.droop * (1 - k); });
+      await line(run, pick([`Glug, glug! ${N()} is drinking the water.`, `Ahh! ${N()} feels much better now.`]));
+    } else if (full) {
+      S.faceOverride = 'full'; S.faceTimer = 2.5;
+      for (let i = 0; i < 6; i++) S.bubbles.push({ x: PX + rand(-1, 1) * U, y: SY - rand(0.2, 1.2) * U, r: rand(0.14, 0.26) * U, vx: rand(-25, 25), vy: rand(-30, -10), life: 25 });
+      await line(run, `${N()} says: Glug! I'm full, thank you! Pop the bubbles!`);
+    } else await line(run, `${N()} likes a little drink.`);
+  },
+  async light(run, needed) {
+    if (S.lampT > 0.5 && !needed) { S.lamp = 0.3; SFX.lamp(); await line(run, `The lamp is already on. ${N()} is soaking up the light.`); return; }
+    SFX.lamp(); SFX.hum(); S.lampT = 1;
+    await tween(1.5, k => { S.pale = needed ? S.pale * (1 - k) : S.pale; });
+    if (needed) await line(run, `On goes the grow lamp! The light helps ${N()} grow green and strong.`);
+    else await line(run, `${N()} loves the warm light!`);
+  },
+  async tidy(run) {
+    S.drone = { x: W * 0.5, y: H + 40 };
+    SFX.vac();
+    if (!S.crumbs.length) {
+      await tween(2.2, k => { S.drone.x = PX + Math.cos(k * Math.PI * 2 - Math.PI / 2) * 1.8 * U; S.drone.y = SY - 1.6 * U + Math.sin(k * Math.PI * 2 - Math.PI / 2) * 1.2 * U + (1 - k) * 0; });
+      await line(run, 'Beep boop! Everything is clean already.');
+    } else {
+      while (S.crumbs.length) {
+        const c = S.crumbs[0], x0 = S.drone.x, y0 = S.drone.y, cx = PX + c.x * U, cy = SY + c.y * U + Math.sin(S.time + c.ph) * 0.1 * U;
+        await tween(0.6, k => { S.drone.x = lerp(x0, cx, ease(k)); S.drone.y = lerp(y0, cy - 0.3 * U, ease(k)); });
+        SFX.vac(); await tween(0.3, k => { c.sc = 1 - k; });
+        S.crumbs.shift(); sparkles(cx, cy, 4, 0.3);
+      }
+      await line(run, `All clean! Now nothing floats into ${N()}'s leaves.`);
+    }
+    const x0 = S.drone.x, y0 = S.drone.y;
+    await tween(0.6, k => { S.drone.x = lerp(x0, W * 0.5, k); S.drone.y = lerp(y0, H + 60, k); });
+    S.drone = null;
+  },
+  async sing(run, needed) {
+    await line(run, `Let's sing to ${N()}! Sing with me!`);
+    S.singing = 1; S.faceOverride = 'happy';
+    for (const ph of SONG) {
+      await unpaused(); if (run !== S.run) throw CANCEL;
+      bubble('🎵 ' + ph.words, ph.notes.reduce((a, n) => a + n[1], 0) * BEAT + 0.4);
+      let at = 0;
+      for (const [f, d] of ph.notes) { tone(f, d * BEAT * 0.95, { at, vol: 0.1, type: 'triangle' }); tone(f * 2, d * BEAT * 0.6, { at, vol: 0.02 }); at += d * BEAT; }
+      for (let i = 0; i < 3; i++) setTimeout(() => note(PX + rand(-1.2, 1.2) * U, SY - rand(1, 2.5) * U), i * 300);
+      await pause(run, at + 0.25);
+    }
+    S.singing = 0; hearts(PX, SY - U * 1.5, 6);
+    await line(run, needed ? `${N()} loves your song! Now it feels happy.` : `${N()} loves your song!`);
+  },
+  async feed(run, needed) {
+    S.shaker = { x: W * 0.5, y: H + 60, tilt: 0 };
+    const tx = PX + 0.9 * U, ty = SY - 1.4 * U, x0 = S.shaker.x, y0 = S.shaker.y;
+    await tween(0.8, k => { S.shaker.x = lerp(x0, tx, ease(k)); S.shaker.y = lerp(y0, ty, ease(k)); });
+    S.shaker.tilt = -2.4; SFX.shake();
+    for (let i = 0; i < 16; i++) {
+      S.parts.push({ k: 'dot', x: S.shaker.x - U * 0.15, y: S.shaker.y + U * 0.2, vx: rand(-40, 10), vy: rand(60, 110), life: 1, max: 1, s: rand(3, 5), col: pick(['#ffd23f', '#7ef0ff', '#ff9ff3', '#b9f6a0']), ty: SY });
+      await wait(0.05);
+    }
+    await pause(run, 0.6);
+    S.shaker.tilt = 0;
+    await tween(0.6, k => { S.shaker.x = lerp(tx, W * 0.5, k); S.shaker.y = lerp(ty, H + 80, k); });
+    S.shaker = null;
+    if (needed) { S.faceOverride = 'happy'; S.faceTimer = 2; await line(run, `Yum! Plant food helps ${N()} grow big.`); }
+    else { S.faceOverride = 'full'; S.faceTimer = 2.5; await line(run, `${N()} says: Yum, but I'm full, thank you!`); }
+  },
+};
+
+// ---------- input ----------
+canvas.addEventListener('pointerdown', e => {
+  if (S.mode === 'ready') { begin(); return; }
+  for (let i = S.bubbles.length - 1; i >= 0; i--) {
+    const b = S.bubbles[i];
+    if (Math.hypot(e.clientX - b.x, e.clientY - b.y) < b.r + 14) { S.bubbles.splice(i, 1); SFX.pop(); sparkles(b.x, b.y, 5, 0.2); return; }
+  }
+  if (Math.abs(e.clientX - PX) < 1.4 * U && e.clientY > SY - 3.2 * U && e.clientY < SY + 2 * U && S.wiggle <= 0) { S.wiggle = 0.7; SFX.giggle(); }
+});
+$('go').addEventListener('click', e => { e.stopPropagation(); begin(); });
+$('keep').addEventListener('click', e => { e.stopPropagation(); show('done', false); S.nightT = 0; S.mode = 'free'; showTools(); });
+addEventListener('keydown', e => {
+  if (ParentCard.isOpen() || !$('album').classList.contains('hidden')) return;
+  const box = chooseResolve ? $('choices') : $('tools'), btns = [...box.children];
+  if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+    e.preventDefault(); if (!btns.length || box.classList.contains('hidden')) return;
+    focusIdx = focusIdx < 0 ? (e.code === 'ArrowLeft' ? btns.length - 1 : 0) : (focusIdx + (e.code === 'ArrowLeft' ? -1 : 1) + btns.length) % btns.length;
+    btns.forEach((b, i) => b.classList.toggle('focus', i === focusIdx));
+  } else if (e.code === 'Space' || e.code === 'Enter') {
+    e.preventDefault();
+    if (S.mode === 'ready') return begin();
+    if (box.classList.contains('hidden')) return;
+    const b = btns[focusIdx >= 0 ? focusIdx : (btns.length === 1 ? 0 : -1)];
+    if (b) b.click();
+  } else if (e.code === 'Escape') location.href = 'index.html';
+});
+
+// ---------- update ----------
+function potFaceName() {
+  if (S.faceOverride && S.faceTimer > 0) return S.faceOverride;
+  if (S.night > 0.3 || (S.mode === 'ceremony' && !G.plant)) return 'sleepy';
+  if (S.mode !== 'care') return 'happy';
+  const r = remaining();
+  if (r.includes('feed')) return 'hungry';
+  if (r.includes('sing')) return 'lonely';
+  if (r.includes('water')) return 'thirsty';
+  if (r.includes('tidy')) return 'worried';
+  if (r.includes('light')) return 'tired';
+  return 'happy';
+}
+let rumbleT = 3;
+function update(dt) {
+  S.time += dt;
+  for (let i = timers.length - 1; i >= 0; i--) { timers[i].t -= dt; if (timers[i].t <= 0) { const r = timers[i].r; timers.splice(i, 1); r(); } }
+  for (let i = anims.length - 1; i >= 0; i--) { const a = anims[i]; a.t += dt; const k = Math.min(1, a.t / a.d); a.fn(k); if (k >= 1) { anims.splice(i, 1); a.r(); } }
+  if (bubbleTimer > 0) { bubbleTimer -= dt; if (bubbleTimer <= 0) $('bubble').classList.remove('show'); }
+  const k = Math.min(1, dt * 4);
+  lerpEx(S.potFace, potFaceName(), k);
+  S.faceTimer = Math.max(0, S.faceTimer - dt);
+  S.lamp += (S.lampT - S.lamp) * Math.min(1, dt * 3);
+  S.lean += (S.lamp * 0.6 - S.lean) * Math.min(1, dt * 0.8);
+  S.night += (S.nightT - S.night) * Math.min(1, dt * 1.5);
+  S.flash = Math.max(0, S.flash - dt * 2); S.wiggle = Math.max(0, S.wiggle - dt);
+  S.blinkIn -= dt; if (S.blinkIn <= 0) { S.blink = 0.14; S.blinkIn = rand(2.5, 5); }
+  S.blink = Math.max(0, S.blink - dt);
+  // a hungry pot rumbles now and then
+  if (S.mode === 'care' && remaining().includes('feed') && !S.busy) { rumbleT -= dt; if (rumbleT <= 0) { SFX.rumble(); S.wiggle = 0.4; rumbleT = rand(6, 9); } }
+  // a gentle hint if nothing has been tried for a while
+  if (S.mode === 'care' && !S.busy && !S.paused) {
+    S.idle += dt;
+    if (S.idle > 16 && S.hints < 3 && remaining().length) { S.idle = 0; S.hints++; script(run => line(run, fill(CLUES[remaining()[0]]))); }
+  }
+  for (let i = S.parts.length - 1; i >= 0; i--) {
+    const p = S.parts[i]; p.life -= dt;
+    if (p.k === 'drop' || p.k === 'dot') {   // water and food float a little, then sink into the soil
+      p.vy += 80 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.97;
+      if (p.y > p.ty) p.life = 0;
+    } else { p.x += p.vx * dt; p.y += p.vy * dt; }
+    if (p.k === 'spark') { p.vx *= 0.96; p.vy *= 0.96; p.rot += dt * 3; }
+    if (p.life <= 0) S.parts.splice(i, 1);
+  }
+  for (let i = S.bubbles.length - 1; i >= 0; i--) {
+    const b = S.bubbles[i]; b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt + Math.sin(S.time * 2 + i) * 0.3;
+    if (b.y < 180 || b.y > SY) b.vy *= -1; if (Math.abs(b.x - PX) > 2.6 * U) b.vx *= -1;
+    if (b.life <= 0) S.bubbles.splice(i, 1);
+  }
+}
+function lerpEx(cur, name, k) { const t = EX[name]; for (const key in t) cur[key] += (t[key] - cur[key]) * k; }
+
+// ---------- render ----------
+function render() {
+  const g = ctx, t = S.time;
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  g.drawImage(bg, 0, 0, W, H);
+
+  // grow lamp and its pink-purple light
+  if (S.lamp > 0.02) {
+    const cone = g.createLinearGradient(LX, LY, PX, SY);
+    cone.addColorStop(0, `rgba(230,120,255,${0.42 * S.lamp})`); cone.addColorStop(1, 'rgba(230,120,255,0)');
+    g.fillStyle = cone; g.beginPath(); g.moveTo(LX - 0.35 * U, LY + 0.2 * U); g.lineTo(PX - 1.8 * U, SY + 0.4 * U); g.lineTo(PX + 1.6 * U, SY + 0.4 * U); g.lineTo(LX + 0.35 * U, LY + 0.2 * U); g.fill();
+  }
+  g.fillStyle = '#c3cbdd'; g.beginPath(); g.roundRect(LX - 0.55 * U, LY - 0.3 * U, 1.1 * U, 0.42 * U, 0.15 * U); g.fill();
+  g.fillStyle = S.lamp > 0.05 ? `rgb(${Math.round(lerp(90, 255, S.lamp))},${Math.round(lerp(90, 140, S.lamp))},${Math.round(lerp(110, 255, S.lamp))})` : '#5a5f7a';
+  g.beginPath(); g.roundRect(LX - 0.45 * U, LY + 0.05 * U, 0.9 * U, 0.14 * U, 0.07 * U); g.fill();
+
+  // Captain Nova, with the harvest basket when there is one
+  drawChar(g, NOVA, NX, NY + Math.sin(t * 1.2) * U * 0.05, RN, S.nova, t, { rot: Math.sin(t * 0.8) * 0.04, look: { x: 1, y: 0.4 }, blink: S.blink > 0 ? 1 : 0, wave: S.mode === 'ready' });
+  if (S.basket || S.mode === 'ceremony' && G.plant && G.plant.stage >= MAX) {
+    const bx = NX + RN * 1.0, by = NY + RN * 1.15;
+    g.fillStyle = '#c98b4f'; g.beginPath(); g.roundRect(bx - 0.5 * U, by, U, 0.5 * U, 0.12 * U); g.fill();
+    g.strokeStyle = '#7a5230'; g.lineWidth = 4; g.beginPath(); g.arc(bx, by + 0.05 * U, 0.42 * U, Math.PI, 0); g.stroke();
+    for (let i = 0; i < (S.basket || 0); i++) { g.fillStyle = TYPES[S.typeDraw].fruits > 1 ? (S.typeDraw === 'bean' ? '#6fbf3a' : '#e53935') : '#8bc34a'; g.beginPath(); g.arc(bx - 0.3 * U + i * 0.2 * U, by + 0.05 * U, 0.12 * U, 0, Math.PI * 2); g.fill(); }
+  }
+
+  // the pot and the plant
+  g.save(); g.translate(PX, SY);
+  drawPotBack(g, U, S.soil, S.wet);
+  {
+    if (S.seedDrop < 1) {   // planting: the seed drops into the soil
+      g.fillStyle = S.typeDraw === 'bean' ? '#e9d3b1' : '#8a6a4a';
+      g.beginPath(); g.ellipse(0, lerp(-2.2 * U, 0.25 * U, S.seedDrop), U * 0.17, U * 0.11, 0.2, 0, Math.PI * 2); g.fill();
+    } else if (S.soil > 0.5 && (G.plant || S.mode === 'ceremony')) {
+      const wig = S.wiggle > 0 ? Math.sin(S.wiggle * 25) * 3 * S.wiggle : 0;
+      S.fruitPts = drawPlant(g, S.typeDraw, S.stageDraw, U, { t: t + (S.singing ? t * 1.5 : 0), droop: S.droop, pale: S.pale, lean: S.lean, wiggle: wig + (S.singing ? Math.sin(t * 4) * 1.2 : 0), picked: S.picked });
+    }
+  }
+  drawPotFront(g, U, S.potFace, t, { x: S.crumbs.length && S.mode === 'care' ? Math.sin(t * 0.7) : 0, y: -0.3 }, S.blink > 0 ? 1 : 0);
+  g.restore();
+
+  // floating crumbs and dead leaves (the tidy clue)
+  for (const c of S.crumbs) {
+    const x = PX + c.x * U + Math.cos(t * 0.6 + c.ph) * 0.12 * U, y = SY + c.y * U + Math.sin(t + c.ph) * 0.1 * U;
+    g.save(); g.translate(x, y); g.rotate(t * 0.5 + c.ph); g.scale(c.sc, c.sc);
+    if (c.kind === 'leaf') leafShape(g, -0.15 * U, 0, 0.32 * U, 0.16 * U, 0, '#b08d3c');
+    else { g.fillStyle = '#d8b27a'; g.beginPath(); g.arc(0, 0, 0.08 * U, 0, Math.PI * 2); g.arc(0.09 * U, 0.04 * U, 0.05 * U, 0, Math.PI * 2); g.fill(); }
+    g.restore();
+  }
+  // tidy-bot
+  if (S.drone) {
+    const d = S.drone;
+    g.fillStyle = '#e8ecf6'; g.beginPath(); g.arc(d.x, d.y, 0.3 * U, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#4cc3ff'; g.beginPath(); g.arc(d.x, d.y - 0.03 * U, 0.12 * U, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(d.x - 0.04 * U, d.y - 0.07 * U, 0.04 * U, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#8f9bc9'; g.lineWidth = 4; g.beginPath(); g.moveTo(d.x - 0.35 * U, d.y - 0.32 * U + Math.sin(t * 30) * 2); g.lineTo(d.x + 0.35 * U, d.y - 0.32 * U - Math.sin(t * 30) * 2); g.stroke();
+  }
+  // watering can and plant-food shaker
+  if (S.can) {
+    const c = S.can; g.save(); g.translate(c.x, c.y); g.rotate(c.tilt);
+    g.fillStyle = '#4cc3ff'; g.beginPath(); g.roundRect(-0.4 * U, -0.3 * U, 0.8 * U, 0.6 * U, 0.12 * U); g.fill();
+    g.strokeStyle = '#4cc3ff'; g.lineWidth = 0.1 * U; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(0.35 * U, 0.05 * U); g.lineTo(0.75 * U, -0.25 * U); g.stroke();
+    g.beginPath(); g.arc(-0.05 * U, -0.35 * U, 0.25 * U, Math.PI, 0); g.stroke();
+    g.restore();
+  }
+  if (S.shaker) {
+    const c = S.shaker; g.save(); g.translate(c.x, c.y); g.rotate(c.tilt + (c.tilt ? Math.sin(t * 30) * 0.15 : 0));
+    g.fillStyle = '#ffd23f'; g.beginPath(); g.roundRect(-0.18 * U, -0.32 * U, 0.36 * U, 0.6 * U, 0.08 * U); g.fill();
+    g.fillStyle = '#5fd07a'; g.beginPath(); g.roundRect(-0.2 * U, -0.42 * U, 0.4 * U, 0.14 * U, 0.05 * U); g.fill();
+    star(g, 0, -0.02 * U, 0.1 * U, '#fff');
+    g.restore();
+  }
+  // a fruit flying to the basket
+  if (S.flying) {
+    const f = S.flying;
+    g.fillStyle = f.kind === 'pod' ? '#6fbf3a' : f.kind === 'tomato' || f.kind === 'strawberry' ? '#e53935' : f.kind === 'seeds' ? '#6b3f1f' : '#8bc34a';
+    g.beginPath(); g.arc(f.x, f.y, 0.18 * U, 0, Math.PI * 2); g.fill();
+  }
+  // bubbles from too much water
+  for (const b of S.bubbles) {
+    g.globalAlpha = Math.min(1, b.life / 2);
+    g.strokeStyle = 'rgba(200,235,255,.9)'; g.lineWidth = 3; g.fillStyle = 'rgba(126,200,255,.25)';
+    g.beginPath(); g.arc(b.x, b.y, b.r, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.8)'; g.beginPath(); g.arc(b.x - b.r * 0.35, b.y - b.r * 0.35, b.r * 0.18, 0, Math.PI * 2); g.fill();
+  }
+  g.globalAlpha = 1;
+  drawStrip(g);
+  // particles
+  for (const p of S.parts) {
+    g.globalAlpha = clamp(p.life / p.max * 1.5, 0, 1);
+    if (p.k === 'heart') heart(g, p.x, p.y, p.s, p.col);
+    else if (p.k === 'spark') star(g, p.x, p.y, p.s, p.col, p.rot);
+    else if (p.k === 'note') { g.fillStyle = p.col; g.font = `700 ${p.s}px Fredoka, sans-serif`; g.fillText(p.ch, p.x, p.y); }
+    else { g.fillStyle = p.col; g.beginPath(); g.arc(p.x, p.y, p.s, 0, Math.PI * 2); g.fill(); }
+  }
+  g.globalAlpha = 1;
+  if (S.night > 0.01) {
+    g.fillStyle = `rgba(4,6,26,${S.night})`; g.fillRect(0, 0, W, H);
+    g.fillStyle = `rgba(255,255,220,${S.night})`;
+    for (let i = 0; i < 3; i++) { g.font = `700 ${Math.round(U * 0.35)}px Fredoka, sans-serif`; g.fillText('z', PX + U * (1.2 + i * 0.3), SY + U * (0.9 - i * 0.35) + Math.sin(t * 2 + i) * 4); }
+  }
+  if (S.flash > 0) { g.fillStyle = `rgba(255,255,255,${S.flash * 0.8})`; g.fillRect(0, 0, W, H); }
+}
+// the photo strip: one small picture per day the plant changed
+const stripCache = new Map();
+function drawStrip(g) {
+  const p = G.plant; if (!p) return;
+  const n = p.photos.length, th = clamp((H - 330) / 7.4, 44, 74), tw = th * 0.74, x = W - tw - 18;
+  let y = 150;
+  g.font = `600 ${Math.round(th * 0.2)}px Fredoka, sans-serif`; g.textAlign = 'center';
+  for (let i = 0; i < n; i++) {
+    const ph = p.photos[i], key = p.type + ph.stage;
+    if (!stripCache.has(key)) stripCache.set(key, thumb(p.type, ph.stage));
+    g.fillStyle = '#fffdf7'; g.beginPath(); g.roundRect(x - 4, y - 4, tw + 8, th + 22, 8); g.fill();
+    g.fillStyle = '#1d2a62'; g.fillRect(x, y, tw, th);
+    g.drawImage(stripCache.get(key), x, y, tw, th);
+    g.fillStyle = '#262a3a'; g.fillText(weekday(ph.day), x + tw / 2, y + th + 14);
+    y += th + 30;
+  }
+  g.textAlign = 'left';
+}
+
+// ---------- loop ----------
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min((now - last) / 1000, 1 / 20); last = now;
+  if (!S.paused) update(dt);
+  render();
+}
+
+// testing helpers: __sg.step(3) advances 3 s; __sg.fast(true) skips speech waits; __sg.nextDay() moves the clock on a day
+window.__sg.step = secs => { for (let t = 0; t < secs; t += 1 / 30) update(1 / 30); render(); return S.mode; };
+window.__sg.fast = on => { fast = on; if (on) Speak.stop(); };
+window.__sg.begin = begin;
+window.__sg.tool = useTool;
+window.__sg.choose = i => pickChoice(i);
+window.__sg.press = () => { const b = $('tools').querySelector('.tool'); if (b) b.click(); };
+window.__sg.nextDay = () => { dayOffset++; localStorage.setItem('garden.dayOffset', dayOffset); };
+window.__sg.state = () => ({ mode: S.mode, busy: S.busy, choosing: !!chooseResolve, needs: G.needs, done: G.done, stage: G.plant && G.plant.stage, plant: G.plant && G.plant.type, bubble: $('bubble').textContent, album: G.album.length });
+
+resize();
+syncDay();
+setScene();
+$('go').textContent = G.plant ? `Visit ${G.plant.name} 🌱` : 'Start a space garden 🌱';
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
