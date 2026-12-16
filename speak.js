@@ -21,8 +21,10 @@
   let current = null;      // { stop() } of whatever is playing
   let token = 0;           // bumps on every speak/stop so stale async work bails out
   let pending = null;      // [text, opts, resolve] waiting for the first user gesture
-  let proxyDownUntil = 0;  // skip the proxy for a while after it fails
+  let proxyDownUntil = 0;  // skip the proxy for a while, only when it is clearly unreachable
+  let failStreak = 0;      // lines in a row the proxy could not provide
   const decoded = new Map(); // text -> AudioBuffer, for lines that must start with no delay
+  const inflight = new Map(); // text -> Promise<ArrayBuffer>, so the same line is never fetched twice at once
 
   function audio() {
     if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -108,23 +110,78 @@
 
     if (Date.now() > proxyDownUntil) {
       try {
-        const res = await fetch(`${PROXY}/tts`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text, lang }),
-        });
-        if (!res.ok) throw new Error(res.status);
-        const buf = await res.arrayBuffer();
-        idbSet(text, buf.slice(0));
+        const buf = await fetchVoice(text, lang, true);
         if (my !== token) return;
-        return playBuffer(await ac.decodeAudioData(buf));
-      } catch (e) {
-        proxyDownUntil = Date.now() + 60000;
-      }
+        return playBuffer(await ac.decodeAudioData(buf.slice(0)));
+      } catch (e) { /* this one line falls back; fetchVoice decides if the proxy is down */ }
     }
     if (my !== token) return;
     return speakFallback(text, lang);
   }
+
+  // ── Fetching voice from the proxy ───────────────────────────────────────
+  // ElevenLabs only allows a few requests at once, so requests take turns (one at a time),
+  // and the line that is about to be spoken goes ahead of preloading. Busy (429) and
+  // server errors are retried with short pauses. Only network failures (e.g. CORS on
+  // localhost) or many failed lines in a row switch the proxy off for a while.
+  const queue = [];
+  let busy = false;
+  function fetchVoice(text, lang, urgent) {
+    if (inflight.has(text)) {
+      if (urgent) { const q = queue.find(x => x.text === text); if (q) { queue.splice(queue.indexOf(q), 1); queue.unshift(q); } }
+      return inflight.get(text);
+    }
+    const p = new Promise((resolve, reject) => {
+      const job = { text, lang, resolve, reject };
+      urgent ? queue.unshift(job) : queue.push(job);
+      pump();
+    });
+    inflight.set(text, p);
+    p.then(() => inflight.delete(text), () => inflight.delete(text));
+    return p;
+  }
+  async function pump() {
+    if (busy || !queue.length) return;
+    busy = true;
+    const job = queue.shift();
+    try { job.resolve(await fetchWithRetry(job.text, job.lang)); failStreak = 0; }
+    catch (e) {
+      failStreak++;
+      if (e.network || failStreak >= 3) { proxyDownUntil = Date.now() + 20000; failStreak = 0; }
+      job.reject(e);
+    }
+    busy = false;
+    pump();
+  }
+  async function fetchWithRetry(text, lang) {
+    const waits = [700, 1800];
+    for (let attempt = 0; ; attempt++) {
+      let res;
+      const ctrl = window.AbortController ? new AbortController() : null;
+      const timer = ctrl && setTimeout(() => ctrl.abort(), 12000);
+      try {
+        res = await fetch(`${PROXY}/tts`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, lang }), signal: ctrl && ctrl.signal,
+        });
+      } catch (e) {
+        clearTimeout(timer);
+        // a timeout is worth one more try; anything else (offline, CORS) means the proxy is unreachable
+        if (e.name === 'AbortError' && attempt < waits.length) { await sleep(waits[attempt]); continue; }
+        const err = new Error('network'); err.network = e.name !== 'AbortError'; throw err;
+      }
+      clearTimeout(timer);
+      if (res.ok) {
+        const buf = await res.arrayBuffer();
+        idbSet(text, buf.slice(0));
+        return buf;
+      }
+      const retryable = res.status === 429 || res.status >= 500;
+      if (retryable && attempt < waits.length) { await sleep(waits[attempt] * (res.status === 429 ? 1.5 : 1)); continue; }
+      throw new Error(res.status);
+    }
+  }
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   // Fetch (or read from the cache) and decode each line now. Works before the first click:
   // decoding doesn't need the AudioContext to be running. Lines the proxy can't provide
@@ -137,15 +194,10 @@
         let buf = await idbGet(text);
         if (!buf) {
           if (Date.now() <= proxyDownUntil) continue;
-          const res = await fetch(`${PROXY}/tts`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, lang }),
-          });
-          if (!res.ok) throw new Error(res.status);
-          buf = await res.arrayBuffer();
-          idbSet(text, buf.slice(0));
+          buf = await fetchVoice(text, lang, false);
         }
         decoded.set(text, await audio().decodeAudioData(buf.slice(0)));
-      } catch (e) { proxyDownUntil = Date.now() + 60000; }
+      } catch (e) { /* skipped: this line will use the fallback voice if the proxy can't provide it later */ }
     }
   }
 
