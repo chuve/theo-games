@@ -35,7 +35,7 @@ Same stack as the existing arcade. No framework and no build step.
 | Game | One self-contained `.html` file, plain JS, linked from `index.html` | every game |
 | Calm click/drag games | 2D `<canvas>` (+ HTML for buttons/cards) | `count-game.html`, `shape-match.html` |
 | "Wow" 3D games | Three.js 0.170 via CDN import map | `gap-jumper.html` |
-| Voice | `tts-proxy/` (Node + Express → ElevenLabs), responses cached in IndexedDB, falls back to `speechSynthesis` | `count-game.html` |
+| Voice | `tts-proxy/` (Node + Express → ElevenLabs). Each line is saved on the server (`CACHE_DIR`, a Coolify persistent volume) so it costs credits only once, and again in the browser's IndexedDB; falls back to `speechSynthesis` | `count-game.html`, `speak.js` |
 | Sound / music | Web Audio oscillators and noise in the page (`synth-music.js` / `synth-catch.js` are Node scripts that render `music.mp3` / `catch.mp3`) | `rocket-lab.html`, `count-game.html` |
 | Saved progress | `localStorage` (namespaced, e.g. `garden.state`) | `gap-jumper.html`, `key-hunt.html` |
 | Hosting | Static site on Coolify, deployed by GitHub Actions on push to master; the voice proxy deploys separately | `.github/workflows/` |
