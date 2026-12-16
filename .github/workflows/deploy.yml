@@ -14,7 +14,7 @@ jobs:
       - name: Trigger deployment
         id: trigger
         run: |
-          RESPONSE=$(curl -fsSL -X GET \
+          RESPONSE=$(curl -fsSL -X POST \
             "https://coolify.chuve.co/api/v1/deploy?uuid=${{ secrets.COOLIFY_APP_UUID }}&force=false" \
             -H "Authorization: Bearer ${{ secrets.COOLIFY_TOKEN }}")
           echo "$RESPONSE"

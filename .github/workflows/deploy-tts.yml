@@ -28,7 +28,7 @@ jobs:
             echo "::error::COOLIFY_TTS_UUID secret is not set. Add the tts-proxy app's Coolify UUID as a repository secret to enable this workflow."
             exit 1
           fi
-          RESPONSE=$(curl -fsSL -X GET \
+          RESPONSE=$(curl -fsSL -X POST \
             "https://coolify.chuve.co/api/v1/deploy?uuid=$TTS_UUID&force=false" \
             -H "Authorization: Bearer $TOKEN")
           echo "$RESPONSE"
