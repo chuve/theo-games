@@ -1,0 +1,4 @@
+# Orca workspace hooks.
+# `setup` runs in every new Orca workspace (worktree); see scripts/orca/setup-workspace.sh.
+scripts:
+  setup: bash scripts/orca/setup-workspace.sh
