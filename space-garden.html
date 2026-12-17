@@ -83,13 +83,6 @@
 
 <div id="start" class="fade"><button class="bigbtn" id="go">Visit the garden 🌱</button></div>
 
-<div id="done" class="hidden fade"><div class="box panel">
-  <h2 id="doneTitle">Goodnight! 🌙</h2>
-  <p>Is there a plant at home that's thirsty too? Let's go and give it a drink! 🪴</p>
-  <button class="bigbtn" id="keep">Keep playing</button>
-  <a class="bigbtn alt" href="index.html">Arcade</a>
-</div></div>
-
 <div id="album" class="hidden fade"><div class="box panel">
   <h2>📒 My Garden</h2>
   <div id="albumList"></div>
@@ -99,12 +92,13 @@
 <script>
 /* =========================================================
    Space Station Garden: Theo is the gardener astronaut. One plant
-   at a time grows on the space station, one stage per real day,
-   but only after that day's needs are met (water, light, tidy,
-   a song, plant food). The plant shows its needs as clues and
-   Captain Nova asks "What does it need today?". It never dies:
-   after days away it's just droopy and thirsty. Fully grown →
-   harvest → photo strip goes to the album → pick a new seed.
+   at a time grows on the space station. Each day it shows its
+   needs as clues (water, light, tidy, a song, plant food) and
+   Captain Nova asks "What does it need today?". Once they're met,
+   night falls straight away, the plant grows one stage, and the
+   next day starts: no waiting for a real day. It never dies.
+   Fully grown → a rocket carries it off into space → photo strip
+   goes to the album → pick a new seed.
    Saved in localStorage ('garden.state'). 2D canvas only.
    ========================================================= */
 
@@ -336,23 +330,23 @@ const TYPES = {
   bean:       { label: 'Bean', emoji: '🫘', seed: '🫘', names: ['Beanie', 'Sprout', 'Captain Leaf', 'Zoomy'],
                 h: 3.0, stemW: 0.09, leaves: 6, leafLen: 0.62, leafWid: 0.3, leafCol: '#43a047', stemCol: '#5cb85c', fruits: 3,
                 s5: 'Look! {N} has little flowers!', s6: '{N} has bean pods! Lots of beans!',
-                harvest: "Let's pick the beans! Tap the basket.", eat: 'Mmm! Astronauts can eat these beans!' },
+                bye: 'Bean pods for the astronauts up in space!' },
   sunflower:  { label: 'Sunflower', emoji: '🌻', seed: '🌰', names: ['Sunny', 'Goldie', 'Tall Tom', 'Star'],
                 h: 3.2, stemW: 0.14, leaves: 6, leafLen: 0.8, leafWid: 0.42, leafCol: '#3f9b3a', stemCol: '#58a845', fruits: 1,
                 s5: 'Look! A big bud at the very top!', s6: 'A giant yellow sunflower! And look, seeds in the middle!',
-                harvest: "Let's collect the sunflower seeds! Tap the basket.", eat: 'Sunflower seeds! Birds love them, and people do too.' },
+                bye: 'A big yellow sunflower, shining in space like the Sun!' },
   tomato:     { label: 'Tomato', emoji: '🍅', seed: '🌰', names: ['Tomtom', 'Rosie', 'Bouncy', 'Red Rocket'],
                 h: 2.3, stemW: 0.1, leaves: 7, leafLen: 0.55, leafWid: 0.32, leafCol: '#2e7d32', stemCol: '#4c9a3c', fruits: 4,
                 s5: 'Look! Little yellow flowers!', s6: 'Tomatoes! Red, round tomatoes!',
-                harvest: "Let's pick the tomatoes! Tap the basket.", eat: "Tomatoes for the astronauts' lunch! Yum!" },
+                bye: "Tomatoes for the astronauts' lunch, up in space!" },
   strawberry: { label: 'Strawberry', emoji: '🍓', seed: '🌰', names: ['Berry', 'Sweetie', 'Dotty', 'Ruby'],
                 h: 0.8, stemW: 0.06, leaves: 6, leafLen: 0.3, leafWid: 0.2, leafCol: '#388e3c', stemCol: '#6aa84f', fruits: 3,
                 s5: 'Look! Little white flowers!', s6: 'Strawberries! Red and sweet!',
-                harvest: "Let's pick the strawberries! Tap the basket.", eat: 'Sweet strawberries! Yum, yum!' },
+                bye: 'Sweet strawberries for the astronauts! Yum, yum!' },
   lettuce:    { label: 'Lettuce', emoji: '🥬', seed: '🌰', names: ['Crunchy', 'Leafy', 'Lulu', 'Munch'],
                 h: 0.6, stemW: 0.06, leaves: 10, leafLen: 0.5, leafWid: 0.3, leafCol: '#7cc242', stemCol: '#9ed36a', fruits: 1,
                 s5: '{N} is getting big and round! So many leaves!', s6: 'The lettuce is ready to pick!',
-                harvest: "Let's pick the lettuce! Tap the basket.", eat: 'Real astronauts grew lettuce on the space station, and ate it!' },
+                bye: 'Real astronauts grew lettuce in space, and ate it!' },
 };
 const STAGE_LINES = [
   '', 'Look! {N} has roots! Roots grow down into the soil and drink the water.',
@@ -578,13 +572,14 @@ const BEAT = 0.42;
 
 // ---------- saved garden ----------
 const KEY = 'garden.state';
-let dayOffset = +(localStorage.getItem('garden.dayOffset') || 0);   // testing only (__sg.nextDay)
-const today = () => new Date(Date.now() + dayOffset * 864e5).toLocaleDateString('sv-SE');
-const daysBetween = (a, b) => Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 864e5);
-const weekday = d => new Date(d + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short' });
-const fresh = () => ({ v: 1, plant: null, album: [], metDay: null, grewFor: null, needsDay: null, needs: [], done: [], lastVisit: null, reveal: null, missed: false, lastType: null });
+const fresh = () => ({ v: 2, plant: null, album: [], needs: [], done: [], lastType: null });
 let G;
 try { G = { ...fresh(), ...JSON.parse(localStorage.getItem(KEY) || 'null') }; } catch (e) { G = fresh(); }
+if (G.v !== 2) {   // a save from the real-day version: keep the plant and the album, renumber photos as Day 1, 2…
+  G = { ...fresh(), plant: G.plant, album: G.album || [], lastType: G.lastType || null };
+  for (const p of [G.plant, ...G.album]) if (p) { p.photos.forEach((ph, i) => { ph.day = i + 1; }); p.day = p.photos.length; }
+}
+localStorage.removeItem('garden.dayOffset');
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) {} };
 
 function pickNeeds() {
@@ -594,17 +589,10 @@ function pickNeeds() {
   if (n.length < 3 && Math.random() < 0.5) n.push(extra[1]);
   return n;
 }
-// a new day: grow one stage if yesterday's (or any earlier day's) needs were met, then pick today's needs
-function syncDay() {
-  const t = today();
-  if (G.plant && G.metDay && G.metDay < t && G.grewFor !== G.metDay && G.plant.stage < MAX) {
-    G.reveal = { from: G.plant.stage }; G.plant.stage++; G.grewFor = G.metDay;
-  }
-  if (G.needsDay !== t) {
-    G.missed = !!(G.lastVisit && daysBetween(G.lastVisit, t) >= 2);
-    G.needsDay = t; G.done = [];
-    G.needs = G.plant && G.plant.stage < MAX && G.metDay !== t ? pickNeeds() : [];
-  }
+// make sure a growing plant has a set of needs for the day
+function ensureNeeds() {
+  if (G.plant && G.plant.stage < MAX && !G.needs.length) { G.needs = pickNeeds(); G.done = []; }
+  if (!G.plant || G.plant.stage >= MAX) { G.needs = []; G.done = []; }
   save();
 }
 const N = () => (G.plant && G.plant.name) || 'our plant';
@@ -741,27 +729,22 @@ function pickChoice(i) {
 ParentCard.mount({
   container: $('topbar'),
   title: 'Space Station Garden',
-  goal: 'Care, responsibility, patience, and what living things need. The plant grows one stage per real day, after that day\'s needs are met. It never dies.',
-  say: ['"What does the plant need today?"', '"How do you know? Look at the leaves."', '"How is it changing?"', '"Let\'s see what happened while we were away!"'],
+  goal: 'Care, responsibility, and what living things need. Once the day\'s needs are met, night falls, the plant grows one stage, and a new day starts on its own. Fully grown, it flies off into space on a rocket. It never dies.',
+  say: ['"What does the plant need today?"', '"How do you know? Look at the leaves."', '"How is it changing?"', '"Let\'s see what happened in the night!"'],
   focus: 'The clues: droopy leaves and dry soil = thirsty, pale leaves = needs light, bits floating = tidy up, sad pot = wants a song, rumbling tummy = plant food. Then the change since last time (the photo strip on the right).',
-  keepGoing: ['He is the "gardener astronaut" in charge.', 'Sing the song together, loudly or in a whisper.', 'Compare the photos: "Look how small it was on Monday!"', 'Visits are short on purpose: a little every day.'],
+  keepGoing: ['He is the "gardener astronaut" in charge.', 'Sing the song together, loudly or in a whisper.', 'Compare the photos: "Look how small it was on Day 1!"', 'Count down together for the rocket: "Three, two, one, blast off!"'],
   offScreen: 'Water a real plant at home together: "Is there a plant that\'s thirsty too?"',
-  words: ['seed', 'soil', 'root', 'leaf', 'flower', 'water', 'light', 'grow', 'need', 'care', 'every day'],
+  words: ['seed', 'soil', 'root', 'leaf', 'flower', 'water', 'light', 'grow', 'need', 'care', 'every day', 'rocket'],
   onOpen: () => { S.paused = true; Speak.stop(); },
   onClose: () => { S.paused = false; resumeQ.splice(0).forEach(r => r()); },
 });
-(() => {   // parent-only extras inside the card: grow now, start again
+(() => {   // parent-only extra inside the card: start again
   const box = document.createElement('div'); box.className = 'pc-extra';
-  box.innerHTML = '<button id="pcGrow">🌱 Grow a stage now</button><button id="pcReset">🔄 Start the garden again</button>';
+  box.innerHTML = '<button id="pcReset">🔄 Start the garden again</button>';
   document.querySelector('.pc-card').insertBefore(box, document.querySelector('.pc-close'));
-  $('pcGrow').addEventListener('click', () => {
-    if (!G.plant || G.plant.stage >= MAX) return alert('There is no plant growing right now.');
-    G.reveal = { from: G.plant.stage }; G.plant.stage++; G.grewFor = G.metDay = null;
-    G.needsDay = null; syncDay(); location.reload();
-  });
   $('pcReset').addEventListener('click', () => {
     if (!confirm('Start the space garden again? The plant and the album will be cleared.')) return;
-    localStorage.removeItem(KEY); localStorage.removeItem('garden.dayOffset'); location.reload();
+    localStorage.removeItem(KEY); location.reload();
   });
 })();
 
@@ -798,10 +781,10 @@ $('albumClose').addEventListener('click', e => {
 function setScene() {
   const p = G.plant, r = remaining();
   S.typeDraw = p ? p.type : 'bean';
-  S.stageDraw = p ? (G.reveal ? G.reveal.from : p.stage) : 0;
-  S.soil = p ? 1 : 0; S.seedDrop = 1; S.picked = 0;
+  S.stageDraw = p ? p.stage : 0;
+  S.soil = p ? 1 : 0; S.seedDrop = 1; S.picked = 0; S.lift = 0; S.aboard = false;
   const thirsty = r.includes('water');
-  S.wet = thirsty ? 0 : 0.8; S.droop = thirsty ? (G.missed ? 1 : 0.6) : 0;
+  S.wet = thirsty ? 0 : 0.8; S.droop = thirsty ? 0.6 : 0;
   S.pale = r.includes('light') ? 1 : 0; S.lamp = S.lampT = r.includes('light') ? 0 : 1;
   S.crumbs = r.includes('tidy') ? makeCrumbs() : [];
 }
@@ -813,36 +796,44 @@ function begin() {
   if (S.mode !== 'ready') return;
   show('start', false); S.run++; S.mode = 'intro';
   const firstEver = !G.plant && !G.album.length;
-  G.lastVisit = today(); save();
   script(async run => {
     if (!G.plant) return planting(run, firstEver);
-    if (G.reveal) await reveal(run);
-    if (G.plant.stage >= MAX) return harvest(run);
-    if (G.metDay === today()) {
-      await line(run, `Hello again, gardener astronaut! ${N()} already has everything it needs today.`);
-      await line(run, `It will grow while we sleep. Let's see it tomorrow!`);
-      return freePlay();
-    }
-    if (G.missed && !S.revealedNow) await line(run, `${N()} says: I missed you! I'm so thirsty!`);
-    else if (!S.revealedNow) await line(run, pick([`Hello, gardener astronaut! ${N()} is happy to see you.`, `Good to see you, gardener astronaut! Let's look after ${N()}.`]));
-    await line(run, `What does ${N()} need today? Look closely!`);
-    S.mode = 'care'; S.idle = 0; S.hints = 0; showTools();
+    if (G.plant.stage >= MAX) return launch(run);
+    if (!remaining().length) return nightFalls(run);   // left during the night: carry on into the morning
+    await line(run, pick([`Hello, gardener astronaut! ${N()} is happy to see you.`, `Good to see you, gardener astronaut! Let's look after ${N()}.`]));
+    await askNeeds(run);
   });
 }
+async function askNeeds(run) {
+  await line(run, `What does ${N()} need today? Look closely!`);
+  S.mode = 'care'; S.idle = 0; S.hints = 0; showTools();
+}
 
-async function reveal(run) {
-  S.revealing = true; S.nightT = 0.55; S.night = 0.55;
-  await line(run, pick(['Good morning, gardener astronaut!', 'Hello again, gardener astronaut!']) + " Let's see what happened while we were away!");
+// the day is done: night falls, the plant grows a stage, and the next day starts by itself
+async function nightFalls(run) {
+  S.mode = 'ending'; show('tools', false);
+  const p = G.plant, last = p.photos[p.photos.length - 1];
+  if (!last || last.stage !== p.stage) {
+    p.photos.push({ stage: p.stage, day: p.day }); save();
+    S.flash = 1; SFX.click();
+    await line(run, `Click! A photo of ${N()} for our album.`);
+  }
+  S.nightT = 0.6;
+  await line(run, `Goodnight, ${N()}! Plants grow while we sleep.`);
+  await pause(run, 1.5);
+  const from = p.stage;
+  p.stage++; p.day++; G.needs = []; G.done = []; ensureNeeds();   // saved before the show, so a reload can't lose it
+  await line(run, pick(['Good morning, gardener astronaut!', 'Wake up, gardener astronaut! It\'s a new day!']) + " Let's see what happened in the night!");
   S.nightT = 0; SFX.lamp(); await pause(run, 0.8);
-  const from = G.reveal.from, to = G.plant.stage;
   SFX.grow();
-  await tween(3, k => { S.stageDraw = lerp(from, to, ease(k)); if (Math.random() < 0.3) sparkles(PX, SY - U * 1.2, 1, 2); });
+  await tween(3, k => { S.stageDraw = lerp(from, p.stage, ease(k)); if (Math.random() < 0.3) sparkles(PX, SY - U * 1.2, 1, 2); });
   S.faceOverride = 'wow'; S.faceTimer = 2.5;
   sparkles(PX, SY - U * 1.5, 20, 2);
-  const T = TYPES[G.plant.type];
-  await line(run, fill(to === 5 ? T.s5 : to === 6 ? T.s6 : STAGE_LINES[to]));
-  G.reveal = null; save(); S.revealing = false; S.revealedNow = true;
-  if (G.missed) await line(run, `${N()} missed you! It's a bit thirsty.`);
+  const T = TYPES[p.type];
+  await line(run, fill(p.stage === 5 ? T.s5 : p.stage === 6 ? T.s6 : STAGE_LINES[p.stage]));
+  if (p.stage >= MAX) return launch(run);
+  setScene();
+  await askNeeds(run);
 }
 
 async function planting(run, firstEver) {
@@ -871,57 +862,57 @@ async function planting(run, firstEver) {
   const names = T.names;
   await line(run, `What should we call our ${T.label.toLowerCase()}? ${names.slice(0, 3).join(', ')}, or ${names[3]}?`);
   const name = await choose(run, names.map((n, i) => ({ icon: ['⭐', '🚀', '🌙', '🪐'][i], label: n, val: n })));
-  G.plant = { type, name, stage: 0, photos: [{ stage: 0, day: today() }], planted: today() };
-  G.metDay = today(); G.needsDay = today(); G.needs = []; G.done = []; G.reveal = null; save();
+  G.plant = { type, name, stage: 0, day: 1, photos: [{ stage: 0, day: 1 }] };
+  G.needs = ['water']; G.done = ['water']; save();   // planting day: the watering was today's care
   S.faceOverride = 'wow'; S.faceTimer = 2; hearts(PX, SY + U, 6); SFX.chime();
   await line(run, `Hello, ${name}!`);
-  await line(run, `Plants grow while we sleep. Let's come back tomorrow and see what happened!`);
-  await goodnight(run);
+  await nightFalls(run);
 }
 
-async function harvest(run) {
-  S.mode = 'ceremony';
-  const T = TYPES[G.plant.type], ph = G.plant.photos;
-  if (ph[ph.length - 1].stage !== G.plant.stage) {   // the fully grown photo, before we pick
-    ph.push({ stage: G.plant.stage, day: today() }); save(); S.flash = 1; SFX.click();
+// fully grown: a rocket lands next to the pot, the plant hops aboard, and off it goes into space
+async function launch(run) {
+  S.mode = 'ceremony'; show('tools', false);
+  const p = G.plant, T = TYPES[p.type], ph = p.photos;
+  if (ph[ph.length - 1].stage !== p.stage) {   // the fully grown photo, before it goes
+    ph.push({ stage: p.stage, day: p.day }); save(); S.flash = 1; SFX.click();
     await line(run, `Click! A photo of ${N()}, all grown up.`);
   }
-  await line(run, T.harvest);
-  for (let i = 0; i < T.fruits; i++) {
-    await bigButton(run, '🧺', 'Pick');
-    const f = S.fruitPts[0] || { x: 0, y: -U };
-    const from = { x: PX + f.x, y: SY + f.y };
-    S.flying = { x: from.x, y: from.y, kind: f.kind };
-    S.picked++; SFX.pop();
-    await tween(0.7, k => { S.flying.x = lerp(from.x, NX + RN * 0.9, k); S.flying.y = lerp(from.y, NY + RN * 0.9, k) - Math.sin(k * Math.PI) * U; });
-    S.flying = null; S.basket = (S.basket || 0) + 1; sparkles(NX + RN, NY + RN, 6);
-    if (T.fruits > 1) await line(run, ['One!', 'Two!', 'Three!', 'Four!'][i] + (i === T.fruits - 1 ? ' All done!' : ''));
-  }
-  await line(run, T.eat);
-  G.album.push({ type: G.plant.type, name: G.plant.name, photos: G.plant.photos, done: today() });
-  G.lastType = G.plant.type; const old = N();
-  G.plant = null; G.metDay = null; G.needs = []; G.done = []; save();
+  await line(run, `${N()} is all grown up! Now ${N()} is going on a big trip, up into space!`);
+  // it lands on the floor between Captain Nova and the pot
+  const ru = clamp(Math.min(U * 0.7, (PX - 1.25 * U - (NX + RN * 1.6)) / 1.8), U * 0.4, U * 0.7);
+  const rx = (NX + RN * 1.6 + PX - 1.25 * U) / 2, landY = H - 120 - 1.12 * ru;
+  S.rocket = { x: rx, y: -2 * ru, u: ru, flame: 1 };
+  SFX.rumble();
+  await tween(2.4, k => { S.rocket.y = lerp(-2 * ru, landY, ease(k)); });
+  S.rocket.flame = 0; sparkles(rx, H - 120, 10, 0.6);
+  await line(run, 'Here comes the rocket! It landed right next to us!');
+  await bigButton(run, '🚀', 'All aboard');
+  SFX.giggle();
+  await tween(1.8, k => { S.lift = ease(k); if (Math.random() < 0.4) sparkles(lerp(PX, rx, k), lerp(SY - U, landY, k) - Math.sin(k * Math.PI) * 1.5 * U, 1, 0.3); });
+  S.aboard = true; SFX.chime();
+  await line(run, `${N()} is in the rocket! Look, in the window!`);
+  await line(run, 'Ready? Count with me!');
+  await bigButton(run, '🔥', 'Blast off');
+  for (const [i, n] of ['Three!', 'Two!', 'One!'].entries()) { tone(440, 0.25, { type: 'triangle', vol: 0.1 }); S.rocket.flame = 0.55 + 0.2 * i; await line(run, n, 1); }
+  S.rocket.flame = 1.2; SFX.rumble(); noise(2.5, { f: 300, to: 1200, q: 0.8, vol: 0.18 });
+  const y0 = S.rocket.y;
+  const up = tween(2.6, k => {
+    S.rocket.y = y0 - k * k * (y0 + 3 * ru);
+    if (Math.random() < 0.6) S.parts.push({ k: 'puff', x: S.rocket.x + rand(-0.3, 0.3) * ru, y: S.rocket.y + 1.1 * ru, vx: rand(-40, 40), vy: rand(20, 80), life: 1.4, max: 1.4, s: rand(8, 16), col: pick(['#fff3b0', '#ffd23f', '#ff9f1c', '#e8ecf6']) });
+  });
+  await line(run, 'Blast off!');
+  await up;
+  S.rocket = null; sparkles(PX, 160, 24, 2); SFX.chime();
+  await line(run, `Bye bye, ${N()}! ${T.bye}`);
+  G.album.push({ type: p.type, name: p.name, photos: ph });
+  G.lastType = p.type; const old = N();
+  G.plant = null; G.needs = []; G.done = []; save();
   await line(run, `Our photos of ${old} are in the garden album now. And we have new seeds!`);
-  S.basket = 0;
-  await tween(1, k => { S.soil = 1 - k; S.stageDraw = 6 * (1 - k); });
+  await tween(1, k => { S.soil = 1 - k; });
+  S.lift = 0; S.aboard = false;
   return planting(run, false);
 }
 
-async function goodnight(run) {
-  S.mode = 'ending';
-  const p = G.plant, last = p.photos[p.photos.length - 1];
-  if (!last || last.stage !== p.stage) {
-    p.photos.push({ stage: p.stage, day: today() }); save();
-    S.flash = 1; SFX.click();
-    await line(run, `Click! A photo of ${N()} for our album.`);
-  }
-  S.nightT = 0.6;
-  await line(run, `Goodnight, ${N()}!`);
-  $('doneTitle').textContent = `Goodnight, ${N()}! 🌙`;
-  show('done', true);
-  await line(run, "Is there a plant at home that's thirsty too? Let's go and give it a drink!");
-}
-function freePlay() { S.mode = 'free'; showTools(); }
 
 // ---------- care tools ----------
 const CLUES = {
@@ -934,7 +925,6 @@ const CLUES = {
 function useTool(k) {
   if (S.busy || S.paused || !['care', 'free', 'ending'].includes(S.mode)) return;
   S.busy = true; S.idle = 0; $('tools').classList.add('busy'); SFX.pop();
-  if (S.mode === 'ending') { show('done', false); S.nightT = 0; S.mode = 'free'; }
   script(async run => {
     const care = S.mode === 'care', needed = care && remaining().includes(k);
     await JOBS[k](run, needed);
@@ -949,10 +939,9 @@ function useTool(k) {
 }
 async function finishCare(run) {
   S.mode = 'ending'; show('tools', false);
-  G.metDay = today(); save();
   SFX.chime(); hearts(PX, SY - U, 8);
   await line(run, `You did it! ${N()} has everything it needs today.`);
-  await goodnight(run);
+  await nightFalls(run);
 }
 
 async function pourWater(run) {
@@ -1052,7 +1041,6 @@ canvas.addEventListener('pointerdown', e => {
   if (Math.abs(e.clientX - PX) < 1.4 * U && e.clientY > SY - 3.2 * U && e.clientY < SY + 2 * U && S.wiggle <= 0) { S.wiggle = 0.7; SFX.giggle(); }
 });
 $('go').addEventListener('click', e => { e.stopPropagation(); begin(); });
-$('keep').addEventListener('click', e => { e.stopPropagation(); show('done', false); S.nightT = 0; S.mode = 'free'; showTools(); });
 addEventListener('keydown', e => {
   if (ParentCard.isOpen() || !$('album').classList.contains('hidden')) return;
   const box = chooseResolve ? $('choices') : $('tools'), btns = [...box.children];
@@ -1137,14 +1125,8 @@ function render() {
   g.fillStyle = S.lamp > 0.05 ? `rgb(${Math.round(lerp(90, 255, S.lamp))},${Math.round(lerp(90, 140, S.lamp))},${Math.round(lerp(110, 255, S.lamp))})` : '#5a5f7a';
   g.beginPath(); g.roundRect(LX - 0.45 * U, LY + 0.05 * U, 0.9 * U, 0.14 * U, 0.07 * U); g.fill();
 
-  // Captain Nova, with the harvest basket when there is one
-  drawChar(g, NOVA, NX, NY + Math.sin(t * 1.2) * U * 0.05, RN, S.nova, t, { rot: Math.sin(t * 0.8) * 0.04, look: { x: 1, y: 0.4 }, blink: S.blink > 0 ? 1 : 0, wave: S.mode === 'ready' });
-  if (S.basket || S.mode === 'ceremony' && G.plant && G.plant.stage >= MAX) {
-    const bx = NX + RN * 1.0, by = NY + RN * 1.15;
-    g.fillStyle = '#c98b4f'; g.beginPath(); g.roundRect(bx - 0.5 * U, by, U, 0.5 * U, 0.12 * U); g.fill();
-    g.strokeStyle = '#7a5230'; g.lineWidth = 4; g.beginPath(); g.arc(bx, by + 0.05 * U, 0.42 * U, Math.PI, 0); g.stroke();
-    for (let i = 0; i < (S.basket || 0); i++) { g.fillStyle = TYPES[S.typeDraw].fruits > 1 ? (S.typeDraw === 'bean' ? '#6fbf3a' : '#e53935') : '#8bc34a'; g.beginPath(); g.arc(bx - 0.3 * U + i * 0.2 * U, by + 0.05 * U, 0.12 * U, 0, Math.PI * 2); g.fill(); }
-  }
+  // Captain Nova
+  drawChar(g, NOVA, NX, NY + Math.sin(t * 1.2) * U * 0.05, RN, S.nova, t, { rot: Math.sin(t * 0.8) * 0.04, look: { x: 1, y: S.rocket ? -0.3 : 0.4 }, blink: S.blink > 0 ? 1 : 0, wave: S.mode === 'ready' || !!S.rocket });
 
   // the pot and the plant
   g.save(); g.translate(PX, SY);
@@ -1153,9 +1135,15 @@ function render() {
     if (S.seedDrop < 1) {   // planting: the seed drops into the soil
       g.fillStyle = S.typeDraw === 'bean' ? '#e9d3b1' : '#8a6a4a';
       g.beginPath(); g.ellipse(0, lerp(-2.2 * U, 0.25 * U, S.seedDrop), U * 0.17, U * 0.11, 0.2, 0, Math.PI * 2); g.fill();
-    } else if (S.soil > 0.5 && (G.plant || S.mode === 'ceremony')) {
+    } else if (S.soil > 0.5 && (G.plant || S.mode === 'ceremony') && !S.aboard) {
       const wig = S.wiggle > 0 ? Math.sin(S.wiggle * 25) * 3 * S.wiggle : 0;
+      g.save();
+      if (S.lift > 0 && S.rocket) {   // hops out of the pot in an arc and shrinks into the rocket's window
+        const r = S.rocket, sc = lerp(1, 0.1 * r.u / (U * 0.7), S.lift), h = TYPES[S.typeDraw].h * U * sc;
+        g.translate(lerp(0, r.x - PX, S.lift), lerp(0, r.y - 0.25 * r.u + h * 0.5 - SY, S.lift) - Math.sin(S.lift * Math.PI) * 1.5 * U); g.scale(sc, sc);
+      }
       S.fruitPts = drawPlant(g, S.typeDraw, S.stageDraw, U, { t: t + (S.singing ? t * 1.5 : 0), droop: S.droop, pale: S.pale, lean: S.lean, wiggle: wig + (S.singing ? Math.sin(t * 4) * 1.2 : 0), picked: S.picked });
+      g.restore();
     }
   }
   drawPotFront(g, U, S.potFace, t, { x: S.crumbs.length && S.mode === 'care' ? Math.sin(t * 0.7) : 0, y: -0.3 }, S.blink > 0 ? 1 : 0);
@@ -1193,12 +1181,7 @@ function render() {
     star(g, 0, -0.02 * U, 0.1 * U, '#fff');
     g.restore();
   }
-  // a fruit flying to the basket
-  if (S.flying) {
-    const f = S.flying;
-    g.fillStyle = f.kind === 'pod' ? '#6fbf3a' : f.kind === 'tomato' || f.kind === 'strawberry' ? '#e53935' : f.kind === 'seeds' ? '#6b3f1f' : '#8bc34a';
-    g.beginPath(); g.arc(f.x, f.y, 0.18 * U, 0, Math.PI * 2); g.fill();
-  }
+  if (S.rocket) drawRocket(g, S.rocket, t);
   // bubbles from too much water
   for (const b of S.bubbles) {
     g.globalAlpha = Math.min(1, b.life / 2);
@@ -1224,6 +1207,40 @@ function render() {
   }
   if (S.flash > 0) { g.fillStyle = `rgba(255,255,255,${S.flash * 0.8})`; g.fillRect(0, 0, W, H); }
 }
+// a friendly rocket: red nose and fins, a round window (with the plant once it's aboard), flame below
+function drawRocket(g, r, t) {
+  const u = r.u;
+  g.save(); g.translate(r.x + Math.sin(t * 9) * (r.flame > 1 ? 2 : 0.6), r.y);
+  if (r.flame > 0) {
+    const fl = r.flame * (0.85 + 0.15 * Math.sin(t * 40));
+    g.fillStyle = '#ff9f1c'; g.beginPath(); g.moveTo(-0.32 * u, 1.0 * u); g.quadraticCurveTo(0, (1.0 + 1.6 * fl) * u, 0.32 * u, 1.0 * u); g.fill();
+    g.fillStyle = '#fff3b0'; g.beginPath(); g.moveTo(-0.16 * u, 1.0 * u); g.quadraticCurveTo(0, (1.0 + 0.9 * fl) * u, 0.16 * u, 1.0 * u); g.fill();
+  }
+  g.fillStyle = '#ff4f6d';
+  for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 0.42 * u, 0.2 * u); g.lineTo(s * 0.85 * u, 1.05 * u); g.lineTo(s * 0.42 * u, 0.9 * u); g.closePath(); g.fill(); }
+  const body = new Path2D();
+  body.moveTo(0, -1.5 * u); body.bezierCurveTo(0.62 * u, -1.0 * u, 0.56 * u, 0.5 * u, 0.44 * u, 1.0 * u);
+  body.lineTo(-0.44 * u, 1.0 * u); body.bezierCurveTo(-0.56 * u, 0.5 * u, -0.62 * u, -1.0 * u, 0, -1.5 * u);
+  g.fillStyle = '#f4f6fb'; g.fill(body);
+  g.save(); g.clip(body);
+  g.fillStyle = '#ff4f6d'; g.fillRect(-u, -2 * u, 2 * u, 1.1 * u);
+  g.fillStyle = '#4cc3ff'; g.fillRect(-u, 0.55 * u, 2 * u, 0.14 * u);
+  g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(0.18 * u, -2 * u, u, 4 * u);
+  g.restore();
+  g.fillStyle = '#5a5f7a'; g.beginPath(); g.roundRect(-0.3 * u, 0.98 * u, 0.6 * u, 0.14 * u, 0.05 * u); g.fill();
+  const wy = -0.25 * u, wr = 0.3 * u;
+  g.fillStyle = '#8f9bc9'; g.beginPath(); g.arc(0, wy, wr + 0.06 * u, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#1d2a62'; g.beginPath(); g.arc(0, wy, wr, 0, Math.PI * 2); g.fill();
+  if (S.aboard) {
+    g.save(); g.beginPath(); g.arc(0, wy, wr, 0, Math.PI * 2); g.clip();
+    const pu = r.u / 7; g.translate(0, wy + TYPES[S.typeDraw].h * pu * 0.5);
+    drawPlant(g, S.typeDraw, S.stageDraw, pu, { t });
+    g.restore();
+  }
+  g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.arc(-0.1 * u, wy - 0.1 * u, 0.08 * u, 0, Math.PI * 2); g.fill();
+  g.restore();
+}
+
 // the photo strip: one small picture per day the plant changed
 const stripCache = new Map();
 function drawStrip(g) {
@@ -1237,7 +1254,7 @@ function drawStrip(g) {
     g.fillStyle = '#fffdf7'; g.beginPath(); g.roundRect(x - 4, y - 4, tw + 8, th + 22, 8); g.fill();
     g.fillStyle = '#1d2a62'; g.fillRect(x, y, tw, th);
     g.drawImage(stripCache.get(key), x, y, tw, th);
-    g.fillStyle = '#262a3a'; g.fillText(weekday(ph.day), x + tw / 2, y + th + 14);
+    g.fillStyle = '#262a3a'; g.fillText(`Day ${ph.day}`, x + tw / 2, y + th + 14);
     y += th + 30;
   }
   g.textAlign = 'left';
@@ -1252,18 +1269,17 @@ function frame(now) {
   render();
 }
 
-// testing helpers: __sg.step(3) advances 3 s; __sg.fast(true) skips speech waits; __sg.nextDay() moves the clock on a day
+// testing helpers: __sg.step(3) advances 3 s; __sg.fast(true) skips speech waits
 window.__sg.step = secs => { for (let t = 0; t < secs; t += 1 / 30) update(1 / 30); render(); return S.mode; };
 window.__sg.fast = on => { fast = on; if (on) Speak.stop(); };
 window.__sg.begin = begin;
 window.__sg.tool = useTool;
 window.__sg.choose = i => pickChoice(i);
 window.__sg.press = () => { const b = $('tools').querySelector('.tool'); if (b) b.click(); };
-window.__sg.nextDay = () => { dayOffset++; localStorage.setItem('garden.dayOffset', dayOffset); };
 window.__sg.state = () => ({ mode: S.mode, busy: S.busy, choosing: !!chooseResolve, needs: G.needs, done: G.done, stage: G.plant && G.plant.stage, plant: G.plant && G.plant.type, bubble: $('bubble').textContent, album: G.album.length });
 
 resize();
-syncDay();
+ensureNeeds();
 setScene();
 $('go').textContent = G.plant ? `Visit ${G.plant.name} 🌱` : 'Start a space garden 🌱';
 requestAnimationFrame(frame);
