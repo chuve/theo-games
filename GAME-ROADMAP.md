@@ -70,7 +70,7 @@ Off-list request: **Little Spooky** (`little-spooky.html`, December 2026), a fee
 - **C. Gravity Drop**: drop a feather, a ball and a hammer on Earth, then on the Moon. Predict first, then watch. *How the World Works.*
 - **D. Day & Night**: spin the Earth and see the sun rise and set over home in Stockholm and over another child's house far away. *Where We Are in Place and Time.*
 - **E. Astronaut's Day**: a day on the space station. Put on the suit, eat floating food, exercise, sleep strapped in, tidy up so things don't float away. Sequencing and routines. *How We Organise Ourselves / Who We Are.*
-- **F. Space Station Garden** ✅ *built*: grow a plant on the space station with water, light and patience. Progress persists between sessions. *Sharing the Planet.* (A space version of Grow a Garden.)
+- **F. Space Station Garden** ✅ *built*: grow a plant on the space station with water, light and care. Once the day's needs are met, night falls and the next day starts on its own (no waiting for a real day). Fully grown, the plant flies off into space on a rocket. Progress persists between sessions. *Sharing the Planet.* (A space version of Grow a Garden.)
 - **G. Star Pictures**: join stars to make your own constellation, name it, and hear a short story about it. *How We Express Ourselves.*
 - **H. Space Junk Clean-up**: steer a small ship to collect junk around Earth and sort it for recycling. *Sharing the Planet.*
 - **I. Mission Control**: a two-player game for parent and Theo. One does the countdown and checklist ("Fuel? Check!"), the other flies, then they swap. Teaches turn-taking and teamwork. *Social / How We Organise Ourselves.*
