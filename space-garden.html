@@ -66,6 +66,16 @@
   .arow{display:flex;align-items:center;gap:10px;margin:10px 0;padding:8px 12px;border-radius:16px;background:rgba(255,255,255,.07)}
   .arow .who{width:130px;text-align:left;font-size:20px;font-weight:600}
   .arow canvas{width:70px;height:95px;border-radius:10px;background:#1d2a62}
+  /* the week bar: today's chip opens out to its full name; tap any day to hear it */
+  #cal{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:12;display:flex;align-items:center;gap:10px;transition:opacity .4s}
+  #calDay{font:700 16px 'Fredoka',sans-serif;padding:6px 10px;border-radius:12px;background:rgba(20,24,48,.72);border:1px solid rgba(255,255,255,.3);white-space:nowrap}
+  #calDays{display:flex;gap:5px;align-items:center}
+  .wd{height:36px;min-width:36px;padding:0 4px;box-sizing:border-box;border-radius:11px;border:2px solid rgba(255,255,255,.55);color:#1d2340;cursor:pointer;
+    font:700 15px 'Fredoka',sans-serif;display:flex;align-items:center;justify-content:center;opacity:.55;transition:all .5s cubic-bezier(.3,1.6,.5,1)}
+  .wd.today{opacity:1;padding:0 12px;height:44px;font-size:19px;border:3px solid #fff;box-shadow:0 0 14px rgba(255,255,255,.75)}
+  .wd.hop{animation:hop .6s ease}
+  @keyframes hop{0%,100%{translate:0 0}40%{translate:0 -12px}}
+  @media (max-width:980px){#cal{top:74px} #bubble{top:128px} .wd{min-width:30px;height:32px;font-size:13px} .wd.today{font-size:16px;height:38px;padding:0 8px}}
   .pc-extra{margin-top:14px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
   .pc-extra button{font:600 14px system-ui,sans-serif;padding:8px 14px;border-radius:999px;border:1px solid #c9c3b3;background:#f3efe4;color:#262a3a;cursor:pointer}
 </style>
@@ -77,6 +87,7 @@
 
 <div id="title">SPACE GARDEN<small>WATER · LIGHT · CARE</small></div>
 <div id="topbar"><button id="albumBtn">📒 MY GARDEN</button><a id="back" href="index.html">← ARCADE</a></div>
+<div id="cal" class="hidden"><div id="calDay"></div><div id="calDays"></div></div>
 <div id="bubble" class="panel"></div>
 <div id="tools" class="hidden"></div>
 <div id="choices" class="hidden"></div>
@@ -559,6 +570,7 @@ const SFX = {
   shake: () => [0, 0.12, 0.24].forEach(at => setTimeout(() => noise(0.1, { f: 4000, vol: 0.12 }), at * 1000)),
   rumble: () => tone(70, 0.6, { type: 'triangle', vol: 0.15, to: 50 }),
   lamp: () => { tone(880, 0.08, { type: 'square', vol: 0.04 }); tone(220, 0.8, { vol: 0.04, at: 0.05 }); },
+  lull: () => [523, 440, 392, 330, 392].forEach((f, i) => tone(f, 0.7, { at: i * 0.38, vol: 0.05, type: 'triangle' })),
   giggle: () => [880, 990, 880, 1046].forEach((f, i) => tone(f, 0.08, { at: i * 0.07, vol: 0.06, type: 'triangle' })),
 };
 // the sing-along: our own little tune, one lyric line per phrase
@@ -570,15 +582,24 @@ const SONG = [
 ];
 const BEAT = 0.42;
 
+// ---------- the week ----------
+const WD = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const WD_SHORT = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+const WD_COL = ['#ff6b6b', '#ffa94d', '#ffd43b', '#69db7c', '#4dabf7', '#b197fc', '#f783ac'];
+const WD_ICON = ['🟥', '🟧', '🟨', '🟩', '🟦', '🟪', '☀️'];
+const realWeekday = () => (new Date().getDay() + 6) % 7;   // 0 = Monday
+
 // ---------- saved garden ----------
 const KEY = 'garden.state';
-const fresh = () => ({ v: 2, plant: null, album: [], needs: [], done: [], lastType: null });
+const fresh = () => ({ v: 2, plant: null, album: [], needs: [], done: [], lastType: null, wd: realWeekday() });
 let G;
 try { G = { ...fresh(), ...JSON.parse(localStorage.getItem(KEY) || 'null') }; } catch (e) { G = fresh(); }
 if (G.v !== 2) {   // a save from the real-day version: keep the plant and the album, renumber photos as Day 1, 2…
   G = { ...fresh(), plant: G.plant, album: G.album || [], lastType: G.lastType || null };
   for (const p of [G.plant, ...G.album]) if (p) { p.photos.forEach((ph, i) => { ph.day = i + 1; }); p.day = p.photos.length; }
 }
+if (!(G.wd >= 0 && G.wd < 7)) G.wd = realWeekday();   // the garden's own week starts on the real weekday, then moves a day each night
+if (G.plant) for (const ph of G.plant.photos) if (ph.wd == null) ph.wd = ((G.wd - (G.plant.day - ph.day)) % 7 + 7) % 7;
 localStorage.removeItem('garden.dayOffset');
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) {} };
 
@@ -596,13 +617,14 @@ function ensureNeeds() {
   save();
 }
 const N = () => (G.plant && G.plant.name) || 'our plant';
+const TODAY = () => WD[G.wd], TOMORROW = () => WD[(G.wd + 1) % 7], YESTERDAY = () => WD[(G.wd + 6) % 7];
 const fill = s => s.replace(/\{N\}/g, N());
 const remaining = () => G.needs.filter(k => !G.done.includes(k));
 
 // ---------- game state (not saved) ----------
 const S = {
   mode: 'ready', run: 0, paused: false, time: 0, busy: false, idle: 0, hints: 0,
-  stageDraw: 0, soil: 1, wet: 1, droop: 0, pale: 0, lamp: 1, lampT: 1, lean: 0, night: 0, nightT: 0,
+  stageDraw: 0, soil: 1, wet: 1, droop: 0, pale: 0, lamp: 1, lampT: 1, lean: 0, night: 0, tod: 0, warm: 0, flight: null, fade: 0,
   crumbs: [], drone: null, can: null, shaker: null, flash: 0, wiggle: 0, singing: 0,
   potFace: { ...EX.happy }, faceOverride: null, faceTimer: 0, blink: 0, blinkIn: 3,
   nova: { ...EX.happy }, novaArms: 0, parts: [], bubbles: [], fruitPts: [], picked: 0, typeDraw: 'bean', seedDrop: 1,
@@ -730,11 +752,11 @@ ParentCard.mount({
   container: $('topbar'),
   title: 'Space Station Garden',
   goal: 'Care, responsibility, and what living things need. Once the day\'s needs are met, night falls, the plant grows one stage, and a new day starts on its own. Fully grown, it flies off into space on a rocket. It never dies.',
-  say: ['"What does the plant need today?"', '"How do you know? Look at the leaves."', '"How is it changing?"', '"Let\'s see what happened in the night!"'],
+  say: ['"What does the plant need today?"', '"How do you know? Look at the leaves."', '"How is it changing?"', '"Let\'s see what happened in the night!"', '"What day is it today? What day comes next?"'],
   focus: 'The clues: droopy leaves and dry soil = thirsty, pale leaves = needs light, bits floating = tidy up, sad pot = wants a song, rumbling tummy = plant food. Then the change since last time (the photo strip on the right).',
-  keepGoing: ['He is the "gardener astronaut" in charge.', 'Sing the song together, loudly or in a whisper.', 'Compare the photos: "Look how small it was on Day 1!"', 'Count down together for the rocket: "Three, two, one, blast off!"'],
+  keepGoing: ['He is the "gardener astronaut" in charge.', 'Sing the song together, loudly or in a whisper.', 'Compare the photos: "Look how small it was on Day 1!"', 'Count down together for the rocket: "Three, two, one, blast off!"', 'The week bar at the top: tap a day to hear its name. Say the days in order together.'],
   offScreen: 'Water a real plant at home together: "Is there a plant that\'s thirsty too?"',
-  words: ['seed', 'soil', 'root', 'leaf', 'flower', 'water', 'light', 'grow', 'need', 'care', 'every day', 'rocket'],
+  words: ['seed', 'soil', 'root', 'leaf', 'flower', 'water', 'light', 'grow', 'need', 'care', 'every day', 'rocket', 'Monday … Sunday', 'yesterday', 'today', 'tomorrow', 'sunset', 'sunrise'],
   onOpen: () => { S.paused = true; Speak.stop(); },
   onClose: () => { S.paused = false; resumeQ.splice(0).forEach(r => r()); },
 });
@@ -777,6 +799,28 @@ $('albumClose').addEventListener('click', e => {
   if (S.albumPaused) { S.albumPaused = false; S.paused = false; resumeQ.splice(0).forEach(r => r()); }
 });
 
+// ---------- the week bar ----------
+function renderCal(hop) {
+  const box = $('calDays');
+  if (!box.children.length) WD.forEach((d, i) => {
+    const b = document.createElement('div'); b.className = 'wd'; b.style.background = WD_COL[i];
+    b.addEventListener('click', e => {   // tap a day to hear its name
+      e.stopPropagation();
+      if (S.mode !== 'care' || S.busy || S.paused) return;
+      const text = i === G.wd ? `Today is ${WD[i]}!` : i === (G.wd + 1) % 7 ? `${WD[i]}! That's tomorrow.` : i === (G.wd + 6) % 7 ? `${WD[i]}! That was yesterday.` : `${WD[i]}!`;
+      SFX.pop(); bubble(text, 2.5); if (!fast) Speak.speak(text);
+    });
+    box.appendChild(b);
+  });
+  [...box.children].forEach((b, i) => {
+    const today = i === G.wd;
+    b.classList.toggle('today', today); b.textContent = today ? WD[i] : WD_SHORT[i];
+    if (today && hop) { b.classList.remove('hop'); void b.offsetWidth; b.classList.add('hop'); }
+  });
+  $('calDay').textContent = G.plant ? `Day ${G.plant.day}` : 'Garden';
+  show('cal', true);
+}
+
 // ---------- the visit ----------
 function setScene() {
   const p = G.plant, r = remaining();
@@ -801,6 +845,7 @@ function begin() {
     if (G.plant.stage >= MAX) return launch(run);
     if (!remaining().length) return nightFalls(run);   // left during the night: carry on into the morning
     await line(run, pick([`Hello, gardener astronaut! ${N()} is happy to see you.`, `Good to see you, gardener astronaut! Let's look after ${N()}.`]));
+    await line(run, `Today is ${TODAY()}. It's day ${G.plant.day} for ${N()}.`);
     await askNeeds(run);
   });
 }
@@ -814,17 +859,26 @@ async function nightFalls(run) {
   S.mode = 'ending'; show('tools', false);
   const p = G.plant, last = p.photos[p.photos.length - 1];
   if (!last || last.stage !== p.stage) {
-    p.photos.push({ stage: p.stage, day: p.day }); save();
+    p.photos.push({ stage: p.stage, day: p.day, wd: G.wd }); save();
     S.flash = 1; SFX.click();
     await line(run, `Click! A photo of ${N()} for our album.`);
   }
-  S.nightT = 0.6;
-  await line(run, `Goodnight, ${N()}! Plants grow while we sleep.`);
-  await pause(run, 1.5);
+  // sunset: the Sun slips behind the Earth, the room goes warm, then dark blue; the lamp turns off
+  S.lampT = 0;
+  const dusk = tween(fast ? 0.6 : 5, k => { S.tod = lerp(0, 0.5, k); });
+  await line(run, `The Sun is going behind the Earth. Goodnight, ${N()}! Tomorrow is ${TOMORROW()}.`);
+  await dusk; SFX.lull();
+  await pause(run, 2);
   const from = p.stage;
-  p.stage++; p.day++; G.needs = []; G.done = []; ensureNeeds();   // saved before the show, so a reload can't lose it
-  await line(run, pick(['Good morning, gardener astronaut!', 'Wake up, gardener astronaut! It\'s a new day!']) + " Let's see what happened in the night!");
-  S.nightT = 0; SFX.lamp(); await pause(run, 0.8);
+  p.stage++; p.day++; G.wd = (G.wd + 1) % 7; G.needs = []; G.done = []; ensureNeeds();   // saved before the show, so a reload can't lose it
+  // sunrise: pink sky at the Earth's edge, the Sun peeks out, the room gets light again
+  const dawn = tween(fast ? 0.6 : 4.5, k => { S.tod = lerp(0.5, 1, k); });
+  await line(run, pick(['Look! The Sun is coming up again.', 'Here comes the Sun, peeking over the Earth!']));
+  await dawn; S.tod = 0; S.lampT = 1; SFX.lamp();
+  await line(run, `Good morning, gardener astronaut! Yesterday was ${YESTERDAY()}. What day is it today?`);
+  await askWeekday(run);
+  await line(run, "Let's see what happened in the night!");
+  await pause(run, 0.4);
   SFX.grow();
   await tween(3, k => { S.stageDraw = lerp(from, p.stage, ease(k)); if (Math.random() < 0.3) sparkles(PX, SY - U * 1.2, 1, 2); });
   S.faceOverride = 'wow'; S.faceTimer = 2.5;
@@ -834,6 +888,15 @@ async function nightFalls(run) {
   if (p.stage >= MAX) return launch(run);
   setScene();
   await askNeeds(run);
+}
+
+// three days in week order: yesterday, today, tomorrow; any answer is fine, the right one gets a cheer
+async function askWeekday(run) {
+  const opts = [G.wd + 6, G.wd, G.wd + 1].map(i => i % 7);
+  const pickd = await choose(run, opts.map(i => ({ icon: WD_ICON[i], label: WD[i], val: i })));
+  renderCal(true); SFX.chime();   // only now does the week bar hop on to today
+  if (pickd === G.wd) { hearts(PX, SY - U, 6); await line(run, `Yes! Today is ${TODAY()}!`); }
+  else await line(run, `Today is ${TODAY()}! ${TODAY()} comes after ${YESTERDAY()}.`);
 }
 
 async function planting(run, firstEver) {
@@ -862,10 +925,11 @@ async function planting(run, firstEver) {
   const names = T.names;
   await line(run, `What should we call our ${T.label.toLowerCase()}? ${names.slice(0, 3).join(', ')}, or ${names[3]}?`);
   const name = await choose(run, names.map((n, i) => ({ icon: ['⭐', '🚀', '🌙', '🪐'][i], label: n, val: n })));
-  G.plant = { type, name, stage: 0, day: 1, photos: [{ stage: 0, day: 1 }] };
+  G.plant = { type, name, stage: 0, day: 1, photos: [{ stage: 0, day: 1, wd: G.wd }] };
   G.needs = ['water']; G.done = ['water']; save();   // planting day: the watering was today's care
   S.faceOverride = 'wow'; S.faceTimer = 2; hearts(PX, SY + U, 6); SFX.chime();
-  await line(run, `Hello, ${name}!`);
+  renderCal(true);
+  await line(run, `Hello, ${name}! Today is ${TODAY()}, ${name}'s very first day.`);
   await nightFalls(run);
 }
 
@@ -874,7 +938,7 @@ async function launch(run) {
   S.mode = 'ceremony'; show('tools', false);
   const p = G.plant, T = TYPES[p.type], ph = p.photos;
   if (ph[ph.length - 1].stage !== p.stage) {   // the fully grown photo, before it goes
-    ph.push({ stage: p.stage, day: p.day }); save(); S.flash = 1; SFX.click();
+    ph.push({ stage: p.stage, day: p.day, wd: G.wd }); save(); S.flash = 1; SFX.click();
     await line(run, `Click! A photo of ${N()}, all grown up.`);
   }
   await line(run, `${N()} is all grown up! Now ${N()} is going on a big trip, up into space!`);
@@ -895,18 +959,25 @@ async function launch(run) {
   await bigButton(run, '🔥', 'Blast off');
   for (const [i, n] of ['Three!', 'Two!', 'One!'].entries()) { tone(440, 0.25, { type: 'triangle', vol: 0.1 }); S.rocket.flame = 0.55 + 0.2 * i; await line(run, n, 1); }
   S.rocket.flame = 1.2; SFX.rumble(); noise(2.5, { f: 300, to: 1200, q: 0.8, vol: 0.18 });
-  const y0 = S.rocket.y;
-  const up = tween(2.6, k => {
-    S.rocket.y = y0 - k * k * (y0 + 3 * ru);
-    if (Math.random() < 0.6) S.parts.push({ k: 'puff', x: S.rocket.x + rand(-0.3, 0.3) * ru, y: S.rocket.y + 1.1 * ru, vx: rand(-40, 40), vy: rand(20, 80), life: 1.4, max: 1.4, s: rand(8, 16), col: pick(['#fff3b0', '#ffd23f', '#ff9f1c', '#e8ecf6']) });
+  // the camera follows the rocket up through the roof and out into space, then stops and watches it fly far away
+  S.flight = { f: 0, x0: S.rocket.x, y0: S.rocket.y, ru, twinkled: false };
+  const fly = tween(FLY.END, k => {
+    S.flight.f = k * FLY.END;
+    if (S.flight.f < FLY.A && Math.random() < 0.6) S.parts.push({ k: 'puff', x: S.rocket.x + rand(-0.3, 0.3) * ru, y: S.rocket.y + 1.1 * ru, vx: rand(-40, 40), vy: rand(20, 80), life: 1.4, max: 1.4, s: rand(8, 16), col: pick(['#fff3b0', '#ffd23f', '#ff9f1c', '#e8ecf6']) });
   });
+  const until = async f => { while (S.flight && S.flight.f < f) await pause(run, 0.1); };
   await line(run, 'Blast off!');
-  await up;
-  S.rocket = null; sparkles(PX, 160, 24, 2); SFX.chime();
-  await line(run, `Bye bye, ${N()}! ${T.bye}`);
+  await until(FLY.A + 0.2);
+  await line(run, `Up, up, up! ${N()} is flying into space!`);
+  await until(FLY.B + 0.3);
+  await line(run, `Far, far away… Bye bye, ${N()}!`);
+  await fly;
+  S.flight = null; S.rocket = null; S.parts = []; S.fade = 1;   // back inside the station
+  await pause(run, 0.8);
+  await line(run, `${N()} is off on a big space adventure! ${T.bye}`);
   G.album.push({ type: p.type, name: p.name, photos: ph });
   G.lastType = p.type; const old = N();
-  G.plant = null; G.needs = []; G.done = []; save();
+  G.plant = null; G.needs = []; G.done = []; save(); renderCal();
   await line(run, `Our photos of ${old} are in the garden album now. And we have new seeds!`);
   await tween(1, k => { S.soil = 1 - k; });
   S.lift = 0; S.aboard = false;
@@ -1081,7 +1152,9 @@ function update(dt) {
   S.faceTimer = Math.max(0, S.faceTimer - dt);
   S.lamp += (S.lampT - S.lamp) * Math.min(1, dt * 3);
   S.lean += (S.lamp * 0.6 - S.lean) * Math.min(1, dt * 0.8);
-  S.night += (S.nightT - S.night) * Math.min(1, dt * 1.5);
+  S.night = skyDark(S.tod); S.warm = skyWarm(S.tod);
+  lerpEx(S.nova, S.night > 0.5 ? 'sleepy' : 'happy', k);
+  S.fade = Math.max(0, S.fade - dt * 1.2);
   S.flash = Math.max(0, S.flash - dt * 2); S.wiggle = Math.max(0, S.wiggle - dt);
   S.blinkIn -= dt; if (S.blinkIn <= 0) { S.blink = 0.14; S.blinkIn = rand(2.5, 5); }
   S.blink = Math.max(0, S.blink - dt);
@@ -1111,8 +1184,12 @@ function lerpEx(cur, name, k) { const t = EX[name]; for (const key in t) cur[key
 
 // ---------- render ----------
 function render() {
+  if (S.flight) return renderFlight();
+  renderRoom(0);
+}
+function renderRoom(oy) {
   const g = ctx, t = S.time;
-  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  g.setTransform(DPR, 0, 0, DPR, 0, oy * DPR);
   g.drawImage(bg, 0, 0, W, H);
 
   // grow lamp and its pink-purple light
@@ -1200,13 +1277,180 @@ function render() {
     else { g.fillStyle = p.col; g.beginPath(); g.arc(p.x, p.y, p.s, 0, Math.PI * 2); g.fill(); }
   }
   g.globalAlpha = 1;
-  if (S.night > 0.01) {
-    g.fillStyle = `rgba(4,6,26,${S.night})`; g.fillRect(0, 0, W, H);
-    g.fillStyle = `rgba(255,255,220,${S.night})`;
+  if (S.night > 0.005 || S.warm > 0.005) {
+    // the room takes on the light: warm orange at sunset, pink at sunrise, deep blue at night
+    let c = mixRgb([255, 255, 255], S.tod < 0.5 ? [255, 168, 110] : [255, 170, 200], S.warm * 0.75);
+    c = mixRgb(c, [40, 50, 112], S.night * 0.85);
+    g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgb(${c.join(',')})`; g.fillRect(0, 0, W, H);
+    g.globalCompositeOperation = 'source-over';
+    if (S.warm > 0.01) {   // light streaming in through the window
+      const gl = g.createRadialGradient(WIN.x, WIN.y, WIN.r, WIN.x, WIN.y, WIN.r * 6);
+      gl.addColorStop(0, `rgba(255,150,90,${0.28 * S.warm})`); gl.addColorStop(1, 'rgba(255,150,90,0)');
+      g.fillStyle = gl; g.fillRect(0, 0, W, H);
+    }
+  }
+  drawPorthole(g, t);
+  if (S.night > 0.3) {
+    g.fillStyle = `rgba(255,255,220,${(S.night - 0.3) / 0.7})`;
     for (let i = 0; i < 3; i++) { g.font = `700 ${Math.round(U * 0.35)}px Fredoka, sans-serif`; g.fillText('z', PX + U * (1.2 + i * 0.3), SY + U * (0.9 - i * 0.35) + Math.sin(t * 2 + i) * 4); }
   }
   if (S.flash > 0) { g.fillStyle = `rgba(255,255,255,${S.flash * 0.8})`; g.fillRect(0, 0, W, H); }
+  if (S.fade > 0) { g.fillStyle = `rgba(7,11,36,${S.fade})`; g.fillRect(0, 0, W, H); }
 }
+
+// ---------- the rocket's flight ----------
+// A (0–2.4 s): the camera follows it up out of the room and through the roof hatch
+// B (2.4–6.4 s): out in space, still following: stars streak past, the station and the Earth fall away below
+// C (6.4–10.5 s): the camera stops; the rocket flies on, smaller and smaller, until it's gone with a twinkle
+const FLY = { A: 2.4, B: 6.4, END: 10.5 };
+const FLY_STARS = Array.from({ length: 170 }, () => ({ x: Math.random(), y: Math.random(), z: rand(0.25, 1), s: rand(1, 2.6) }));
+function flightAt(fl) {
+  const f = fl.f, ru = fl.ru, acc = (1.6 * H) / (0.5 * FLY.A * FLY.A), vTop = acc * FLY.A * 0.5;
+  const o = { ry: 0, cy: 0, x: fl.x0, sy: 0.42 * H, sc: 1, scroll: 0, speed: 0, away: 0 };
+  if (f < FLY.A) {   // world coordinates: the room is 0…H, the roof above it, space above that
+    o.ry = fl.y0 - 0.5 * acc * f * f; o.cy = Math.max(0, 0.42 * H - o.ry); o.sy = o.ry + o.cy;
+    o.scroll = o.cy * 0.5; o.speed = acc * f * 0.5;
+    return o;
+  }
+  const scrollA = Math.max(0, 0.42 * H - (fl.y0 - 0.5 * acc * FLY.A * FLY.A)) * 0.5;
+  const fb = Math.min(f, FLY.B) - FLY.A;
+  o.scroll = scrollA + vTop * fb; o.speed = vTop;
+  o.x = lerp(fl.x0, W / 2, ease(Math.min(1, fb / 1.5)));
+  o.away = fb / (FLY.B - FLY.A);
+  if (f > FLY.B) {   // the camera stops: the stars slow to a halt, the rocket goes on into the distance
+    const fc = f - FLY.B, k = 2.2;
+    o.scroll += vTop * (1 - Math.exp(-k * fc)) / k; o.speed = vTop * Math.exp(-k * fc);
+    const p = Math.min(1, fc / (FLY.END - FLY.B - 0.5));
+    o.sc = Math.pow(1 - p, 1.5); o.sy = lerp(0.42 * H, 0.2 * H, ease(p)); o.x = W / 2 + Math.sin(p * 3) * 0.03 * W * p;
+  }
+  return o;
+}
+function drawFlightStars(g, scroll, speed) {
+  for (const st of FLY_STARS) {
+    const x = st.x * W, y = ((st.y * H + scroll * st.z) % H + H) % H, len = Math.min(H * 0.25, speed * st.z * 0.06);
+    g.strokeStyle = `rgba(255,255,255,${(0.35 + 0.6 * st.z).toFixed(2)})`; g.lineWidth = st.s; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - len - 0.1); g.stroke();
+  }
+}
+// the station from outside: a white module, a little dome and two blue solar wings
+function drawStation(g, x, y, s) {
+  if (s < 0.02) return;
+  g.save(); g.translate(x, y); g.scale(s, s);
+  g.fillStyle = '#8f9bc9'; g.fillRect(-2.6 * U, -0.06 * U, 5.2 * U, 0.12 * U);
+  for (const side of [-1, 1]) {
+    g.fillStyle = '#2f5fd0'; g.fillRect(side > 0 ? 1.2 * U : -2.6 * U, -0.55 * U, 1.4 * U, 1.1 * U);
+    g.strokeStyle = 'rgba(180,210,255,.7)'; g.lineWidth = 3;
+    for (let i = 1; i < 4; i++) { const gx = (side > 0 ? 1.2 * U : -2.6 * U) + i * 0.35 * U; g.beginPath(); g.moveTo(gx, -0.55 * U); g.lineTo(gx, 0.55 * U); g.stroke(); }
+    g.beginPath(); g.moveTo(side > 0 ? 1.2 * U : -2.6 * U, 0); g.lineTo(side > 0 ? 2.6 * U : -1.2 * U, 0); g.stroke();
+  }
+  g.fillStyle = '#e8ecf6'; g.beginPath(); g.roundRect(-1.0 * U, -0.45 * U, 2.0 * U, 0.9 * U, 0.3 * U); g.fill();
+  g.fillStyle = '#c3cbdd'; g.beginPath(); g.arc(0, -0.45 * U, 0.38 * U, Math.PI, 0); g.fill();
+  g.fillStyle = '#0b0f2a'; g.fillRect(-0.18 * U, -0.86 * U, 0.36 * U, 0.12 * U);   // the open hatch on top
+  g.fillStyle = '#7ef0ff'; for (const wx of [-0.6, -0.2, 0.2, 0.6]) { g.beginPath(); g.arc(wx * U, 0.05 * U, 0.09 * U, 0, Math.PI * 2); g.fill(); }
+  g.restore();
+}
+function drawEarthBelow(g, away) {
+  const R = W * lerp(1.3, 0.55, away), cx = W * lerp(0.5, 0.3, away), cy = H + R * lerp(0.55, 0.75, away);
+  const eg = g.createRadialGradient(cx - R * 0.3, cy - R * 0.5, R * 0.1, cx, cy, R); eg.addColorStop(0, '#5fb4ff'); eg.addColorStop(1, '#1b4fa8');
+  g.fillStyle = eg; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#4caf50'; g.beginPath(); g.ellipse(cx - R * 0.25, cy - R * 0.9, R * 0.18, R * 0.05, 0.15, 0, Math.PI * 2); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.ellipse(cx + R * 0.2, cy - R * 0.93, R * 0.12, R * 0.025, -0.1, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = 'rgba(130,200,255,.6)'; g.lineWidth = Math.max(4, R * 0.015); g.beginPath(); g.arc(cx, cy, R + g.lineWidth / 2, 0, Math.PI * 2); g.stroke();
+}
+function drawFlame(g, x, y, u, t, power) {   // the bright tail below a rocket of size u
+  const tl = g.createLinearGradient(0, y + u, 0, y + u * (1.6 + 3 * power));
+  tl.addColorStop(0, 'rgba(255,210,90,.7)'); tl.addColorStop(1, 'rgba(255,120,40,0)');
+  g.fillStyle = tl; g.beginPath(); g.moveTo(x - 0.25 * u, y + u); g.lineTo(x, y + u * (1.6 + 3 * power * (0.9 + 0.1 * Math.sin(t * 30)))); g.lineTo(x + 0.25 * u, y + u); g.fill();
+}
+function renderFlight() {
+  const g = ctx, t = S.time, fl = S.flight, r = S.rocket, o = flightAt(fl);
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  g.fillStyle = '#070b24'; g.fillRect(0, 0, W, H);
+  drawFlightStars(g, o.scroll, o.speed);
+  if (fl.f < FLY.A) {
+    // still near the station: the room scrolls down as the camera follows the rocket up through the roof
+    r.x = fl.x0; r.y = o.ry; r.u = fl.ru; r.flame = 1.2;
+    S.rocket = null; renderRoom(o.cy); S.rocket = r;
+    g.setTransform(DPR, 0, 0, DPR, 0, o.cy * DPR);
+    const roofH = 0.3 * H, hw = 1.0 * fl.ru;
+    g.fillStyle = '#4a5280'; g.fillRect(0, -roofH, W, roofH);
+    g.fillStyle = '#5d6699'; for (let x = 0; x < W; x += 120) g.fillRect(x + 4, -roofH + 6, 112, roofH - 12);
+    g.fillStyle = '#9aa3cc'; for (let x = 20; x < W; x += 60) { g.beginPath(); g.arc(x, -roofH + 14, 3, 0, Math.PI * 2); g.arc(x, -16, 3, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = '#070b24'; g.fillRect(fl.x0 - hw, -roofH, hw * 2, roofH);   // the open hatch
+    g.fillStyle = '#ffd23f'; g.fillRect(fl.x0 - hw - 8, -roofH, 8, roofH); g.fillRect(fl.x0 + hw, -roofH, 8, roofH);
+    drawRocket(g, r, t);
+    g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  } else {
+    // out in space: the Earth and the station fall away below; then the camera holds still
+    const away = Math.min(1, o.away), st = 1 / (1 + 3 * away);
+    g.globalAlpha = smooth(FLY.A, FLY.A + 0.8, fl.f);   // fade in as the roof drops out of view
+    drawEarthBelow(g, away);
+    drawStation(g, lerp(fl.x0, W * 0.42, away), lerp(o.sy + 2.4 * fl.ru, H * 0.86, Math.pow(away, 0.6)), st * 0.9);
+    g.globalAlpha = 1;
+    const u = fl.ru * o.sc;
+    if (u > 0.6) {
+      r.x = o.x; r.y = o.sy; r.u = u; r.flame = 1.2;
+      drawFlame(g, r.x, r.y, u, t, o.sc > 0.999 ? 1 : 0.6);
+      drawRocket(g, r, t);
+    } else if (!fl.twinkled) {   // gone: one last twinkle where it disappeared
+      fl.twinkled = true; sparkles(o.x, o.sy, 14, 0.4); SFX.chime();
+    }
+    for (const p of S.parts) if (p.k === 'spark') { g.globalAlpha = clamp(p.life / p.max * 1.5, 0, 1); star(g, p.x, p.y, p.s, p.col, p.rot); }
+    g.globalAlpha = 1;
+  }
+}
+// ---------- day and night ----------
+// S.tod runs 0 → 1 through one night: 0 day, 0.25 sunset, 0.5 midnight, 0.75 sunrise, 1 day again
+const smooth = (a, b, v) => { const x = k01(v, a, b); return x * x * (3 - 2 * x); };
+const skyDark = v => smooth(0.2, 0.36, v) * (1 - smooth(0.64, 0.8, v));
+const skyWarm = v => Math.max(smooth(0.12, 0.25, v) * (1 - smooth(0.27, 0.38, v)), smooth(0.62, 0.73, v) * (1 - smooth(0.76, 0.88, v)));
+const mixRgb = (a, b, k) => a.map((v, i) => Math.round(lerp(v, b[i], k)));
+const SKY = { stars: [], lights: [] };
+function makeSky() {
+  SKY.stars = Array.from({ length: 46 }, () => ({ x: rand(-1, 1), y: rand(-1, 0.6), s: rand(1, 2.4), ph: rand(0, 6) }));
+  SKY.lights = Array.from({ length: 34 }, () => ({ a: rand(-2.6, -0.5), d: rand(0.55, 0.97), s: rand(1, 2.2) }));
+}
+makeSky();
+// the view out of the porthole, as from a real space station: the Sun sets behind the Earth (orbital night)
+function drawPorthole(g, t) {
+  const { x: wx, y: wy, r: wr } = WIN; if (!wr) return;
+  const ex = wx + wr * 0.3, ey = wy + wr * 1.1, er = wr * 1.1, dark = S.night, warm = S.warm;
+  g.save(); g.beginPath(); g.arc(wx, wy, wr, 0, Math.PI * 2); g.clip();
+  g.fillStyle = '#070b24'; g.fillRect(wx - wr, wy - wr, wr * 2, wr * 2);
+  for (const st of SKY.stars) {   // brighter and twinkling at night
+    g.fillStyle = `rgba(255,255,255,${clamp(0.25 + 0.65 * dark + 0.25 * Math.sin(t * 2 + st.ph) * dark, 0, 1).toFixed(2)})`;
+    g.fillRect(wx + st.x * wr, wy + st.y * wr, st.s, st.s);
+  }
+  // the Sun: high by day, down behind the Earth at night, back up at sunrise
+  const down = S.tod < 0.5 ? smooth(0.14, 0.32, S.tod) : 1 - smooth(0.68, 0.86, S.tod);
+  const sx = wx - wr * 0.3, sy = lerp(wy - wr * 0.5, wy + wr * 0.55, down), sr = wr * 0.17;
+  const halo = g.createRadialGradient(sx, sy, sr * 0.5, sx, sy, sr * 3.2);
+  halo.addColorStop(0, `rgba(255,${Math.round(lerp(240, 170, warm))},120,.55)`); halo.addColorStop(1, 'rgba(255,200,120,0)');
+  g.fillStyle = halo; g.beginPath(); g.arc(sx, sy, sr * 3.2, 0, Math.PI * 2); g.fill();
+  g.fillStyle = mixHex('#fff6c8', '#ffb347', warm); g.beginPath(); g.arc(sx, sy, sr, 0, Math.PI * 2); g.fill();
+  // the Moon comes out at night, up on the right
+  if (dark > 0.02) {
+    const mx = wx + wr * 0.45, my = wy - wr * 0.45, mr = wr * 0.13;
+    g.globalAlpha = dark; g.fillStyle = '#f4f1de'; g.beginPath(); g.arc(mx, my, mr, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#070b24'; g.beginPath(); g.arc(mx + mr * 0.45, my - mr * 0.2, mr * 0.9, 0, Math.PI * 2); g.fill();
+    g.globalAlpha = 1;
+  }
+  // the Earth, its night side and city lights, and the thin glowing air at its edge
+  const eg = g.createRadialGradient(ex - er * 0.3, ey - er * 0.4, er * 0.2, ex, ey, er); eg.addColorStop(0, '#4fa8ff'); eg.addColorStop(1, '#1b4fa8');
+  g.fillStyle = eg; g.beginPath(); g.arc(ex, ey, er, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#4caf50'; g.beginPath(); g.ellipse(ex - er * 0.3, ey - er * 0.8, er * 0.25, er * 0.08, 0.2, 0, Math.PI * 2); g.fill();
+  if (dark > 0.01) {
+    g.fillStyle = `rgba(4,8,30,${0.78 * dark})`; g.beginPath(); g.arc(ex, ey, er, 0, Math.PI * 2); g.fill();
+    for (const l of SKY.lights) {
+      g.fillStyle = `rgba(255,214,120,${(dark * (0.6 + 0.4 * Math.sin(t * 3 + l.a * 9))).toFixed(2)})`;
+      g.fillRect(ex + Math.cos(l.a) * er * l.d, ey + Math.sin(l.a) * er * l.d, l.s, l.s);
+    }
+  }
+  const rim = warm > 0.05 ? `rgba(255,${Math.round(S.tod < 0.5 ? 140 : 120)},${S.tod < 0.5 ? 60 : 150},${0.5 + 0.5 * warm})` : `rgba(130,200,255,${0.55 * (1 - dark) + 0.12})`;
+  g.strokeStyle = rim; g.lineWidth = wr * (0.05 + 0.07 * warm); g.beginPath(); g.arc(ex, ey, er + wr * 0.03, 0, Math.PI * 2); g.stroke();
+  g.restore();
+}
+
 // a friendly rocket: red nose and fins, a round window (with the plant once it's aboard), flame below
 function drawRocket(g, r, t) {
   const u = r.u;
@@ -1254,7 +1498,7 @@ function drawStrip(g) {
     g.fillStyle = '#fffdf7'; g.beginPath(); g.roundRect(x - 4, y - 4, tw + 8, th + 22, 8); g.fill();
     g.fillStyle = '#1d2a62'; g.fillRect(x, y, tw, th);
     g.drawImage(stripCache.get(key), x, y, tw, th);
-    g.fillStyle = '#262a3a'; g.fillText(`Day ${ph.day}`, x + tw / 2, y + th + 14);
+    g.fillStyle = '#262a3a'; g.fillText(ph.wd != null ? WD[ph.wd].slice(0, 3) : `Day ${ph.day}`, x + tw / 2, y + th + 14);
     y += th + 30;
   }
   g.textAlign = 'left';
@@ -1281,6 +1525,7 @@ window.__sg.state = () => ({ mode: S.mode, busy: S.busy, choosing: !!chooseResol
 resize();
 ensureNeeds();
 setScene();
+renderCal();
 $('go').textContent = G.plant ? `Visit ${G.plant.name} 🌱` : 'Start a space garden 🌱';
 requestAnimationFrame(frame);
 </script>
