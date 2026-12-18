@@ -46,6 +46,10 @@
     font:700 23px 'Fredoka',sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;
     box-shadow:0 7px 0 #17204a;padding:6px;transition:transform .15s, background .15s}
   .choice .emo{font-size:66px;line-height:1.15}
+  #choices.many{flex-wrap:wrap;justify-content:center;gap:12px;width:max-content;max-width:94vw}
+  #choices.many .choice{width:122px;height:112px;font-size:19px;border-radius:22px}
+  #choices.many .choice .emo{font-size:48px}
+  @media (max-width:520px){#choices.many{gap:10px} #choices.many .choice{width:104px;height:96px;font-size:16px} #choices.many .choice .emo{font-size:40px}}
   .choice:hover,.choice.focus{background:#4054b0;transform:translateY(-5px)}
 
   .bigbtn{font:700 26px 'Fredoka',sans-serif;color:#fff;padding:14px 32px;border-radius:999px;border:3px solid #fff;cursor:pointer;
@@ -358,6 +362,18 @@ const TYPES = {
                 h: 0.6, stemW: 0.06, leaves: 10, leafLen: 0.5, leafWid: 0.3, leafCol: '#7cc242', stemCol: '#9ed36a', fruits: 1,
                 s5: '{N} is getting big and round! So many leaves!', s6: 'The lettuce is ready to pick!',
                 bye: 'Real astronauts grew lettuce in space, and ate it!' },
+  cactus:     { label: 'Cactus', emoji: '🌵', seed: '🌰', names: ['Spiky', 'Prickles', 'Pokey', 'Desert Dan'],
+                h: 2.4, leafCol: '#3f9a55', stemCol: '#3f9a55',
+                s5: 'Look! Pink flowers on top of the cactus!', s6: 'Cactus fruits! Pink and red, like little eggs!',
+                bye: 'A spiky cactus! It can live a long time with just a little water.' },
+  banana:     { label: 'Banana', emoji: '🍌', seed: '🌰', names: ['Bongo', 'Banjo', 'Bunchy', 'Mr Yellow'],
+                h: 3.3, leafCol: '#4caf3f', stemCol: '#7aa84a',
+                s5: 'Look! A big purple flower is hanging down!', s6: 'Bananas! A big bunch of bananas, pointing up!',
+                bye: 'A big bunch of bananas, a yummy snack for space!' },
+  cucumber:   { label: 'Cucumber', emoji: '🥒', seed: '🌰', names: ['Cuke', 'Curly', 'Crispy', 'Mr Green'],
+                h: 2.8, leafCol: '#3d8f34', stemCol: '#5a9a3c',
+                s5: 'Look! Yellow flowers, and curly tendrils holding on to the stick!', s6: 'Cucumbers! Long and green and crunchy!',
+                bye: "Crunchy cucumbers for the astronauts' salad, up in space!" },
 };
 const STAGE_LINES = [
   '', 'Look! {N} has roots! Roots grow down into the soil and drink the water.',
@@ -382,6 +398,297 @@ function flower(g, x, y, r, petal, center, n = 5) {
   g.fillStyle = center; g.beginPath(); g.arc(x, y, r * 0.38, 0, Math.PI * 2); g.fill();
 }
 
+// ---------- realistic fruit ----------
+// a radial gradient lit from the top left, so fruit looks round and shiny
+function shade(g, x, y, r, col) {
+  const gr = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.05, x, y, r * 1.2);
+  gr.addColorStop(0, mixHex(col, '#ffffff', 0.38)); gr.addColorStop(0.5, col); gr.addColorStop(1, mixHex(col, '#000000', 0.38));
+  return gr;
+}
+function shine(g, x, y, rx, ry, a = 0.5, rot = -0.5) {
+  g.fillStyle = `rgba(255,255,255,${a})`; g.beginPath(); g.ellipse(x, y, Math.max(0.5, rx), Math.max(0.5, ry), rot, 0, Math.PI * 2); g.fill();
+}
+// green pointed sepals around a fruit's top (tomato, strawberry)
+function calyx(g, x, y, r, n, col, droop = 0.35) {
+  for (let i = 0; i < n; i++) {
+    const a0 = lerp(-0.35, Math.PI + 0.35, i / (n - 1)), a = a0 + (Math.PI / 2 - a0) * droop;
+    leafShape(g, x, y, r * (0.75 + 0.25 * Math.sin(a0)), r * 0.3, a, col);
+  }
+  g.fillStyle = mixHex(col, '#000000', 0.15); g.beginPath(); g.arc(x, y, Math.max(1, r * 0.22), 0, Math.PI * 2); g.fill();
+}
+// tomato hanging from (x,y): slightly squashed, softly lobed, shiny, with a star calyx
+function tomatoFruit(g, x, y, r, k) {
+  const col = mixHex('#8cc63f', '#e0312a', k), cy = y + r * 1.05;
+  g.strokeStyle = '#4c8a2e'; g.lineWidth = Math.max(1.5, r * 0.12); g.beginPath(); g.moveTo(x, y - r * 0.15); g.lineTo(x, cy - r * 0.8); g.stroke();
+  g.fillStyle = shade(g, x, cy, r, col); g.beginPath();
+  for (let i = 0; i <= 40; i++) {
+    const a = i / 40 * Math.PI * 2, rr = r * (1 + 0.03 * Math.cos(a * 5 + 0.3));
+    const px = x + Math.cos(a) * rr * 1.1, py = cy + Math.sin(a) * rr * 0.92;
+    i ? g.lineTo(px, py) : g.moveTo(px, py);
+  }
+  g.fill();
+  g.strokeStyle = 'rgba(0,0,0,.12)'; g.lineWidth = Math.max(1, r * 0.05);
+  for (const d of [-0.45, 0.45]) { g.beginPath(); g.moveTo(x + d * r * 0.4, cy - r * 0.85); g.quadraticCurveTo(x + d * r * 1.1, cy, x + d * r * 0.5, cy + r * 0.85); g.stroke(); }
+  shine(g, x - r * 0.42, cy - r * 0.38, r * 0.28, r * 0.14, 0.55);
+  calyx(g, x, cy - r * 0.86, r * 0.55, 5, '#3f8f2f', 0.5);
+}
+// strawberry hanging from its top (x,y): a cone, red and glossy, dotted with yellow seeds
+function strawberryFruit(g, x, y, w, h, k) {
+  const col = mixHex('#d9ecae', '#e3263c', k);
+  const top = y + h * 0.08, half = f => w * Math.pow(Math.max(0, 1 - f), 0.75) * (f < 0.18 ? 0.82 + f : 1);
+  g.fillStyle = shade(g, x, top + h * 0.38, h * 0.62, col); g.beginPath(); g.moveTo(x, top);
+  for (let i = 0; i <= 20; i++) { const f = i / 20; g.lineTo(x + half(f), top + f * h); }
+  for (let i = 20; i >= 0; i--) { const f = i / 20; g.lineTo(x - half(f), top + f * h); }
+  g.closePath(); g.fill();
+  // seeds in staggered rows, each in a little dimple
+  for (let row = 1; row < 7; row++) {
+    const f = 0.08 + row * 0.13, hw = half(f) * 0.82, n = Math.max(1, Math.round(hw / (w * 0.22)));
+    for (let j = 0; j <= n; j++) {
+      const off = n ? (j / n) * 2 - 1 : 0, sx = x + off * hw + (row % 2 ? w * 0.08 : 0), sy = top + f * h;
+      if (Math.abs(sx - x) > half(f) * 0.86) continue;
+      g.fillStyle = 'rgba(90,0,10,.25)'; g.beginPath(); g.ellipse(sx, sy, w * 0.07, w * 0.09, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = mixHex('#f3f0a0', '#ffd84a', k); g.beginPath(); g.ellipse(sx, sy - w * 0.01, w * 0.035, w * 0.055, 0, 0, Math.PI * 2); g.fill();
+    }
+  }
+  shine(g, x - w * 0.42, top + h * 0.25, w * 0.18, w * 0.09, 0.45, -1.1);
+  calyx(g, x, top, w * 0.75, 7, '#3f9b3a', 0.15);
+}
+// a bean pod: long, a bit curved, with bumps where the beans are inside
+function beanPod(g, x, y, L, side, k, t) {
+  const w = L * 0.11, n = 4;
+  const mid = f => ({ x: x + side * Math.sin(f * Math.PI * 0.9) * L * 0.13 + side * f * L * 0.08, y: y + f * L });
+  const wid = f => w * Math.pow(Math.sin(Math.min(1, f * 1.08) * Math.PI), 0.35) * (1 + 0.22 * Math.abs(Math.sin(f * n * Math.PI)));
+  const col = mixHex('#c8e88a', '#74b83a', k);
+  const grd = g.createLinearGradient(x - w, 0, x + w * 2, 0); grd.addColorStop(0, mixHex(col, '#ffffff', 0.25)); grd.addColorStop(1, mixHex(col, '#2f5e17', 0.35));
+  g.fillStyle = grd; g.beginPath();
+  for (let i = 0; i <= 24; i++) { const f = i / 24, p = mid(f); g.lineTo(p.x + wid(f), p.y); }
+  for (let i = 24; i >= 0; i--) { const f = i / 24, p = mid(f); g.lineTo(p.x - wid(f), p.y); }
+  g.closePath(); g.fill();
+  g.strokeStyle = 'rgba(40,80,20,.45)'; g.lineWidth = Math.max(1, w * 0.12); g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = Math.max(1, w * 0.18);
+  g.beginPath(); for (let i = 2; i <= 21; i++) { const f = i / 24, p = mid(f); g.lineTo(p.x - wid(f) * 0.45, p.y); } g.stroke();
+  // the little curly tip and the stalk
+  const e = mid(1); g.strokeStyle = '#4f8a2a'; g.lineWidth = Math.max(1, w * 0.25);
+  g.beginPath(); g.moveTo(e.x, e.y - w * 0.3); g.quadraticCurveTo(e.x + side * w * 1.2, e.y + w * 0.8, e.x + side * w * 0.4, e.y + w * 1.4); g.stroke();
+  g.beginPath(); g.moveTo(x, y - w * 0.6); g.lineTo(x, y + w * 0.4); g.stroke();
+}
+// a cucumber hanging from (x,y): long, dark green, striped, with little bumps
+function cucumberFruit(g, x, y, L, side, k) {
+  const w = L * 0.13, col = mixHex('#a5d46a', '#2f6b25', k);
+  const mid = f => ({ x: x + side * Math.sin(f * Math.PI) * L * 0.1, y: y + w * 0.6 + f * L });
+  const wid = f => w * Math.pow(Math.sin(Math.min(1, 0.06 + f * 0.94) * Math.PI), 0.28);
+  g.strokeStyle = '#4c8a2e'; g.lineWidth = Math.max(1.5, w * 0.3); g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + w * 0.9); g.stroke();
+  const p0 = mid(0.5), grd = g.createLinearGradient(p0.x - w, 0, p0.x + w, 0);
+  grd.addColorStop(0, mixHex(col, '#ffffff', 0.22)); grd.addColorStop(0.45, col); grd.addColorStop(1, mixHex(col, '#000000', 0.4));
+  g.fillStyle = grd; g.beginPath();
+  for (let i = 0; i <= 24; i++) { const f = i / 24, p = mid(f); g.lineTo(p.x + wid(f), p.y); }
+  for (let i = 24; i >= 0; i--) { const f = i / 24, p = mid(f); g.lineTo(p.x - wid(f), p.y); }
+  g.closePath(); g.fill();
+  // pale stripes running down from the bottom end
+  g.strokeStyle = `rgba(214,236,160,${0.45 * k})`; g.lineWidth = Math.max(1, w * 0.14);
+  for (const d of [-0.35, 0.3]) { g.beginPath(); for (let i = 8; i <= 23; i++) { const f = i / 24, p = mid(f); g.lineTo(p.x + d * wid(f), p.y); } g.stroke(); }
+  // bumps with tiny prickles
+  for (let i = 0; i < 9; i++) {
+    const f = 0.12 + hash(i + 5) * 0.78, p = mid(f), dx = (hash(i + 31) - 0.5) * 1.3 * wid(f);
+    g.fillStyle = mixHex(col, '#000000', 0.25); g.beginPath(); g.arc(p.x + dx, p.y, Math.max(1, w * 0.12), 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(255,255,240,.8)'; g.beginPath(); g.arc(p.x + dx - w * 0.03, p.y - w * 0.04, Math.max(0.6, w * 0.05), 0, Math.PI * 2); g.fill();
+  }
+  shine(g, mid(0.35).x - w * 0.45, mid(0.35).y, w * 0.14, L * 0.16, 0.3, 0);
+  // the dried flower at the bottom
+  const e = mid(1); g.fillStyle = '#e2b33c'; star(g, e.x, e.y + w * 0.1, w * 0.4, '#d9a82e');
+}
+// a banana pointing up from (x,y), curving toward `side`
+function banana(g, x, y, L, side, k, lean) {
+  const col = mixHex('#7fbf3f', '#ffd43b', k), w = L * 0.16;
+  const mid = f => ({ x: x + side * (Math.sin(lean) * f * L + Math.pow(f, 2) * L * 0.18), y: y - Math.cos(lean) * f * L + Math.pow(f, 1.6) * L * 0.08 });
+  const wid = f => w * Math.pow(Math.sin(Math.min(1, 0.08 + f * 0.92) * Math.PI), 0.45);
+  const p0 = mid(0.5), grd = g.createLinearGradient(p0.x - side * w, p0.y, p0.x + side * w, p0.y);
+  grd.addColorStop(0, mixHex(col, '#ffffff', 0.3)); grd.addColorStop(0.5, col); grd.addColorStop(1, mixHex(col, '#7a5a10', 0.45));
+  g.fillStyle = grd; g.beginPath();
+  for (let i = 0; i <= 20; i++) { const f = i / 20, p = mid(f); g.lineTo(p.x - side * wid(f) * 0.9, p.y - wid(f) * 0.3); }
+  for (let i = 20; i >= 0; i--) { const f = i / 20, p = mid(f); g.lineTo(p.x + side * wid(f) * 0.9, p.y + wid(f) * 0.3); }
+  g.closePath(); g.fill();
+  g.strokeStyle = 'rgba(120,90,20,.35)'; g.lineWidth = Math.max(1, w * 0.1);
+  g.beginPath(); for (let i = 1; i <= 19; i++) { const f = i / 20, p = mid(f); g.lineTo(p.x + side * wid(f) * 0.15, p.y); } g.stroke();
+  // green stem end, brown tip
+  const a = mid(0), b = mid(1);
+  g.fillStyle = mixHex('#6a9a2a', '#8a7a2a', k); g.beginPath(); g.ellipse(a.x, a.y, w * 0.32, w * 0.5, 0, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#4a3418'; g.beginPath(); g.arc(b.x, b.y, Math.max(1, w * 0.22), 0, Math.PI * 2); g.fill();
+}
+
+// a broad, five-lobed cucumber leaf on its stalk
+function lobedLeaf(g, x, y, r, ang, col) {
+  if (r < 0.5) return;
+  g.save(); g.translate(x, y); g.rotate(ang);
+  g.strokeStyle = mixHex(col, '#000000', 0.15); g.lineWidth = Math.max(1, r * 0.08); g.beginPath(); g.moveTo(0, 0); g.lineTo(r * 0.5, 0); g.stroke();
+  g.translate(r * 0.5, 0);
+  const tips = [-1.45, -0.75, 0, 0.75, 1.45], R = [0.7, 0.92, 1.05, 0.92, 0.7];
+  g.fillStyle = col; g.beginPath(); g.moveTo(r * 0.12, 0);
+  tips.forEach((a, i) => {
+    const tx = Math.cos(a) * r * R[i] + r * 0.12, ty = Math.sin(a) * r * R[i];
+    const na = i < 4 ? (a + tips[i + 1]) / 2 : 1.9, nx = Math.cos(na) * r * 0.78 + r * 0.12, ny = Math.sin(na) * r * 0.78;
+    g.lineTo(tx, ty); g.quadraticCurveTo((tx + nx) / 2 + Math.cos(na) * r * 0.12, (ty + ny) / 2 + Math.sin(na) * r * 0.12, nx, ny);
+  });
+  g.closePath(); g.fill();
+  g.strokeStyle = 'rgba(0,0,0,.14)'; g.lineWidth = Math.max(1, r * 0.04);
+  for (const [i, a] of tips.entries()) { g.beginPath(); g.moveTo(r * 0.12, 0); g.lineTo(Math.cos(a) * r * R[i] * 0.85 + r * 0.12, Math.sin(a) * r * R[i] * 0.85); g.stroke(); }
+  g.restore();
+}
+
+// ---------- the three bigger plant shapes ----------
+function drawCactus(g, s, u, o, c) {
+  const { grow, bloom, fruit, pale, droop, t } = c;
+  const body = mixHex('#3f9a55', '#c4c98a', pale * 0.7), dark = mixHex(body, '#0b3a1e', 0.45), light = mixHex(body, '#d6f5b0', 0.35);
+  const w = u * (0.22 + 0.36 * grow) * (1 - droop * 0.12), Hc = u * (0.25 + 1.85 * grow);
+  g.save(); g.rotate(droop * 0.12 + Math.sin(t * 0.8) * 0.005);
+  const spines = (x0, y0, x1, y1, n) => {
+    g.lineWidth = Math.max(0.8, u * 0.01);
+    for (let i = 0; i <= n; i++) {
+      const x = lerp(x0, x1, i / n), y = lerp(y0, y1, i / n), sl = u * 0.075, rot = hash(i + x) * 0.6;
+      g.strokeStyle = 'rgba(255,248,220,.85)';
+      for (let k = 0; k < 4; k++) { const a = rot + k * Math.PI / 2 + 0.4; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * sl, y + Math.sin(a) * sl * 0.8); g.stroke(); }
+      g.fillStyle = '#efe6c8'; g.beginPath(); g.arc(x, y, Math.max(1, u * 0.018), 0, Math.PI * 2); g.fill();
+    }
+  };
+  // arms, behind the trunk
+  const armK = ease(k01(s, 3.2, 4.6)), arms = [];
+  if (armK > 0) {
+    for (const [side, at, out, up] of [[-1, 0.42, 0.55, 0.7], [1, 0.6, 0.48, 0.55]]) {
+      const by = -Hc * at, ex = side * (w * 0.5 + u * out * armK), ey = by - u * up * armK;
+      const aw = w * 0.72 * (0.5 + 0.5 * armK);
+      g.lineCap = 'round'; g.lineJoin = 'round';
+      g.strokeStyle = dark; g.lineWidth = aw; g.beginPath(); g.moveTo(0, by); g.lineTo(ex, by); g.lineTo(ex, ey); g.stroke();
+      g.strokeStyle = body; g.lineWidth = aw * 0.78; g.beginPath(); g.moveTo(0, by - aw * 0.05); g.lineTo(ex, by - aw * 0.05); g.lineTo(ex, ey); g.stroke();
+      g.strokeStyle = light; g.lineWidth = aw * 0.18; g.beginPath(); g.moveTo(ex - side * aw * 0.18, by - aw * 0.2); g.lineTo(ex - side * aw * 0.18, ey); g.stroke();
+      spines(ex - aw * 0.3, ey, ex - aw * 0.3, by - aw * 0.4, 2); spines(ex + aw * 0.3, ey, ex + aw * 0.3, by - aw * 0.4, 2);
+      arms.push({ x: ex, y: ey - aw * 0.45, r: aw });
+    }
+  }
+  // trunk: a rounded column with ribs
+  const grd = g.createLinearGradient(-w / 2, 0, w / 2, 0);
+  grd.addColorStop(0, dark); grd.addColorStop(0.35, light); grd.addColorStop(0.6, body); grd.addColorStop(1, dark);
+  g.fillStyle = grd; g.beginPath(); g.roundRect(-w / 2, -Hc, w, Hc + u * 0.05, [w / 2, w / 2, w * 0.15, w * 0.15]); g.fill();
+  g.strokeStyle = 'rgba(10,50,20,.35)'; g.lineWidth = Math.max(1, w * 0.04);
+  for (const d of [-0.28, 0, 0.28]) { g.beginPath(); g.moveTo(d * w, -Hc + w * 0.2 * (1 - Math.abs(d) * 2)); g.lineTo(d * w, 0); g.stroke(); }
+  for (const d of [-0.28, 0, 0.28]) spines(d * w, -Hc + w * 0.3 + (d ? u * 0.12 : 0), d * w, -u * 0.12, Math.max(1, Math.round(Hc / (u * 0.28))));
+  const tops = [{ x: 0, y: -Hc - w * 0.05, r: w }, ...arms];
+  // pink flowers, then red cactus fruits
+  tops.forEach((p, i) => {
+    if (bloom > 0 && fruit < 0.7) flower(g, p.x, p.y, p.r * 0.55 * bloom * (1 - fruit), '#ff5fa8', '#ffe066', 9);
+    if (fruit > 0) {
+      for (const d of (i ? [0] : [-0.3, 0.3])) {
+        const fx = p.x + d * p.r, fy = p.y - p.r * 0.05, fr = p.r * 0.3 * fruit;
+        g.fillStyle = shade(g, fx, fy, fr, mixHex('#9ccc65', '#d81b60', fruit)); g.beginPath(); g.ellipse(fx, fy, fr * 0.85, fr * 1.15, d, 0, Math.PI * 2); g.fill();
+        g.fillStyle = 'rgba(255,230,150,.8)'; for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(fx + (hash(k + i * 7) - 0.5) * fr, fy + (hash(k + 3 + i * 7) - 0.5) * fr * 1.6, Math.max(0.6, fr * 0.07), 0, Math.PI * 2); g.fill(); }
+        g.fillStyle = '#7a1238'; g.beginPath(); g.ellipse(fx, fy - fr * 1.05, fr * 0.35, fr * 0.14, 0, 0, Math.PI * 2); g.fill();
+        shine(g, fx - fr * 0.35, fy - fr * 0.4, fr * 0.18, fr * 0.3, 0.45, 0.2);
+      }
+      if (i === 0) flower(g, p.x, p.y - p.r * 0.35, p.r * 0.32 * fruit, '#ff7ab8', '#ffe066', 9);
+    }
+  });
+  g.restore();
+}
+
+function drawBanana(g, s, u, o, c) {
+  const { grow, bloom, fruit, pale, droop, t, leafCol, lean, sway } = c;
+  const Ht = u * 1.75 * grow, crown = { x: lean * 0.12 * Ht + sway * 0.01 * Ht, y: -Ht };
+  // the trunk (it is really rolled-up leaf stalks)
+  const wb = u * (0.1 + 0.2 * grow), wt = wb * 0.7;
+  const trunk = g.createLinearGradient(-wb, 0, wb, 0);
+  trunk.addColorStop(0, '#5c7f33'); trunk.addColorStop(0.4, mixHex('#9cc35a', '#c9c98a', pale * 0.6)); trunk.addColorStop(1, '#4b6a2a');
+  g.fillStyle = trunk; g.beginPath(); g.moveTo(-wb, 0); g.lineTo(crown.x - wt, crown.y); g.lineTo(crown.x + wt, crown.y); g.lineTo(wb, 0); g.closePath(); g.fill();
+  g.strokeStyle = 'rgba(80,50,20,.35)'; g.lineWidth = Math.max(1, u * 0.02);
+  for (let i = 0; i < 5; i++) { const f = 0.15 + i * 0.17, yy = -Ht * f, xx = crown.x * f; g.beginPath(); g.moveTo(xx - lerp(wb, wt, f), yy + u * 0.05); g.quadraticCurveTo(xx, yy - u * 0.08, xx + lerp(wb, wt, f), yy); g.stroke(); }
+  // huge paddle leaves arching out of the top
+  const n = 2 + Math.floor(k01(s, 1.6, 5) * 4);
+  const leaf = (a, L, wmax, col) => {
+    const dir = { x: Math.sin(a), y: -Math.cos(a) }, sag = (0.1 + Math.abs(Math.sin(a)) * 0.45 + droop * 0.6) * L;
+    const mid = f => ({ x: crown.x + dir.x * L * f, y: crown.y + dir.y * L * f + sag * f * f });
+    const nrm = f => { const a2 = mid(Math.max(0, f - 0.02)), b2 = mid(Math.min(1, f + 0.02)), dx = b2.x - a2.x, dy = b2.y - a2.y, m = Math.hypot(dx, dy) || 1; return { x: -dy / m, y: dx / m }; };
+    const wid = f => f < 0.2 ? wmax * 0.06 : wmax * Math.pow(Math.sin((f - 0.2) / 0.8 * Math.PI), 0.6);
+    g.fillStyle = col; g.beginPath();
+    for (let i = 0; i <= 26; i++) { const f = i / 26, p = mid(f), q = nrm(f); g.lineTo(p.x + q.x * wid(f), p.y + q.y * wid(f)); }
+    for (let i = 26; i >= 0; i--) { const f = i / 26, p = mid(f), q = nrm(f); g.lineTo(p.x - q.x * wid(f), p.y - q.y * wid(f)); }
+    g.closePath(); g.fill();
+    // side veins and a couple of wind tears, like real banana leaves
+    g.strokeStyle = 'rgba(0,40,0,.18)'; g.lineWidth = Math.max(1, u * 0.012);
+    for (let i = 0; i < 9; i++) { const f = 0.27 + i * 0.075, p = mid(f), q = nrm(f), w2 = wid(f) * 0.95, p2 = mid(Math.min(1, f + 0.06));
+      for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p2.x + q.x * w2 * sd, p2.y + q.y * w2 * sd); g.stroke(); } }
+    g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = Math.max(1, u * 0.02);
+    for (const f of [0.5, 0.72]) { const p = mid(f), q = nrm(f), w2 = wid(f), p2 = mid(f + 0.05); g.beginPath(); g.moveTo(p.x + q.x * w2 * 0.55, p.y + q.y * w2 * 0.55); g.lineTo(p2.x + q.x * w2, p2.y + q.y * w2); g.stroke(); }
+    g.strokeStyle = mixHex(col, '#f0f5b0', 0.45); g.lineWidth = Math.max(1.5, u * 0.035);
+    g.beginPath(); for (let i = 0; i <= 26; i++) { const p = mid(i / 26); i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y); } g.stroke();
+  };
+  for (let i = 0; i < n; i++) {
+    const side = i % 2 ? 1 : -1, rank = Math.floor(i / 2);
+    const a = side * (1.3 - rank * 0.38) + Math.sin(t * 0.9 + i) * 0.03 + side * droop * 0.3 + lean * 0.15;
+    const L = u * (0.55 + 1.35 * grow) * (1 - rank * 0.1), kk = k01(s, 1.6 + i * 0.45, 2.3 + i * 0.45);
+    if (kk > 0) leaf(a, L * kk, L * 0.24 * kk, mixHex(leafCol, '#2e6b1e', hash(i) * 0.35));
+  }
+  // the new leaf, still rolled up, pointing straight up
+  const nl = u * 0.5 * grow; g.strokeStyle = mixHex(leafCol, '#c6e68a', 0.35); g.lineWidth = Math.max(2, u * 0.09); g.lineCap = 'round';
+  g.beginPath(); g.moveTo(crown.x, crown.y); g.lineTo(crown.x + sway * 0.02 * u, crown.y - nl); g.stroke();
+  // the flower stalk hangs down, with a purple flower bud at the end and bananas growing up from it
+  if (bloom > 0) {
+    const side = 1, sk = ease(bloom);
+    const P = f => ({ x: crown.x + side * u * (0.2 + 0.55 * Math.sin(f * Math.PI * 0.6)) * sk, y: crown.y - u * 0.15 * Math.sin(f * Math.PI) + u * 1.1 * f * f * sk });
+    g.strokeStyle = '#6b8a3a'; g.lineWidth = Math.max(2, u * 0.06);
+    g.beginPath(); for (let i = 0; i <= 16; i++) { const p = P(i / 16); i ? g.lineTo(p.x, p.y) : g.moveTo(crown.x, crown.y); } g.stroke();
+    const e = P(1), hr = u * 0.2 * sk;
+    g.fillStyle = shade(g, e.x, e.y + hr, hr, '#7b1f4a'); g.beginPath(); g.moveTo(e.x - hr * 0.7, e.y); g.quadraticCurveTo(e.x - hr * 0.8, e.y + hr * 1.6, e.x, e.y + hr * 2.4); g.quadraticCurveTo(e.x + hr * 0.8, e.y + hr * 1.6, e.x + hr * 0.7, e.y); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(255,190,220,.35)'; g.lineWidth = Math.max(1, hr * 0.08);
+    for (const f of [0.5, 1.1, 1.7]) { g.beginPath(); g.moveTo(e.x - hr * 0.6 * (1 - f / 2.6), e.y + hr * f); g.quadraticCurveTo(e.x, e.y + hr * (f + 0.35), e.x + hr * 0.6 * (1 - f / 2.6), e.y + hr * f); g.stroke(); }
+    if (fruit > 0) {
+      for (let row = 0; row < 3; row++) {
+        const p = P(0.45 + row * 0.15), L = u * 0.62 * fruit * (1 - row * 0.12);
+        for (let j = 0; j < 5; j++) {
+          const off = (j - 2) * u * 0.08, sd = j < 2 ? -1 : 1;
+          banana(g, p.x + off, p.y, L, sd, fruit, (j - 2) * 0.22);
+        }
+      }
+    }
+  }
+}
+
+function drawCucumber(g, s, u, o, c) {
+  const { grow, bloom, fruit, droop, t, leafCol, stemCol, lean, sway } = c;
+  // a bamboo stick for the vine to climb
+  const stickK = k01(s, 1.8, 2.6);
+  if (stickK > 0) {
+    const sh = u * 2.75 * stickK; g.fillStyle = '#c9a66b'; g.fillRect(u * 0.12, -sh, u * 0.07, sh + u * 0.25);
+    g.fillStyle = '#a5844d'; for (let i = 1; i < 4; i++) g.fillRect(u * 0.11, -sh * i / 4, u * 0.09, u * 0.035);
+  }
+  const H = 2.55 * u * grow;
+  const P = f => ({ x: u * 0.155 + Math.sin(f * Math.PI * 5) * u * 0.13 * Math.min(1, f * 4) + droop * f * f * u * 0.6 + lean * f * u * 0.2 + sway * 0.02 * f * u, y: -H * f * (1 - droop * 0.1) });
+  g.strokeStyle = stemCol; g.lineWidth = Math.max(2, u * 0.065); g.lineCap = 'round';
+  g.beginPath(); g.moveTo(0, 0); for (let i = 0; i <= 40; i++) { const p = P(i / 40); g.lineTo(p.x, p.y); } g.stroke();
+  const cot = k01(s, 1.7, 2.2) * (1 - k01(s, 3.2, 4));
+  if (cot > 0) { const p = P(1); for (const sd of [-1, 1]) leafShape(g, p.x, p.y, u * 0.28 * cot, u * 0.2 * cot, sd < 0 ? Math.PI + 0.5 - droop : -0.5 + droop, mixHex(leafCol, '#9ccc65', 0.4)); }
+  const joints = [];
+  const N = 6;
+  for (let i = 0; i < N; i++) {
+    const si = 2.4 + i * (2.1 / N), kk = k01(s, si, si + 0.6), f = 0.14 + 0.78 * (i / N), p = P(f), side = i % 2 ? 1 : -1;
+    joints.push({ ...p, side });
+    const ang = side > 0 ? -0.35 + droop * 1.1 + Math.sin(t * 1.2 + i) * 0.05 : Math.PI + 0.35 - droop * 1.1 + Math.sin(t * 1.2 + i) * 0.05;
+    lobedLeaf(g, p.x, p.y, u * 0.48 * kk * (1 - f * 0.25), ang, mixHex(leafCol, '#1f5e1c', hash(i + 2) * 0.3));
+    // curly tendrils
+    const tk = k01(s, 3.4 + i * 0.2, 4.2 + i * 0.2);
+    if (tk > 0) {
+      g.strokeStyle = mixHex(stemCol, '#c6e68a', 0.3); g.lineWidth = Math.max(1, u * 0.018); g.beginPath();
+      for (let j = 0; j <= 20; j++) { const a = j / 20 * Math.PI * 4 * tk, rr = u * 0.12 * (1 - j / 26); const x = p.x - side * u * 0.1 * j / 20 * 3 + Math.cos(a) * rr * j / 20, y = p.y - u * 0.08 + Math.sin(a) * rr * j / 20; j ? g.lineTo(x, y) : g.moveTo(p.x, p.y); }
+      g.stroke();
+    }
+  }
+  const tip = P(1);
+  if (s > 2.6) leafShape(g, tip.x, tip.y, u * 0.2 * k01(s, 2.6, 3.4), u * 0.12, -Math.PI / 2 + lean * 0.4 + droop, leafCol);
+  [1, 2, 4].forEach(j => {
+    const p = joints[j]; if (!p) return;
+    const x = p.x + p.side * u * 0.32, y = p.y + u * 0.06;
+    if (fruit < 0.6) flower(g, x, y, u * 0.12 * bloom * (1 - fruit * 1.6), '#ffd23f', '#f5a300', 5);
+    if (fruit > 0) cucumberFruit(g, x, y, u * 0.9 * fruit, p.side, fruit);
+  });
+}
+
 // Draws a plant with its base at the soil surface (0,0); up is -y. s is a continuous stage 0…6.
 // o: droop (0-1), pale (0-1), lean (toward the lamp), t (time), picked (fruits already picked)
 function drawPlant(g, typeName, s, u, o = {}) {
@@ -404,14 +711,19 @@ function drawPlant(g, typeName, s, u, o = {}) {
   }
   if (s < 3) {
     g.globalAlpha = 1 - k01(s, 2.2, 3);
-    g.fillStyle = typeName === 'bean' ? '#e9d3b1' : '#8a6a4a'; g.strokeStyle = 'rgba(0,0,0,.3)'; g.lineWidth = 1.5;
-    g.beginPath(); g.ellipse(0, u * 0.25, u * (typeName === 'bean' ? 0.17 : 0.1), u * (typeName === 'bean' ? 0.11 : 0.07), 0.2, 0, Math.PI * 2); g.fill(); g.stroke();
+    const big = typeName === 'bean', tiny = typeName === 'cactus';
+    g.fillStyle = big ? '#e9d3b1' : tiny || typeName === 'banana' ? '#2a1d14' : '#8a6a4a'; g.strokeStyle = 'rgba(0,0,0,.3)'; g.lineWidth = 1.5;
+    g.beginPath(); g.ellipse(0, u * 0.25, u * (big ? 0.17 : tiny ? 0.06 : 0.1), u * (big ? 0.11 : tiny ? 0.045 : 0.07), 0.2, 0, Math.PI * 2); g.fill(); g.stroke();
     g.globalAlpha = 1;
   }
   if (s < 1.5) return [];
 
   const fruitPts = [];
   const grow = ease(k01(s, 1.5, 5.0));
+  const c = { grow, bloom, fruit, pale, droop, t, leafCol, stemCol, lean, sway };
+  if (typeName === 'cactus') { drawCactus(g, s, u, o, c); return fruitPts; }
+  if (typeName === 'banana') { drawBanana(g, s, u, o, c); return fruitPts; }
+  if (typeName === 'cucumber') { drawCucumber(g, s, u, o, c); return fruitPts; }
   if (typeName === 'strawberry' || typeName === 'lettuce') {
     // low plants: a rosette from the soil
     const n = typeName === 'lettuce' ? 3 + Math.floor(k01(s, 1.5, 6) * 9) : 2 + Math.floor(k01(s, 1.5, 4.5) * 4);
@@ -441,10 +753,8 @@ function drawPlant(g, typeName, s, u, o = {}) {
       g.beginPath(); g.moveTo(0, -u * 0.05); g.quadraticCurveTo(x * 0.5, -u * 0.6, x, y); g.stroke();
       if (fruit < 0.5) flower(g, x, y, u * 0.13 * bloom * (1 - fruit * 2), '#ffffff', '#ffd23f');
       if (fruit > 0 && i >= picked) {
-        const fr = u * 0.24 * fruit; g.fillStyle = mixHex('#cfe8a0', '#e8283a', fruit);
-        g.beginPath(); g.moveTo(x - fr, y); g.quadraticCurveTo(x, y + fr * 2.2, x + fr, y); g.quadraticCurveTo(x, y - fr * 0.5, x - fr, y); g.fill();
-        g.fillStyle = '#ffe9a8'; for (let d = 0; d < 4; d++) g.fillRect(x - fr * 0.4 + (d % 2) * fr * 0.7, y + fr * (0.3 + 0.4 * (d >> 1)), Math.max(2, fr * 0.12), Math.max(2, fr * 0.12));
-        g.fillStyle = '#3f9b3a'; g.beginPath(); g.ellipse(x, y - fr * 0.1, fr * 0.6, fr * 0.2, 0, 0, Math.PI * 2); g.fill();
+        const fr = u * 0.24 * fruit;
+        strawberryFruit(g, x, y, fr * 0.95, fr * 2.0, fruit);
         fruitPts.push({ x, y: y + fr, kind: 'strawberry' });
       }
     }
@@ -481,8 +791,14 @@ function drawPlant(g, typeName, s, u, o = {}) {
       }
       g.fillStyle = open > 0 ? '#6b3f1f' : '#5fa83a'; g.beginPath(); g.arc(tip.x, tip.y, r, 0, Math.PI * 2); g.fill();
       if (fruit > 0 && picked < 1) {
-        g.fillStyle = `rgba(30,18,8,${0.8 * fruit})`;
-        for (let i = 0; i < 26; i++) { const a = i * 2.4, rr = r * 0.85 * Math.sqrt(i / 26); g.beginPath(); g.arc(tip.x + Math.cos(a) * rr, tip.y + Math.sin(a) * rr, r * 0.07, 0, Math.PI * 2); g.fill(); }
+        g.globalAlpha = fruit;
+        for (let i = 1; i < 70; i++) {
+          const a = i * 2.39996, rr = r * 0.9 * Math.sqrt(i / 70), sx = tip.x + Math.cos(a) * rr, sy = tip.y + Math.sin(a) * rr, sr = r * 0.075;
+          g.fillStyle = i % 3 ? '#2b1a0c' : '#3d2814'; g.beginPath(); g.ellipse(sx, sy, sr * 0.6, sr, a, 0, Math.PI * 2); g.fill();
+          g.strokeStyle = 'rgba(235,225,200,.55)'; g.lineWidth = Math.max(0.5, sr * 0.18);
+          g.beginPath(); g.moveTo(sx - Math.cos(a) * sr * 0.7, sy - Math.sin(a) * sr * 0.7); g.lineTo(sx + Math.cos(a) * sr * 0.7, sy + Math.sin(a) * sr * 0.7); g.stroke();
+        }
+        g.globalAlpha = 1;
         fruitPts.push({ x: tip.x, y: tip.y, kind: 'seeds' });
       }
     }
@@ -498,18 +814,14 @@ function drawPlant(g, typeName, s, u, o = {}) {
     if (fruit < 0.6) flower(g, x, y, u * 0.1 * bloom * (1 - fruit * 1.6), typeName === 'bean' ? '#e9d5ff' : '#ffd23f', typeName === 'bean' ? '#a855f7' : '#f59e0b');
     if (fruit > 0 && idx >= picked) {
       if (typeName === 'bean') {
-        const L = u * 0.75 * fruit, px = x + side * u * 0.2;
-        g.save(); g.translate(px, y); g.rotate(-side * 0.55 + Math.sin(t + j) * 0.05);
-        g.fillStyle = '#9be05a'; g.strokeStyle = '#3f7d22'; g.lineWidth = Math.max(2, u * 0.03);
-        g.beginPath(); g.roundRect(-u * 0.08, 0, u * 0.16, L, u * 0.08); g.fill(); g.stroke();
-        g.fillStyle = 'rgba(255,255,255,.25)'; for (let b = 0; b < 3; b++) { g.beginPath(); g.arc(0, L * (0.25 + b * 0.25), u * 0.035, 0, Math.PI * 2); g.fill(); }
-        g.restore();
+        const L = u * 0.8 * fruit, px = x + side * u * 0.12;
+        beanPod(g, px, y, L, side, fruit, t);
+        if (idx !== 1) beanPod(g, px - side * u * 0.1, y + u * 0.04, L * 0.85, -side, fruit, t);
         fruitPts.push({ x: px, y: y + L * 0.5, kind: 'pod' });
       } else {
-        const r = u * 0.17 * fruit;
-        g.fillStyle = mixHex('#8fd16a', '#e53935', fruit); g.beginPath(); g.arc(x, y + r, r, 0, Math.PI * 2); g.fill();
-        g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.arc(x - r * 0.35, y + r * 0.65, r * 0.25, 0, Math.PI * 2); g.fill();
-        g.fillStyle = '#2e7d32'; star(g, x, y + r * 0.1, r * 0.45, '#2e7d32');
+        const r = u * 0.18 * fruit;
+        if (idx % 2 === 0) tomatoFruit(g, x + side * r * 1.5, y + r * 0.35, r * 0.82, fruit * 0.85);
+        tomatoFruit(g, x, y, r, fruit);
         fruitPts.push({ x, y: y + r, kind: 'tomato' });
       }
     }
@@ -732,7 +1044,7 @@ function bigButton(run, icon, label) {
 }
 let chooseResolve = null;
 function choose(run, items) {
-  const box = $('choices'); box.innerHTML = ''; focusIdx = -1;
+  const box = $('choices'); box.innerHTML = ''; focusIdx = -1; box.classList.toggle('many', items.length > 4);
   items.forEach((it, i) => {
     const b = document.createElement('button'); b.className = 'choice';
     b.innerHTML = `<div class="emo">${it.icon}</div><div>${it.label}</div>`;
@@ -773,7 +1085,7 @@ ParentCard.mount({
 // ---------- album ----------
 function thumb(type, stage) {
   const c = document.createElement('canvas'); c.width = 140; c.height = 190;
-  const u = 36, g = c.getContext('2d'); g.translate(70, 190 - 2.08 * u);
+  const u = Math.min(36, 112 / TYPES[type].h), g = c.getContext('2d'); g.translate(70, 190 - 2.08 * u);
   g.save();
   drawPotBack(g, u, 1, 0.8); drawPlant(g, type, stage, u, { t: 1 }); drawPotFront(g, u, null, 0);
   g.restore(); return c;
@@ -1037,7 +1349,7 @@ const JOBS = {
     await pourWater(run);
     if (needed) {
       await tween(1.2, k => { S.droop = S.droop * (1 - k); });
-      await line(run, pick([`Glug, glug! ${N()} is drinking the water.`, `Ahh! ${N()} feels much better now.`]));
+      await line(run, G.plant && G.plant.type === 'cactus' ? `Ahh! A cactus needs just a little water, and ${N()} got it.` : pick([`Glug, glug! ${N()} is drinking the water.`, `Ahh! ${N()} feels much better now.`]));
     } else if (full) {
       S.faceOverride = 'full'; S.faceTimer = 2.5;
       for (let i = 0; i < 6; i++) S.bubbles.push({ x: PX + rand(-1, 1) * U, y: SY - rand(0.2, 1.2) * U, r: rand(0.14, 0.26) * U, vx: rand(-25, 25), vy: rand(-30, -10), life: 25 });
