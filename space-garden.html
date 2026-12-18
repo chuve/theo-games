@@ -1213,16 +1213,13 @@ async function askWeekday(run) {
 
 async function planting(run, firstEver) {
   S.mode = 'ceremony';
-  let type = 'bean';
   if (firstEver) {
     await line(run, "Hello, gardener astronaut! I'm Captain Nova. Welcome to the space garden!");
-    await line(run, "Plants grow on the space station too. Let's grow one together! Here is a bean seed.");
-  } else {
-    await line(run, "What should we grow next?");
-    const opts = Object.keys(TYPES).filter(k => k !== G.lastType);
-    type = await choose(run, opts.map(k => ({ icon: TYPES[k].emoji, label: TYPES[k].label, val: k })));
-    await line(run, `A ${TYPES[type].label.toLowerCase()}! Good idea.`);
-  }
+    await line(run, "Plants grow on the space station too. Let's grow one together! What should we grow?");
+  } else await line(run, "What should we grow next?");
+  const opts = Object.keys(TYPES).filter(k => k !== G.lastType);
+  const type = await choose(run, opts.map(k => ({ icon: TYPES[k].emoji, label: TYPES[k].label, val: k })));
+  await line(run, `A ${TYPES[type].label.toLowerCase()}! Good idea.`);
   const T = TYPES[type];
   S.typeDraw = type; S.stageDraw = 0; S.soil = 0; S.seedDrop = 0; S.wet = 0; S.droop = 0; S.pale = 0; S.crumbs = []; S.lampT = 1;
   await line(run, 'First, our space pot needs soil. Tap the soil!');
