@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Moon Truck Rally</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#05061a;
+    font-family:'Fredoka',system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none}
+  canvas#game{display:block;width:100vw;height:100vh}
+  /* no backdrop-filter over the canvas: it is very slow on the Mac mini's GPU */
+  .panel{background:rgba(18,24,56,.8);border:2px solid rgba(255,255,255,.22);border-radius:20px;box-shadow:0 8px 28px rgba(0,0,0,.3)}
+  .hidden{opacity:0;pointer-events:none}
+
+  #title{position:fixed;top:18px;left:22px;z-index:10;font-size:30px;font-weight:700;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0,0,.35)}
+  #title small{display:block;font-size:13px;font-weight:500;letter-spacing:3px;opacity:.85}
+  #topbar{position:fixed;top:18px;right:22px;z-index:20;display:flex;gap:10px;align-items:center}
+  #back{color:#fff;text-decoration:none;font-size:15px;font-weight:600;letter-spacing:1px;padding:12px 16px;
+    border-radius:12px;background:rgba(20,24,48,.72);border:1px solid rgba(255,255,255,.3)}
+  #back:hover{background:rgba(60,70,140,.85)}
+
+  #bubble{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:25;max-width:min(760px,86vw);text-align:center;
+    font-size:28px;font-weight:600;padding:12px 26px;pointer-events:none;transition:opacity .3s}
+
+  #dice{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:22;width:132px;height:132px;border-radius:30px;
+    background:#fff;border:5px solid #ffd23f;box-shadow:0 9px 0 #c79a12,0 14px 30px rgba(0,0,0,.4);cursor:pointer;
+    display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:14px;box-sizing:border-box;transition:opacity .3s}
+  #dice.ready{animation:pulse 1.4s ease-in-out infinite}
+  #dice.rolling{animation:shake .12s linear infinite}
+  #dice i{display:block;width:26px;height:26px;margin:auto;border-radius:50%;background:transparent}
+  #dice i.on{background:#e8343a}
+  #dice .tap{position:absolute;left:0;right:0;bottom:-34px;text-align:center;font-size:20px;font-weight:700;text-shadow:0 2px 0 rgba(0,0,0,.4)}
+  @keyframes pulse{0%,100%{scale:1}50%{scale:1.07}}
+  @keyframes shake{0%{rotate:-12deg}50%{rotate:12deg}100%{rotate:-12deg}}
+
+  #choices{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:21;display:flex;gap:16px;transition:opacity .3s, transform .3s}
+  #choices.hidden{transform:translate(-50%,40px)}
+  .choice{width:160px;height:146px;border-radius:26px;border:4px solid rgba(255,255,255,.85);background:#2b3a7a;color:#fff;cursor:pointer;
+    font:700 22px 'Fredoka',sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    box-shadow:0 7px 0 #17204a;padding:6px;transition:transform .15s, background .15s, opacity .3s}
+  .choice .emo{font-size:62px;line-height:1.15}
+  .choice:hover{background:#4054b0;transform:translateY(-5px)}
+  .choice.gold{border-color:#ffd23f;box-shadow:0 7px 0 #8a6a00,0 0 18px rgba(255,210,63,.6)}
+  .choice.used{opacity:.3;pointer-events:none}
+  @media (max-width:600px){#choices{gap:10px} .choice{width:104px;height:104px;font-size:15px;border-radius:20px} .choice .emo{font-size:42px}
+    #bubble{font-size:21px;top:120px} #title{font-size:22px} #dice{width:104px;height:104px;padding:10px} #dice i{width:20px;height:20px}}
+
+  .bigbtn{font:700 30px 'Fredoka',sans-serif;color:#fff;padding:16px 40px;border-radius:999px;border:4px solid #fff;cursor:pointer;
+    background:linear-gradient(180deg,#ff7a3d,#e8361f);box-shadow:0 9px 0 #9c2412;margin:0 8px;text-decoration:none;display:inline-block}
+  .bigbtn.blue{background:linear-gradient(180deg,#4c8dff,#2a5fd6);box-shadow:0 9px 0 #173c8f}
+  .bigbtn.alt{background:transparent;box-shadow:none;font-size:22px;padding:12px 26px}
+  #start{position:fixed;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center;padding-bottom:50px}
+  #start .bigbtn{font-size:36px;animation:pulse 1.6s ease-in-out infinite}
+  #go{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);z-index:23;animation:pulse 1.4s ease-in-out infinite;transition:opacity .3s}
+  #done{position:fixed;inset:0;z-index:35;display:flex;align-items:flex-end;justify-content:center;padding-bottom:40px;transition:opacity .4s}
+  #done .box{padding:20px 30px;text-align:center}
+  #done h2{margin:0 0 14px;font-size:30px}
+  #loading{position:fixed;inset:0;z-index:200;background:#05061a;display:flex;align-items:center;justify-content:center;
+    font-size:34px;font-weight:700;transition:opacity .5s}
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+</script>
+<script src="speak.js"></script>
+<script src="parent-card.js"></script>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="title">MOON TRUCK RALLY<small>DRIVE · THINK · FIX</small></div>
+<div id="topbar"><a id="back" href="index.html">← ARCADE</a></div>
+<div id="bubble" class="panel hidden"></div>
+<div id="dice" class="hidden"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><div class="tap">TAP!</div></div>
+<div id="choices" class="hidden"></div>
+<button id="go" class="bigbtn hidden"></button>
+<div id="start"><button class="bigbtn" id="startBtn">🚚 Let's drive!</button></div>
+<div id="done" class="hidden"><div class="box panel"><h2>🏆 You did it!</h2>
+  <button class="bigbtn blue" id="again">🚚 Drive again</button><a class="bigbtn alt" href="index.html">← Arcade</a></div></div>
+<div id="loading">🚚 Getting the truck ready…</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* =========================================================
+   Moon Truck Rally: a board game on the Moon. Tap the dice, the
+   truck hops 1-3 stops. Problem stops (a rock, a crater, a flat tyre,
+   a dark tunnel, a little alien who needs help…) ask "What should we
+   do?": pick a tool, try it, see what happens. A wrong tool does
+   something funny and Nova gives a clue. No fail states, no score.
+   Every 5 stops: pick an upgrade for the truck (kept for next time);
+   some upgrades help with some problems.
+   ========================================================= */
+
+const $ = id => document.getElementById(id);
+const Speak = window.Speak;
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+
+// ---------- state ----------
+const S = {
+  time: 0, paused: false, fast: false, mode: 'start', pos: 0, u: 0, hy: 0, extraY: 0, pitch: 0, roll: 0, squash: 0,
+  manual: false, solved: 0, plan: {}, prob: null, camMode: 'board', choosing: false, rolling: false, busy: false, dice: 0,
+};
+const SAVE_KEY = 'mtr.truck';
+let T = { up: [], color: '#e8343a' };
+try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && Array.isArray(s.up)) T = s; } catch (e) {}
+const saveTruck = () => localStorage.setItem(SAVE_KEY, JSON.stringify(T));
+const has = k => T.up.includes(k);
+
+// ---------- voice and game-time scheduling ----------
+const voice = { id: 0, on: false, until: 0 };
+function say(t) {
+  if (S.fast) return Promise.resolve();
+  const id = ++voice.id; voice.on = true; voice.until = performance.now() + 1500 + t.length * 85;
+  return Speak.speak(t).then(() => { if (voice.id === id) voice.on = false; });
+}
+const talking = () => voice.on && performance.now() < voice.until;
+const waits = [], tweens = [], conds = [];
+const wait = s => new Promise(res => waits.push({ at: S.time + s, res }));
+const tween = (d, fn) => new Promise(res => tweens.push({ t: 0, d, fn, res }));
+const until = cond => new Promise(res => conds.push({ cond, res }));
+function bubble(text) { const b = $('bubble'); if (text) b.textContent = text; b.classList.toggle('hidden', !text); }
+async function line(text, min = 0.7) {
+  bubble(text); say(text);
+  await wait(min);
+  if (!S.fast) await until(() => !talking());
+  await wait(0.25);
+}
+Speak.preload(['One!', 'Two!', 'Three!']);
+
+// ---------- sound ----------
+function ac() { try { return Speak.audio(); } catch (e) { return null; } }
+function tone(f, dur, { type = 'sine', vol = 0.12, at = 0, to = null } = {}) {
+  const a = ac(); if (!a || a.state !== 'running') return;
+  const t0 = a.currentTime + at, o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t0); if (to) o.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g).connect(a.destination); o.start(t0); o.stop(t0 + dur + 0.05);
+}
+let noiseBuf = null;
+function noise(dur, { f = 800, q = 1, vol = 0.2, to = null, type = 'bandpass', at = 0 } = {}) {
+  const a = ac(); if (!a || a.state !== 'running') return;
+  if (!noiseBuf) { noiseBuf = a.createBuffer(1, a.sampleRate, a.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const t0 = a.currentTime + at, s = a.createBufferSource(), fl = a.createBiquadFilter(), g = a.createGain();
+  s.buffer = noiseBuf; s.loop = true; fl.type = type; fl.Q.value = q; fl.frequency.setValueAtTime(f, t0);
+  if (to) fl.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + dur * 0.2); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  s.connect(fl).connect(g).connect(a.destination); s.start(t0); s.stop(t0 + dur + 0.05);
+}
+const SFX = {
+  boing: () => tone(220, 0.35, { type: 'triangle', to: 520, vol: 0.1 }),
+  thud: () => noise(0.25, { f: 200, q: 0.7, vol: 0.25, type: 'lowpass' }),
+  horn: () => { tone(392, 0.28, { type: 'square', vol: 0.07 }); tone(392, 0.4, { type: 'square', vol: 0.07, at: 0.35 }); },
+  pump: () => noise(0.3, { f: 2500, q: 0.8, vol: 0.14, to: 1200 }),
+  clank: () => { tone(900, 0.08, { type: 'square', vol: 0.06 }); tone(1300, 0.06, { type: 'square', vol: 0.05, at: 0.05 }); },
+  whoosh: () => noise(0.8, { f: 400, q: 0.6, vol: 0.2, to: 2400 }),
+  pop: () => tone(600, 0.12, { type: 'sine', to: 1200, vol: 0.12 }),
+  sad: () => tone(330, 0.5, { type: 'triangle', to: 200, vol: 0.09 }),
+  cheer: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.25, { type: 'triangle', vol: 0.1, at: i * 0.1 })),
+  engine: () => noise(1.2, { f: 120, q: 1.2, vol: 0.25, type: 'lowpass', to: 260 }),
+  sputter: () => { for (let i = 0; i < 4; i++) noise(0.12, { f: 150, q: 1, vol: 0.25, type: 'lowpass', at: i * 0.22 }); },
+  wind: () => noise(3, { f: 500, q: 0.4, vol: 0.12, to: 900 }),
+  meteor: () => noise(0.6, { f: 1800, q: 0.7, vol: 0.12, to: 300 }),
+  tune: () => [523, 587, 659, 523, 659, 784].forEach((f, i) => tone(f, 0.22, { type: 'triangle', vol: 0.08, at: i * 0.2 })),
+  crunch: () => { for (let i = 0; i < 3; i++) noise(0.08, { f: 2000, q: 0.5, vol: 0.15, at: i * 0.15 }); },
+};
+
+// ---------- renderer ----------
+const canvas = $('game');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const gl = renderer.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info');
+const GPU = String(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+const LOW = /intel|swiftshader|llvmpipe/i.test(GPU);
+renderer.setPixelRatio(Math.min(devicePixelRatio, LOW ? 1 : 1.5));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x05061a);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 1000);
+scene.add(new THREE.HemisphereLight(0xe4e8ff, 0x40404e, 1.15));
+const sun = new THREE.DirectionalLight(0xfff4e0, 2.1); sun.position.set(-20, 30, 18); scene.add(sun);
+const lambert = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
+
+// ---------- textures from canvas ----------
+const texCache = {};
+function emojiTex(e) {
+  if (texCache[e]) return texCache[e];
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  g.font = '100px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(e, 64, 72);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return (texCache[e] = t);
+}
+function sprite(tex, size, extra = {}) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, ...extra }));
+  s.scale.set(size, size, 1); return s;
+}
+const emoji = (e, size = 1) => sprite(emojiTex(e), size);
+function textTex(text, color = '#fff', stroke = '#1b2550', w = 512, h = 128, px = 74) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+  g.font = `700 ${px}px Fredoka, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 14; g.strokeStyle = stroke; g.lineJoin = 'round'; g.strokeText(text, w / 2, h / 2 + 4); g.fillStyle = color; g.fillText(text, w / 2, h / 2 + 4);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const softTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
+})();
+// Captain Nova's face in her helmet, in a few moods
+function novaTex(mood) {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = '#ffffff'; g.beginPath(); g.arc(128, 128, 118, 0, Math.PI * 2); g.fill();
+  g.lineWidth = 10; g.strokeStyle = '#c4cde0'; g.stroke();
+  g.fillStyle = '#bfe4ff'; g.beginPath(); g.arc(128, 132, 96, 0, Math.PI * 2); g.fill();
+  g.save(); g.beginPath(); g.arc(128, 140, 76, 0, Math.PI * 2); g.clip();
+  g.fillStyle = '#d99a6c'; g.fillRect(40, 50, 180, 180);
+  g.fillStyle = '#2e2420'; g.beginPath(); g.ellipse(128, 78, 90, 44, 0, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.ellipse(80, 100, 26, 20, -0.6, 0, Math.PI * 2); g.fill();
+  g.restore();
+  const eyeY = mood === 'wow' ? 136 : 142, er = mood === 'wow' ? 13 : 11;
+  for (const x of [102, 154]) { g.fillStyle = '#1b1210'; g.beginPath(); g.arc(x, eyeY, er, 0, Math.PI * 2); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x + 4, eyeY - 4, 4, 0, Math.PI * 2); g.fill(); }
+  if (mood === 'worried') { g.strokeStyle = '#2e2420'; g.lineWidth = 5; for (const [x, d] of [[102, 1], [154, -1]]) { g.beginPath(); g.moveTo(x - 14, eyeY - 18 - d * 4); g.lineTo(x + 14, eyeY - 18 + d * 4); g.stroke(); } }
+  g.fillStyle = 'rgba(255,120,120,.45)'; for (const x of [84, 172]) { g.beginPath(); g.arc(x, 168, 12, 0, Math.PI * 2); g.fill(); }
+  g.strokeStyle = '#6b2a1a'; g.fillStyle = '#7a2a1e'; g.lineWidth = 7; g.lineCap = 'round';
+  if (mood === 'happy') { g.beginPath(); g.arc(128, 160, 26, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke(); }
+  else if (mood === 'worried') { g.beginPath(); g.ellipse(128, 182, 10, 8, 0, 0, Math.PI * 2); g.fill(); }
+  else { g.beginPath(); g.ellipse(128, 180, 15, 18, 0, 0, Math.PI * 2); g.fill(); }
+  g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.ellipse(80, 82, 30, 14, -0.7, 0, Math.PI * 2); g.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const NOVA = { happy: novaTex('happy'), worried: novaTex('worried'), wow: novaTex('wow') };
+
+// ---------- the Moon ----------
+const H = (x, z) => -z * 0.16 + 0.35 * Math.sin(x * 0.22 + 1) + 0.25 * Math.cos(z * 0.35 + x * 0.12);
+{
+  const geo = new THREE.PlaneGeometry(220, 220, 110, 110); geo.rotateX(-Math.PI / 2);
+  const p = geo.attributes.position, col = [];
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i), r = Math.hypot(x, z * 1.3);
+    const hills = r > 34 ? Math.pow((r - 34) / 30, 2) * 6 * (0.6 + 0.4 * Math.sin(x * 0.13) * Math.cos(z * 0.11)) : 0;
+    p.setY(i, H(x, z) + hills);
+    const k = 0.45 + 0.08 * Math.sin(x * 1.7 + z * 2.3) * Math.cos(z * 0.9) + 0.05 * Math.sin(x * 0.31 - z * 0.27) + rand(-0.025, 0.025);
+    col.push(k, k, k * 1.04);
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
+  scene.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true })));
+  // stars and the Earth
+  const sp = []; for (let i = 0; i < 900; i++) { const a = rand(0, Math.PI * 2), e = rand(0.08, 1.3), r = 400; sp.push(Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r); }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
+  scene.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false })));
+  const ec = document.createElement('canvas'); ec.width = ec.height = 256; const eg = ec.getContext('2d');
+  eg.fillStyle = '#2f7de0'; eg.fillRect(0, 0, 256, 256); eg.fillStyle = '#4cae4f';
+  for (let i = 0; i < 9; i++) { eg.beginPath(); eg.ellipse(rand(0, 256), rand(40, 216), rand(18, 46), rand(12, 30), rand(0, 3), 0, Math.PI * 2); eg.fill(); }
+  eg.fillStyle = 'rgba(255,255,255,.75)'; for (let i = 0; i < 12; i++) { eg.beginPath(); eg.ellipse(rand(0, 256), rand(0, 256), rand(16, 40), rand(4, 9), 0, 0, Math.PI * 2); eg.fill(); }
+  const et = new THREE.CanvasTexture(ec); et.colorSpace = THREE.SRGBColorSpace;
+  const earth = new THREE.Mesh(new THREE.SphereGeometry(14, 32, 20), new THREE.MeshLambertMaterial({ map: et, emissive: 0x112244 }));
+  earth.position.set(60, 75, -230); scene.add(earth);
+  const glow = sprite(softTex, 46, { color: 0x6fb2ff, opacity: 0.45, blending: THREE.AdditiveBlending }); glow.position.copy(earth.position); scene.add(glow);
+}
+
+// craters and rocks, kept off the road
+function decorate() {
+  const pts = []; for (let i = 0; i <= 200; i++) pts.push(curve.getPointAt(i / 200));
+  const clear = (x, z, r) => pts.every(p => Math.hypot(p.x - x, p.z - z) > r + 2.2) && Math.hypot(x - FIN.pad.x, z - FIN.pad.z) > r + 4 && Math.hypot(x - FIN.crater.x, z - FIN.crater.z) > r + 3;
+  const rimM = lambert(0x8a8a96), holeM = lambert(0x55555f), rockM = lambert(0x77757a);
+  let made = 0;
+  for (let n = 0; n < 400 && made < 26; n++) {
+    const x = rand(-34, 30), z = rand(-22, 20), r = rand(0.6, 2.4); if (!clear(x, z, r)) continue; made++;
+    const e = 0.05, nrm = V(-(H(x + e, z) - H(x - e, z)) / (2 * e), 1, -(H(x, z + e) - H(x, z - e)) / (2 * e)).normalize();
+    const g = new THREE.Group(); g.position.set(x, H(x, z), z); g.quaternion.setFromUnitVectors(V(0, 1, 0), nrm); scene.add(g);
+    const hole = new THREE.Mesh(new THREE.CircleGeometry(r, 24), holeM); hole.rotation.x = -Math.PI / 2; hole.position.y = 0.06; g.add(hole);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(r, r * 0.16, 6, 24), rimM); rim.rotation.x = -Math.PI / 2; rim.scale.z = 0.7; rim.position.y = 0.05; g.add(rim);
+  }
+  made = 0;
+  for (let n = 0; n < 400 && made < 30; n++) {
+    const x = rand(-34, 30), z = rand(-22, 20), r = rand(0.2, 0.7); if (!clear(x, z, r)) continue; made++;
+    const m = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), rockM); m.position.set(x, H(x, z) + r * 0.4, z); m.rotation.set(rand(0, 3), rand(0, 3), 0); m.scale.y = 0.7; scene.add(m);
+  }
+}
+
+// ---------- the track: 25 stops snaking down the hill ----------
+const ROWZ = [-10.5, -3.5, 3.5, 10.5], XR = 12, OX = 3;
+const ctrl = [];
+ROWZ.forEach((z, r) => {
+  const xs = r % 2 ? [XR, 4, -4, -XR] : [-XR, -4, 4, XR];
+  xs.forEach(x => ctrl.push(V(x + OX, 0, z)));
+  if (r < 3) ctrl.push(V((r % 2 ? -XR - 3.4 : XR + 3.4) + OX, 0, (z + ROWZ[r + 1]) / 2));
+});
+const curve = new THREE.CatmullRomCurve3(ctrl, false, 'centripetal');
+const LEN = curve.getLength(), N = 25;
+const uStop = i => i / N;
+function at(u) { const p = curve.getPointAt(clamp(u, 0, 1)); p.y = H(p.x, p.z); return p; }
+function dirAt(u) { const t = curve.getTangentAt(clamp(u, 0, 1)); t.y = 0; return t.normalize(); }
+{
+  // road ribbon with two tyre tracks
+  const ribbon = (w, off, y, color) => {
+    const pos = [], idx = [], n = 520;
+    for (let i = 0; i <= n; i++) {
+      const u = i / n, p = curve.getPointAt(u), d = dirAt(u), nx = -d.z, nz = d.x;
+      for (const s of [-1, 1]) { const x = p.x + nx * (off + s * w / 2), z = p.z + nz * (off + s * w / 2); pos.push(x, H(x, z) + y, z); }
+      if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, lambert(color, { side: THREE.DoubleSide })); scene.add(m);
+  };
+  ribbon(2.7, 0, 0.07, 0xcfc6b2);
+  ribbon(0.2, 0.55, 0.09, 0x9c9482); ribbon(0.2, -0.55, 0.09, 0x9c9482);
+}
+const STOP_COLS = [0xe8343a, 0xf39a3a, 0x2f8a4f, 0x3a8fe0, 0x9b59d0, 0xffc928];
+const stops = [];
+for (let i = 0; i <= N; i++) {
+  const p = at(uStop(i)), g = new THREE.Group(); g.position.copy(p);
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.16, 30), lambert(0xffffff)); rim.position.y = 0.08; g.add(rim);
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(1.02, 1.02, 0.24, 30), lambert(i ? STOP_COLS[(i * 7) % 6] : 0x333344)); top.position.y = 0.14; g.add(top);
+  scene.add(g); stops.push({ g, top, p, marker: null });
+}
+// START and the finish: a crater to jump, then the big "YOU DID IT!" tyre
+const startTxt = sprite(textTex('START', '#ffd23f'), 4.2); startTxt.scale.y = 1.05; startTxt.position.copy(stops[0].p).add(V(-0.4, 2.6, 0)); scene.add(startTxt);
+const FIN = { crater: at(1).add(V(-4.4, 0, 0)), pad: at(1).add(V(-8.8, 0, 0)) };
+FIN.crater.y = H(FIN.crater.x, FIN.crater.z); FIN.pad.y = H(FIN.pad.x, FIN.pad.z);
+{
+  const c = new THREE.Mesh(new THREE.CircleGeometry(1.9, 32), lambert(0x34343e)); c.rotation.x = -Math.PI / 2; c.position.copy(FIN.crater).add(V(0, 0.1, 0)); scene.add(c);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(2.0, 0.28, 10, 32), lambert(0xa8a8b4)); rim.rotation.x = -Math.PI / 2; rim.position.copy(c.position); scene.add(rim);
+  const pad = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.2, 0.3, 32), lambert(0xffd23f)); pad.position.copy(FIN.pad).add(V(0, 0.15, 0)); scene.add(pad);
+  const tyre = new THREE.Group(); tyre.position.copy(FIN.pad).add(V(-0.6, 1.9, -2.6));
+  const tor = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.5, 14, 32), lambert(0x1d1d22)); tyre.add(tor);
+  const hub = new THREE.Mesh(new THREE.CircleGeometry(0.85, 32), new THREE.MeshBasicMaterial({ map: textTex('YOU DID IT!', '#e8343a', '#1d1d22', 256, 256, 46) }));
+  hub.position.z = 0.05; tyre.add(hub); tyre.rotation.y = 0.25; scene.add(tyre);
+  FIN.tyre = tyre;
+}
+
+decorate();
+
+// ---------- the truck ----------
+const truck = new THREE.Group(), lift = new THREE.Group(); truck.add(lift); scene.add(truck);
+const R = 0.45, paint = lambert(T.color);
+const wheels = [];
+for (const [x, z] of [[0.72, 0.64], [0.72, -0.64], [-0.72, 0.64], [-0.72, -0.64]]) {
+  // wg holds position and squash (a flat tyre squashes straight down); spin turns inside it
+  const wg = new THREE.Group(), spin = new THREE.Group(), base = V(x, R, z); wg.position.copy(base); wg.add(spin);
+  const tyre = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 0.36, 22), lambert(0x1e1e24)); tyre.rotation.x = Math.PI / 2; spin.add(tyre);
+  const treads = new THREE.Mesh(new THREE.TorusGeometry(R * 0.97, 0.05, 6, 22), lambert(0x34343c)); treads.position.z = Math.sign(z) * 0.17; spin.add(treads);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.45, R * 0.45, 0.38, 14), lambert(0xffd23f)); hub.rotation.x = Math.PI / 2; spin.add(hub);
+  const spoke = new THREE.Mesh(new THREE.BoxGeometry(R * 1.3, 0.09, 0.4), lambert(0xc9c9d4)); spin.add(spoke);
+  const spoke2 = spoke.clone(); spoke2.rotation.z = Math.PI / 2; spin.add(spoke2);
+  truck.add(wg); wheels.push({ wg, spin, base, flat: 0, wobble: 0 });
+}
+{
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.18, 0.7), lambert(0x2a2a33)); lift.add(chassis);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.44, 1.12), paint); body.position.y = 0.32; lift.add(body);
+  const hood = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.16, 1.0), paint); hood.position.set(0.6, 0.6, 0); lift.add(hood);
+  const bumper = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.2, 1.16), lambert(0x2a2a33)); bumper.position.set(1.04, 0.2, 0); lift.add(bumper);
+  const cageM = lambert(0xdfe3ee);
+  for (const [x, z] of [[0.15, 0.5], [0.15, -0.5], [-0.75, 0.5], [-0.75, -0.5]]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.75, 8), cageM); post.position.set(x, 0.9, z); lift.add(post); }
+  for (const z of [0.5, -0.5]) { const bar = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.08, 0.08), cageM); bar.position.set(-0.3, 1.27, z); lift.add(bar); }
+  for (const x of [0.15, -0.75]) { const bar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 1.06), cageM); bar.position.set(x, 1.27, 0); lift.add(bar); }
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.7), lambert(0x2b3a7a)); seat.position.set(-0.4, 0.68, 0); lift.add(seat);
+  const suit = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.4, 12), lambert(0xf4f6fb)); suit.position.set(-0.3, 0.8, 0); lift.add(suit);
+  for (const [x, z] of [[0.72, 0.42], [0.72, -0.42], [-0.72, 0.42], [-0.72, -0.42]]) { const spr = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.5, 8), lambert(0xffc928)); spr.position.set(x, -0.15, z); spr.name = 'spring'; lift.add(spr); }
+}
+const nova = sprite(NOVA.happy, 0.82); nova.position.set(-0.3, 1.2, 0); lift.add(nova);
+const setFace = m => { nova.material.map = NOVA[m]; nova.material.needsUpdate = true; };
+// windscreen, and the dust that can cover it
+const screenM = new THREE.MeshLambertMaterial({ color: 0xbfe4ff, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false });
+const windscreen = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.5), screenM); windscreen.rotation.y = Math.PI / 2; windscreen.position.set(0.15, 1.0, 0); lift.add(windscreen);
+const dustTex = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#8f846e'; g.fillRect(0, 0, 128, 64); g.fillStyle = 'rgba(70,60,45,.5)'; for (let i = 0; i < 40; i++) { g.beginPath(); g.arc(rand(0, 128), rand(0, 64), rand(2, 9), 0, 7); g.fill(); } return new THREE.CanvasTexture(c); })();
+const dustM = new THREE.MeshLambertMaterial({ map: dustTex, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
+const dustPane = new THREE.Mesh(new THREE.PlaneGeometry(1.02, 0.52), dustM); dustPane.rotation.y = Math.PI / 2; dustPane.position.set(0.17, 1.0, 0); lift.add(dustPane);
+const wiper = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.48, 0.05), lambert(0x222228)); wiper.geometry.translate(0, 0.24, 0); wiper.position.set(0.19, 0.76, 0); wiper.visible = false; lift.add(wiper);
+
+// upgrades
+const UP = {};
+{
+  const lights = new THREE.Group(), beams = [];
+  for (const z of [0.36, -0.36]) {
+    const l = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 12), new THREE.MeshBasicMaterial({ color: 0xfff6c0 })); l.rotation.z = Math.PI / 2; l.position.set(1.1, 0.36, z); lights.add(l);
+    const b = new THREE.Mesh(new THREE.ConeGeometry(1.1, 4.5, 18, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    b.rotation.z = Math.PI / 2; b.position.set(3.4, 0.25, z); lights.add(b); beams.push(b);
+  }
+  lift.add(lights); UP.lights = lights; UP.beams = beams;
+  const fc = document.createElement('canvas'); fc.width = 256; fc.height = 64; const fg = fc.getContext('2d');
+  for (const [col, k] of [['#ff6a1a', 1], ['#ffd23f', 0.6]]) { fg.fillStyle = col; fg.beginPath(); fg.moveTo(256, 64 * (1 - (1 - k) / 2)); for (let i = 0; i <= 6; i++) { const x = 256 - i * 40 * k - 20; fg.lineTo(x + 10, 32 + (i % 2 ? -26 : 26) * k); fg.lineTo(x - 14, 32); } fg.lineTo(256, 64 * (1 - k) / 2 + 2); fg.fill(); }
+  const ft = new THREE.CanvasTexture(fc); ft.colorSpace = THREE.SRGBColorSpace;
+  const flames = new THREE.Group();
+  for (const s of [1, -1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.4), new THREE.MeshBasicMaterial({ map: ft, transparent: true, side: THREE.DoubleSide })); m.position.set(0.05, 0.32, s * 0.565); if (s < 0) m.rotation.y = Math.PI; flames.add(m); }
+  lift.add(flames); UP.flames = flames;
+  const flag = new THREE.Group(); const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.4, 6), lambert(0xdddddd)); pole.position.y = 0.7; flag.add(pole);
+  const cc = document.createElement('canvas'); cc.width = 64; cc.height = 48; const cg = cc.getContext('2d'); for (let i = 0; i < 8; i++) for (let j = 0; j < 6; j++) { cg.fillStyle = (i + j) % 2 ? '#111' : '#fff'; cg.fillRect(i * 8, j * 8, 8, 8); }
+  const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.42), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cc), side: THREE.DoubleSide })); cloth.geometry.translate(-0.3, 0, 0); cloth.position.y = 1.2; flag.add(cloth);
+  flag.position.set(-0.92, 0.5, 0.35); lift.add(flag); UP.flag = flag; UP.cloth = cloth;
+  const booster = new THREE.Group(); const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.7, 14), lambert(0xcfd6e6)); tube.rotation.z = Math.PI / 2; booster.add(tube);
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.3, 14), lambert(0xe8343a)); tip.rotation.z = -Math.PI / 2; tip.position.x = 0.5; booster.add(tip);
+  const fire = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.9, 12), new THREE.MeshBasicMaterial({ color: 0xffa21f, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+  fire.rotation.z = Math.PI / 2; fire.position.x = -0.8; fire.visible = false; booster.add(fire);
+  booster.position.set(-1.0, 0.78, -0.2); lift.add(booster); UP.booster = booster; UP.fire = fire;
+}
+const UPGRADES = {
+  bigWheels: { icon: '🛞', label: 'Big wheels', line: 'Big wheels! Now our truck is super tall and bouncy!' },
+  lights:    { icon: '💡', label: 'Lights', line: 'Bright lights! Now we can see in the dark.' },
+  flames:    { icon: '🔥', label: 'Flame paint', line: 'Flame paint! Our truck looks super fast!' },
+  flag:      { icon: '🏁', label: 'Flag', line: 'A flag! Look, it waves when we drive.' },
+  booster:   { icon: '🚀', label: 'Rocket booster', line: 'A rocket booster! It can help us jump and climb.' },
+};
+const PAINTS = [{ icon: '🔴', label: 'Red', c: '#e8343a' }, { icon: '🔵', label: 'Blue', c: '#2f7de0' }, { icon: '🟢', label: 'Green', c: '#2f9a4f' }, { icon: '🟣', label: 'Purple', c: '#8e4fd0' }, { icon: '🟠', label: 'Orange', c: '#f3842a' }];
+const wheelK = () => has('bigWheels') ? 1.35 : 1;
+function applyLook() {
+  const k = wheelK();
+  for (const w of wheels) { w.wg.scale.setScalar(k); w.wg.position.set(w.base.x * (k > 1 ? 1.08 : 1), R * k, w.base.z * (k > 1 ? 1.12 : 1)); }
+  lift.userData.y = R * 2 - 0.12 + (k - 1) * 0.55;
+  lift.traverse(o => { if (o.name === 'spring') o.scale.y = k > 1 ? 1.9 : 1; });
+  for (const k2 of ['lights', 'flames', 'flag', 'booster']) UP[k2].visible = has(k2);
+  paint.color.set(T.color);
+}
+applyLook();
+
+// ---------- particles ----------
+const parts = [];
+function puff(p, n = 7, color = 0xc8c4b8, size = 0.9) {
+  for (let i = 0; i < n; i++) {
+    const s = sprite(softTex, size * rand(0.6, 1.1), { color, opacity: 0.8 }); s.position.copy(p).add(V(rand(-0.6, 0.6), rand(0, 0.3), rand(-0.6, 0.6)));
+    scene.add(s); parts.push({ o: s, life: 0, max: rand(0.8, 1.4), v: V(rand(-0.9, 0.9), rand(0.4, 1.2), rand(-0.9, 0.9)), grow: 1.8, fade: 0.8 });
+  }
+}
+function floatUp(e, p, size = 1, max = 1.8) {
+  const s = emoji(e, size); s.position.copy(p); scene.add(s);
+  parts.push({ o: s, life: 0, max, v: V(rand(-0.2, 0.2), 1.1, 0), grow: 0.2, fade: 1 });
+}
+function confetti(p, n = 80) {
+  const cols = [0xe8343a, 0xffd23f, 0x3a8fe0, 0x2f9a4f, 0xff7ab8, 0xffffff];
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.24), new THREE.MeshBasicMaterial({ color: pick(cols), side: THREE.DoubleSide, transparent: true }));
+    m.position.copy(p).add(V(rand(-1, 1), rand(0, 1), rand(-1, 1))); scene.add(m);
+    parts.push({ o: m, life: 0, max: rand(2.5, 3.8), v: V(rand(-3, 3), rand(4, 8), rand(-3, 3)), g: -3.2, spin: V(rand(-8, 8), rand(-8, 8), 0), fade: 0.2 });
+  }
+}
+function updateParts(dt) {
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const q = parts[i]; q.life += dt; const k = q.life / q.max;
+    if (q.g) q.v.y += q.g * dt;
+    q.o.position.addScaledVector(q.v, dt);
+    if (q.spin) { q.o.rotation.x += q.spin.x * dt; q.o.rotation.y += q.spin.y * dt; }
+    if (q.grow && q.o.isSprite) { const s = q.o.scale.x * (1 + q.grow * dt); q.o.scale.set(s, s, 1); }
+    q.o.material.opacity = k < 1 - q.fade ? (q.o.material.opacity) : Math.max(0, (1 - k) / q.fade) * (q.o.isSprite ? 0.85 : 1);
+    if (k >= 1) { scene.remove(q.o); q.o.material.dispose(); if (q.o.geometry && !q.o.isSprite) q.o.geometry.dispose(); parts.splice(i, 1); }
+  }
+}
+
+// ---------- truck placement ----------
+const _last = V();
+function placeTruck(dt) {
+  if (!S.manual) {
+    const p = at(S.u), d = dirAt(S.u);
+    truck.position.set(p.x, p.y + 0.16 + S.hy + S.extraY, p.z);
+    truck.rotation.y = Math.atan2(-d.z, d.x);
+  }
+  const moved = _last.distanceTo(truck.position); _last.copy(truck.position);
+  const k = wheelK();
+  for (const w of wheels) {
+    if (!w.flat) w.spin.rotation.z -= moved / (R * k);
+    if (S.spinFree) w.spin.rotation.z -= dt * 18;
+    w.wg.rotation.x = w.wobble * Math.sin(S.time * 14) * 0.35;
+    w.wg.scale.set(k * (1 + w.flat * 0.12), k * (1 - w.flat * 0.42), k);
+    w.wg.position.y = R * k * (1 - w.flat * 0.42);
+  }
+  const bob = Math.sin(S.time * 2.2) * 0.02;
+  lift.position.y = lift.userData.y + bob - S.squash * 0.18 - wheels.reduce((a, w) => a + w.flat, 0) * 0.08;
+  const fl = wheels.map(w => w.flat);
+  lift.rotation.z = S.pitch - (fl[0] + fl[1] - fl[2] - fl[3]) * 0.1; lift.rotation.x = S.roll + (fl[0] - fl[1] + fl[2] - fl[3]) * 0.1;
+  if (UP.cloth) UP.cloth.rotation.y = Math.sin(S.time * 5) * 0.35 + 0.2;
+}
+
+// ---------- camera ----------
+const cam = { pos: V(0, 30, 34), look: V(0, 0, 0) };
+const BOARD_C = V(-1.6, 0, 0.5);
+function boardView() {
+  const aspect = innerWidth / innerHeight, vf = THREE.MathUtils.degToRad(camera.fov), hf = 2 * Math.atan(Math.tan(vf / 2) * aspect);
+  const free = clamp((innerHeight - 330) / innerHeight, 0.45, 0.85), tv = Math.tan(vf / 2) * free, th = Math.tan(hf / 2) * 0.96;
+  const el = 0.95, Wd = 42, Dp = 26;
+  let dist = Math.max((Wd / 2) / th, (Dp / 2) / tv);
+  const look = BOARD_C.clone();
+  if (aspect < 1) {   // phone, upright: come closer and follow the truck
+    dist = Math.min(dist, (Dp / 2) / tv * 1.25);
+    look.x = lerp(BOARD_C.x, truck.position.x, 0.85); look.z = lerp(BOARD_C.z, truck.position.z, 0.5);
+  }
+  look.y = 0.5; look.z += 0.6;
+  return { pos: look.clone().add(V(0, Math.sin(el) * dist, Math.cos(el) * dist)), look };
+}
+async function camTo(target, d = 1.4) {
+  S.camMode = 'manual';
+  const p0 = cam.pos.clone(), l0 = cam.look.clone();
+  await tween(d, k => { const e = ease(k); cam.pos.lerpVectors(p0, target.pos, e); cam.look.lerpVectors(l0, target.look, e); });
+}
+async function toBoard(d = 1.4) { await camTo(boardView(), d); S.camMode = 'board'; }
+
+// ---------- UI: dice, choices, big button ----------
+const PIPS = { 1: [4], 2: [2, 6], 3: [2, 4, 6] };
+function showPips(v) { [...$('dice').querySelectorAll('i')].forEach((el, i) => el.classList.toggle('on', PIPS[v].includes(i))); }
+let diceRes = null;
+function rollDice() {
+  showPips(1 + (S.dice % 3)); const d = $('dice'); d.classList.remove('hidden', 'rolling'); d.classList.add('ready');
+  return new Promise(res => { diceRes = res; });
+}
+async function doRoll() {
+  if (!diceRes || S.paused) return;
+  const res = diceRes; diceRes = null; const d = $('dice'); d.classList.remove('ready'); d.classList.add('rolling'); S.rolling = true;
+  for (let i = 0; i < 8; i++) { showPips(1 + Math.floor(Math.random() * 3)); SFX.clank(); await wait(0.09); }
+  const v = 1 + Math.floor(Math.random() * 3); S.dice = v; showPips(v); d.classList.remove('rolling'); SFX.pop(); S.rolling = false;
+  await wait(0.5); res(v);
+}
+$('dice').addEventListener('click', doRoll);
+let chooseRes = null, chooseItems = [];
+function choose(items) {
+  const box = $('choices'); box.innerHTML = ''; chooseItems = items; S.choosing = true;
+  items.forEach((it, i) => {
+    const b = document.createElement('button'); b.className = 'choice' + (it.used ? ' used' : '') + (it.gold ? ' gold' : '');
+    b.innerHTML = `<div class="emo">${it.icon}</div><div>${it.label}</div>`;
+    b.addEventListener('click', () => pickChoice(i)); box.appendChild(b);
+  });
+  box.classList.remove('hidden');
+  return new Promise(res => { chooseRes = res; });
+}
+function pickChoice(i) {
+  if (!chooseRes || S.paused || chooseItems[i].used) return;
+  const r = chooseRes; chooseRes = null; S.choosing = false; SFX.pop(); $('choices').classList.add('hidden'); r(i);
+}
+let goRes = null;
+function bigButton(text) { const b = $('go'); b.textContent = text; b.classList.remove('hidden'); return new Promise(res => { goRes = res; }); }
+$('go').addEventListener('click', () => { if (!goRes || S.paused) return; const r = goRes; goRes = null; $('go').classList.add('hidden'); SFX.pop(); r(); });
+
+// ---------- moving along the track ----------
+async function hopTo(u1, d = 0.62, h = 1.3) {
+  const u0 = S.u; SFX.boing();
+  await tween(d, k => { S.u = lerp(u0, u1, ease(k)); S.hy = h * Math.sin(Math.PI * k); S.pitch = Math.cos(Math.PI * k) * 0.12; });
+  S.hy = 0; S.pitch = 0; SFX.thud(); puff(truck.position.clone(), 5);
+  await tween(0.22, k => { S.squash = Math.sin(Math.PI * k); }); S.squash = 0;
+}
+async function driveTo(u1, d, yfn) {
+  const u0 = S.u; SFX.engine();
+  await tween(d, k => { S.u = lerp(u0, u1, ease(k)); if (yfn) S.extraY = yfn(k); });
+  S.extraY = 0;
+}
+
+// ---------- the problems ----------
+const PROBLEMS = {
+  rock: { icon: '🪨', intro: 'Oh no! A big rock is in the road!',
+    tools: [{ k: 'crane', icon: '🏗️', label: 'Crane', ok: true }, { k: 'horn', icon: '📯', label: 'Horn' }, { k: 'broom', icon: '🧹', label: 'Broom' }],
+    wrong: { horn: "Beep beep! The rock didn't move. Rocks can't hear! The rock is very heavy. What can lift heavy things?", broom: 'Swish, swish! The broom is too small for a big, heavy rock.' },
+    right: 'The crane lifts the heavy rock up, up, and away!', why: 'Why did the crane work?',
+    helper: { up: 'bigWheels', k: 'over', icon: '🛞', label: 'Big wheels', line: 'We have big wheels! Big wheels can climb over rocks. Or we could use the crane.', done: 'Our big wheels climbed right over it! Good thing we picked them!' } },
+  crater: { icon: '🕳️', intro: "Oh no! A big hole in the road! It's a crater.",
+    tools: [{ k: 'ramp', icon: '🪵', label: 'Ramp', ok: true }, { k: 'horn', icon: '📯', label: 'Horn' }, { k: 'bucket', icon: '🪣', label: 'Bucket' }],
+    wrong: { horn: 'Beep beep! The hole is still there. We need something to drive over it.', bucket: 'One bucket of Moon dust… The hole is much too big to fill with a bucket!' },
+    right: 'Up the ramp, and jump! We flew right over the crater!', why: 'Why did the ramp help us jump?',
+    helper: { up: 'booster', k: 'boost', icon: '🚀', label: 'Booster', line: 'We have a rocket booster! It can help us jump. Or we could use a ramp.', done: 'Whoosh! The booster helped us jump right over!' } },
+  hill: { icon: '⛰️', intro: 'Wow, a very steep hill! The road goes right over it.',
+    tools: [{ k: 'slow', icon: '🐢', label: 'Go slow', ok: true }, { k: 'fast', icon: '🐇', label: 'Go super fast' }, { k: 'horn', icon: '📯', label: 'Horn' }],
+    wrong: { fast: 'Too fast! The wheels just spin in the dust, and we slide back down. Hmm. What if we go slowly?', horn: 'Beep beep! The hill is still very steep.' },
+    right: 'Slow and steady… up, up, up… and over the top! We did it!', why: 'Why was slow better?',
+    helper: { up: 'booster', k: 'boost', icon: '🚀', label: 'Booster', line: 'Our rocket booster can push us up the hill! Or we could go slow.', done: 'Whoosh! The booster pushed us right over the hill!' } },
+  tyre: { icon: '🛞', intro: 'Pssss… Oh no! One of our tyres is flat!',
+    tools: [{ k: 'pump', icon: '💨', label: 'Pump', ok: true }, { k: 'fuel', icon: '⛽', label: 'Fuel' }, { k: 'plaster', icon: '🩹', label: 'Plaster' }],
+    wrong: { fuel: 'Our truck has lots of fuel. Look at the tyre, it is flat and squishy! What puts air in a tyre?', plaster: 'A plaster is for people! The tyre needs air.' },
+    right: 'Pump, pump, pump! The tyre is full of air again!', why: 'Why did the pump work?' },
+  fuel: { icon: '⛽', intro: 'Putt… putt… putt… The truck stopped! Look, the fuel is empty.',
+    tools: [{ k: 'can', icon: '⛽', label: 'Fuel can', ok: true }, { k: 'pump', icon: '💨', label: 'Pump' }, { k: 'apple', icon: '🍎', label: 'Apple' }],
+    wrong: { pump: 'Air is for the tyres. The tank needs fuel!', apple: "Trucks don't eat apples! Trucks need fuel. I'll eat the apple. Crunch, crunch!" },
+    right: 'Glug, glug, glug! The fuel tank is full. Vroom!', why: 'Why did the truck stop before?' },
+  dusty: { icon: '🪟', intro: "Oh no! The window is covered in Moon dust. I can't see!",
+    tools: [{ k: 'wipers', icon: '🧽', label: 'Wipers', ok: true }, { k: 'glasses', icon: '🕶️', label: 'Sunglasses' }, { k: 'horn', icon: '📯', label: 'Horn' }],
+    wrong: { glasses: "Sunglasses! Now it's dusty AND dark! Silly me. We need to clean the window.", horn: 'Beep beep! The dust is still there. What can clean a window?' },
+    right: 'Swish, swish! The window is clean. I can see again!', why: 'Why did the wipers work?' },
+  wobbly: { icon: '🔧', intro: 'Clunk, clunk! One wheel is wobbly. It is loose!',
+    tools: [{ k: 'spanner', icon: '🔧', label: 'Spanner', ok: true }, { k: 'plaster', icon: '🩹', label: 'Plaster' }, { k: 'radio', icon: '🎵', label: 'Music' }],
+    wrong: { plaster: "A plaster won't hold a wheel! The wheel needs to be tight.", radio: 'La la la! The truck is dancing… but the wheel is still wobbly!' },
+    right: 'Turn, turn, turn… The wheel is tight again!', why: 'What did the spanner do?' },
+  tunnel: { icon: '🚇', intro: "A tunnel! But it's very, very dark inside.",
+    tools: [{ k: 'torch', icon: '🔦', label: 'Torch', ok: true }, { k: 'glasses', icon: '🕶️', label: 'Sunglasses' }, { k: 'horn', icon: '📯', label: 'Horn' }],
+    wrong: { glasses: 'Sunglasses make it even darker! Who turned off the Moon?', horn: "Beep! … beep … beep … That's an echo! But it's still too dark to drive." },
+    right: 'The torch lights up the tunnel. Now we can see the way!', why: 'Why do we need light in a dark tunnel?',
+    helper: { up: 'lights', k: 'lights', icon: '💡', label: 'Our lights', line: 'We have truck lights! We can turn them on. Or use a torch.', done: 'Our lights lit up the whole tunnel! Good thing we picked them!' } },
+  meteors: { icon: '☄️', intro: 'Look up! Little space rocks are falling. A meteor shower!',
+    tools: [{ k: 'wait', icon: '🛑', label: 'Stop and wait', ok: true }, { k: 'zoom', icon: '🏎️', label: 'Drive fast' }, { k: 'radio', icon: '🎵', label: 'Music' }],
+    wrong: { zoom: 'Whoa! That was close! Driving now is not safe.', radio: 'La la la! Fun music… but the rocks are still falling.' },
+    right: 'We waited… and the meteor shower is over. Now it is safe to drive!', why: 'Why was it good to wait?' },
+  storm: { icon: '🌪️', intro: "Whoosh! A Moon dust storm! There's dust everywhere.",
+    tools: [{ k: 'wait', icon: '🛑', label: 'Stop and wait', ok: true }, { k: 'broom', icon: '🧹', label: 'Broom' }, { k: 'horn', icon: '📯', label: 'Horn' }],
+    wrong: { broom: 'Swish! Swish! There is too much dust to sweep away!', horn: 'Beep! The wind is too loud. Whoooosh!' },
+    right: 'We waited, and the storm blew away. All clear!', why: 'Why did we wait?' },
+  alien: { icon: '👽', intro: 'Oh! A little alien. Its rover is stuck in the dust. How can we help?',
+    tools: [{ k: 'rope', icon: '🪢', label: 'Tow rope', ok: true }, { k: 'horn', icon: '📯', label: 'Horn' }, { k: 'apple', icon: '🍎', label: 'Apple' }],
+    wrong: { horn: 'Beep beep! The alien waves hello. But the rover is still stuck.', apple: 'The alien says: yum, thank you! But the rover is still stuck.' },
+    right: 'We pulled the rover out! The alien says: thank you, friends!', why: 'How did we help the alien?' },
+};
+
+// close-up scene for a problem: the truck waits just before the stop, the problem sits in between
+function closeUp(ctx) {
+  const d = dirAt(ctx.uO), side = V(-d.z, 0, d.x); if (side.z < 0) side.negate();
+  const look = ctx.O.clone().add(V(0, 1.1, 0)).addScaledVector(d, -1.0);
+  if (ctx.key === 'tunnel') return { pos: look.clone().addScaledVector(side, 6.8).addScaledVector(d, -5.4).add(V(0, 3.4, 0)), look };   // see into the entrance
+  return { pos: look.clone().addScaledVector(side, 9).add(V(0, 3.2, 0)).addScaledVector(d, -0.6), look };
+}
+function nearWheel() {   // the front wheel on the camera's side
+  const a = wheels[0].wg.getWorldPosition(V()).distanceTo(camera.position), b = wheels[1].wg.getWorldPosition(V()).distanceTo(camera.position);
+  return a < b ? wheels[0] : wheels[1];
+}
+const toolAt = (e, p, size = 0.9) => { const s = emoji(e, size); s.position.copy(p); scene.add(s); return s; };
+async function gag(e, line2) {   // the tool does something funny next to the truck
+  const s = toolAt(e, truck.position.clone().add(V(0, 2.6, 0)), 0.1);
+  await tween(0.4, k => s.scale.setScalar(1.2 * ease(k)));
+  await tween(1.0, k => { s.material.rotation = Math.sin(k * Math.PI * 4) * 0.4; S.roll = Math.sin(k * Math.PI * 6) * 0.08; });
+  S.roll = 0; await tween(0.3, k => { s.material.opacity = 1 - k; }); scene.remove(s);
+}
+const BUILD = {
+  rock(ctx) { const r = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 0), lambert(0x8d8a86)); r.scale.set(1, 0.8, 1); r.position.copy(ctx.O).add(V(0, 0.65, 0)); ctx.obs.add(r); ctx.rock = r; },
+  crater(ctx) {
+    const c = new THREE.Mesh(new THREE.CircleGeometry(1.25, 28), lambert(0x2c2c34)); c.rotation.x = -Math.PI / 2; c.position.copy(ctx.O).add(V(0, 0.12, 0)); ctx.obs.add(c);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.32, 0.2, 8, 28), lambert(0xa3a3ae)); rim.rotation.x = -Math.PI / 2; rim.position.copy(c.position); ctx.obs.add(rim);
+  },
+  hill(ctx) { const h = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), lambert(0xb4ab98)); h.scale.set(1.4, 1.3, 1.5); h.position.copy(ctx.O).add(V(0, 0.05, 0)); ctx.obs.add(h); },
+  tyre(ctx) { ctx.w = nearWheel(); },
+  fuel(ctx) {
+    const g = new THREE.Group(); const face = sprite(emojiTex('⛽'), 0.9); face.position.x = -0.75; g.add(face);
+    const bar = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.3), new THREE.MeshBasicMaterial({ color: 0x222233 })); bar.position.x = 0.3; g.add(bar);
+    const fill = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.22), new THREE.MeshBasicMaterial({ color: 0x2fd05a })); fill.geometry.translate(0.55, 0, 0); fill.position.set(-0.25, 0, 0.01); fill.scale.x = 0.04; g.add(fill);
+    g.position.copy(truck.position).add(V(0, 3.0, 0)); g.quaternion.copy(camera.quaternion); ctx.obs.add(g); ctx.gauge = g; ctx.fill = fill;
+  },
+  dusty() { dustM.opacity = 0.95; },
+  wobbly(ctx) { ctx.w = nearWheel(); ctx.w.wobble = 1; },
+  tunnel(ctx) {
+    // a rocky arch across the road: dark inside until there is light
+    const d = dirAt(ctx.uO), g = new THREE.Group(); g.position.copy(ctx.O); g.rotation.y = Math.atan2(-d.z, d.x);
+    const rockM = lambert(0x8e8a84, { side: THREE.DoubleSide });
+    const sg = new THREE.CylinderGeometry(1.95, 1.95, 2.4, 22, 1, true, 0, Math.PI); sg.rotateZ(Math.PI / 2);
+    g.add(new THREE.Mesh(sg, rockM));
+    const darkM = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.97, side: THREE.DoubleSide, depthWrite: false });
+    for (const x of [-1.15, 1.15]) {
+      const dark = new THREE.Mesh(new THREE.CircleGeometry(1.92, 22, 0, Math.PI), darkM); dark.rotation.y = -Math.PI / 2; dark.position.x = x; g.add(dark);
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(2.0, 0.32, 8, 22, Math.PI), lambert(0xa9a49c)); arch.rotation.y = Math.PI / 2; arch.position.x = x; g.add(arch);
+    }
+    for (let k = 0; k < 6; k++) { const r = new THREE.Mesh(new THREE.DodecahedronGeometry(rand(0.45, 0.8), 0), lambert(0x7c7873)); r.position.set(rand(-1, 1), 1.85 + rand(0, 0.3), rand(-1.1, 1.1)); r.rotation.set(rand(0, 3), rand(0, 3), 0); g.add(r); }
+    ctx.obs.add(g); ctx.darkM = darkM;
+  },
+  meteors(ctx) { ctx.rain = { on: true, next: 0 }; },
+  storm(ctx) { ctx.storm = { on: true, k: 0 }; SFX.wind(); },
+  alien(ctx) {
+    const d = dirAt(ctx.uO), side = V(-d.z, 0, d.x), g = new THREE.Group(); g.position.copy(ctx.O).addScaledVector(d, 0.6); g.rotation.y = Math.atan2(-d.z, d.x);
+    const rover = new THREE.Group(); const rb = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.35, 0.6), lambert(0x9b59d0)); rb.position.y = 0.45; rover.add(rb);
+    for (const [x, z] of [[0.3, 0.32], [-0.3, 0.32], [0.3, -0.32], [-0.3, -0.32]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.12, 12), lambert(0x222228)); w.rotation.x = Math.PI / 2; w.position.set(x, 0.2, z); rover.add(w); }
+    const dish = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.2, 12, 1, true), lambert(0xdddddd, { side: THREE.DoubleSide })); dish.position.set(-0.2, 0.8, 0); dish.rotation.z = 2.6; rover.add(dish);
+    rover.position.y = -0.22; rover.rotation.z = 0.12; g.add(rover);
+    const pile = new THREE.Mesh(new THREE.SphereGeometry(0.85, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), lambert(0xb8ae9c)); pile.scale.set(1.2, 0.45, 1); pile.position.set(0.15, 0, 0); g.add(pile);
+    const alien = new THREE.Group(); const ab = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 12), lambert(0x6fd46a)); ab.scale.y = 1.2; ab.position.y = 0.4; alien.add(ab);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), lambert(0x7fe07a)); head.position.y = 0.95; alien.add(head);
+    for (const z of [0.12, -0.12]) { const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.3, 6), lambert(0x5fbf5a)); ant.position.set(0, 1.3, z); alien.add(ant); const b = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), lambert(0xff7ab8)); b.position.set(0, 1.46, z); alien.add(b); }
+    const face = sprite(emojiTex('🥺'), 0.5); face.position.set(0.31, 0.95, 0); alien.add(face);
+    alien.position.set(0.3, 0, 0).addScaledVector(V(0, 0, 1), 1.15); g.add(alien);
+    ctx.obs.add(g); ctx.alienG = g; ctx.rover = rover; ctx.alien = alien; ctx.alienFace = face; ctx.side = side;
+  },
+};
+// what each tool does. Right ones solve it and drive on to the stop.
+const ACT = {
+  async crane(ctx) {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.4, 0.18), lambert(0xffc928)); arm.geometry.translate(0, 1.2, 0);
+    arm.position.copy(truck.position).add(V(0, 1.2, 0)); arm.rotation.y = truck.rotation.y; scene.add(arm); ctx.tmp.push(arm);
+    const tipLocal = V(0, 2.4, 0); arm.rotation.z = 0.2;
+    await tween(1.0, k => { arm.rotation.z = lerp(0.2, -0.75, ease(k)); }); SFX.clank();
+    const r0 = ctx.rock.position.clone(), side = V(-dirAt(ctx.uO).z, 0, dirAt(ctx.uO).x);
+    await tween(1.6, k => { const e = ease(k); ctx.rock.position.copy(r0).add(V(0, Math.sin(Math.PI * Math.min(1, e * 1.2)) * 2.2 + e * 0.3, 0)).addScaledVector(side, -e * 3.6); });
+    puff(ctx.rock.position.clone(), 8); SFX.thud();
+    await tween(0.7, k => { arm.rotation.z = lerp(-0.75, 0.2, ease(k)); arm.scale.y = 1 - k; }); void tipLocal;
+    await driveTo(uStop(ctx.i), 1.6);
+  },
+  async over(ctx) { await driveTo(uStop(ctx.i), 2.2, k => Math.max(0, Math.sin(Math.PI * clamp((k - 0.25) / 0.5, 0, 1))) * 1.3); S.pitch = 0; },
+  async ramp(ctx) {
+    const d = dirAt(ctx.uO), plank = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.12, 1.3), lambert(0xa0703f));
+    plank.position.copy(ctx.O).addScaledVector(d, -1.55).add(V(0, 0.42, 0)); plank.rotation.y = Math.atan2(-d.z, d.x); plank.rotation.z = 0.42; plank.scale.setScalar(0.01); scene.add(plank); ctx.tmp.push(plank);
+    SFX.pop(); await tween(0.5, k => plank.scale.setScalar(ease(k)));
+    await jumpTo(uStop(ctx.i), 2.6, 2.2);
+  },
+  async boost(ctx) { UP.fire.visible = true; SFX.whoosh(); await jumpTo(uStop(ctx.i), 2.4, ctx.key === 'hill' ? 3.0 : 2.6); UP.fire.visible = false; },
+  async slow(ctx) {
+    const u0 = S.u, u1 = uStop(ctx.i); SFX.engine();
+    await tween(4.2, k => { S.u = lerp(u0, u1, k); const x = (lerp(u0, u1, k) - ctx.uO) * LEN; S.extraY = 1.3 * Math.sqrt(Math.max(0, 1 - (x / 1.4) ** 2)); S.pitch = clamp(-x / 1.4, -0.6, 0.6) * (Math.abs(x) < 1.4 ? 0.9 : 0); });
+    S.extraY = 0; S.pitch = 0;
+  },
+  async fast(ctx) {
+    const u0 = S.u, uMid = ctx.uO - 0.9 / LEN; SFX.engine();
+    await tween(0.7, k => { S.u = lerp(u0, uMid, ease(k)); const x = (S.u - ctx.uO) * LEN; S.extraY = 1.3 * Math.sqrt(Math.max(0, 1 - (x / 1.4) ** 2)); S.pitch = 0.45 * k; });
+    S.spinFree = true; for (let i = 0; i < 5; i++) { puff(truck.position.clone().add(V(0, -0.2, 0)), 2); await wait(0.25); }
+    S.spinFree = false;
+    await tween(1.0, k => { S.u = lerp(uMid, u0, ease(k)); const x = (S.u - ctx.uO) * LEN; S.extraY = 1.3 * Math.sqrt(Math.max(0, 1 - (x / 1.4) ** 2)); S.pitch = 0.45 * (1 - k); });
+    S.extraY = 0; S.pitch = 0;
+  },
+  async pump(ctx) {
+    if (ctx.key !== 'tyre') { await gag('💨'); return; }
+    const p = ctx.w.wg.getWorldPosition(V()), s = toolAt('💨', p.clone().add(V(0, 0.6, 0)).addScaledVector(camera.getWorldDirection(V()), -0.6), 0.8);
+    for (let i = 0; i < 3; i++) { SFX.pump(); await tween(0.5, k => { s.position.y = p.y + 0.6 + Math.sin(Math.PI * k) * 0.25; ctx.w.flat = Math.max(0, 1 - (i + k) / 3); }); }
+    ctx.w.flat = 0; scene.remove(s); await driveTo(uStop(ctx.i), 1.4);
+  },
+  async can(ctx) {
+    const s = toolAt('⛽', truck.position.clone().add(V(0, 2.2, 0)), 0.9);
+    await tween(0.5, k => { s.material.rotation = -0.8 * k; }); SFX.pump();
+    await tween(1.6, k => { ctx.fill.scale.x = lerp(0.04, 1, k); s.material.rotation = -0.8 + Math.sin(k * 20) * 0.08; });
+    scene.remove(s); SFX.engine(); await wait(0.5); await driveTo(uStop(ctx.i), 1.4);
+  },
+  async wipers(ctx) {
+    wiper.visible = true;
+    for (let i = 0; i < 3; i++) { SFX.pump(); await tween(0.55, k => { wiper.rotation.x = Math.sin(Math.PI * 2 * k) * 1.0; dustM.opacity = Math.max(0, 0.95 * (1 - (i + k) / 3)); }); }
+    dustM.opacity = 0; wiper.visible = false; await driveTo(uStop(ctx.i), 1.4);
+  },
+  async glasses(ctx) {
+    const s = sprite(emojiTex('🕶️'), 0.55); s.position.set(-0.3, 1.24, 0); lift.add(s);
+    if (ctx.darkM) ctx.darkM.color.set(0x000000);
+    const s0 = sun.intensity; await tween(0.6, k => { sun.intensity = lerp(s0, 0.6, k); });
+    await wait(1.0); await tween(0.6, k => { sun.intensity = lerp(0.6, s0, k); }); lift.remove(s);
+  },
+  async spanner(ctx) {
+    const p = ctx.w.wg.getWorldPosition(V()), s = toolAt('🔧', p.clone().addScaledVector(camera.getWorldDirection(V()), -0.7), 0.85);
+    for (let i = 0; i < 3; i++) { SFX.clank(); await tween(0.5, k => { s.material.rotation = -k * Math.PI * 0.8; ctx.w.wobble = Math.max(0, 1 - (i + k) / 3); }); }
+    ctx.w.wobble = 0; scene.remove(s); await driveTo(uStop(ctx.i), 1.4);
+  },
+  async plaster(ctx) {
+    const w = ctx.w || nearWheel(), p = w.wg.getWorldPosition(V()), s = toolAt('🩹', p.clone().addScaledVector(camera.getWorldDirection(V()), -0.7), 0.1);
+    await tween(0.4, k => s.scale.setScalar(0.8 * ease(k))); await wait(0.8); await tween(0.4, k => { s.position.y -= 0.02; s.material.opacity = 1 - k; }); scene.remove(s);
+  },
+  async torch(ctx) {
+    const s = toolAt('🔦', truck.position.clone().add(V(0, 2.4, 0)), 0.9);
+    UP.beams.forEach(b => { b.material.opacity = 0; }); const beamsOn = !UP.lights.visible; UP.lights.visible = true;
+    await tween(1.0, k => { UP.beams.forEach(b => b.material.opacity = 0.35 * k); ctx.darkM.opacity = 0.97 * (1 - k * 0.85); });
+    scene.remove(s); await driveTo(uStop(ctx.i), 2.4);
+    UP.beams.forEach(b => b.material.opacity = 0); if (beamsOn) UP.lights.visible = has('lights');
+  },
+  async lights(ctx) { await ACT.torch(ctx); },
+  async wait(ctx) {
+    await line("Let's wait. One… two… three…", 1.5); await wait(1.2);
+    if (ctx.rain) ctx.rain.on = false; if (ctx.storm) ctx.storm.on = false;
+    await wait(1.4); await driveTo(uStop(ctx.i), 1.6);
+  },
+  async zoom(ctx) {
+    const u0 = S.u; SFX.engine();
+    await tween(0.5, k => { S.u = lerp(u0, u0 + 1.0 / LEN, ease(k)); });
+    const p = truck.position.clone().addScaledVector(dirAt(S.u), 1.4); meteorAt(p, 0.25); await wait(0.5);
+    S.roll = 0.15; await tween(0.6, k => { S.u = lerp(u0 + 1.0 / LEN, u0, ease(k)); S.roll = 0.15 * (1 - k); }); S.roll = 0;
+  },
+  async rope(ctx) {
+    const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1, 6), lambert(0xd9b36c)); scene.add(rope); ctx.tmp.push(rope);
+    const front = () => truck.position.clone().addScaledVector(dirAt(S.u), 1.0).add(V(0, 0.5, 0));
+    const roverP = () => ctx.rover.getWorldPosition(V()).add(V(0, 0.45, 0));
+    const setRope = () => { const a = front(), b = roverP(), m = a.clone().add(b).multiplyScalar(0.5); rope.position.copy(m); rope.scale.y = a.distanceTo(b); rope.quaternion.setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize()); };
+    setRope(); SFX.pop(); await wait(0.5);
+    const u0 = S.u; SFX.engine();
+    await tween(1.6, k => { S.u = u0 - 0.9 * ease(k) / LEN; ctx.rover.position.y = lerp(-0.22, 0, k); ctx.rover.rotation.z = 0.12 * (1 - k); ctx.rover.position.x = -0.9 * ease(k); setRope(); });
+    puff(roverP(), 6); scene.remove(rope);
+    ctx.alienFace.material.map = emojiTex('😄'); ctx.alienFace.material.needsUpdate = true;
+    for (let i = 0; i < 3; i++) { floatUp('💚', ctx.alien.getWorldPosition(V()).add(V(0, 1.4, 0)), 0.6); await tween(0.4, k => { ctx.alien.position.y = Math.sin(Math.PI * k) * 0.5; }); }
+    const g0 = ctx.alienG.position.clone();
+    await tween(1.2, k => { ctx.alienG.position.copy(g0).addScaledVector(ctx.side, ease(k) * 2.6); });
+    await driveTo(uStop(ctx.i), 1.6);
+  },
+  async horn(ctx) {
+    SFX.horn(); floatUp('📯', truck.position.clone().add(V(0, 2.4, 0)), 0.9, 1.4);
+    await tween(0.9, k => { S.squash = Math.abs(Math.sin(k * Math.PI * 3)) * 0.4; }); S.squash = 0;
+    if (ctx.key === 'tunnel') { await wait(0.3); SFX.horn(); await wait(0.6); tone(392, 0.3, { type: 'square', vol: 0.025 }); }
+    if (ctx.key === 'alien') { await tween(0.8, k => { ctx.alien.rotation.y = Math.sin(k * Math.PI * 4) * 0.5; }); }
+  },
+  async radio() { SFX.tune(); for (let i = 0; i < 4; i++) floatUp(pick(['🎵', '🎶']), truck.position.clone().add(V(rand(-0.6, 0.6), 2, rand(-0.6, 0.6))), 0.6); await tween(1.4, k => { S.roll = Math.sin(k * Math.PI * 6) * 0.12; truck.rotation.y += Math.sin(k * Math.PI * 6) * 0.01; }); S.roll = 0; },
+  async apple(ctx) { await gag('🍎'); if (ctx.key === 'fuel') SFX.crunch(); },
+  async broom() { await gag('🧹'); puff(truck.position.clone().addScaledVector(dirAt(S.u), 1.6), 6); },
+  async bucket(ctx) { await gag('🪣'); puff(ctx.O.clone().add(V(0, 0.3, 0)), 4); },
+  async fuel() { await gag('⛽'); },
+};
+async function jumpTo(u1, d, h) {
+  const u0 = S.u; SFX.engine(); await wait(0.3); SFX.boing();
+  await tween(d, k => { S.u = lerp(u0, u1, ease(k)); S.extraY = h * Math.sin(Math.PI * clamp((k - 0.15) / 0.75, 0, 1)); S.pitch = k > 0.15 && k < 0.9 ? Math.cos(Math.PI * (k - 0.15) / 0.75) * 0.3 : 0; });
+  S.extraY = 0; S.pitch = 0; SFX.thud(); puff(truck.position.clone(), 8);
+  await tween(0.3, k => { S.squash = Math.sin(Math.PI * k); }); S.squash = 0;
+}
+function meteorAt(p, delay = 0) {
+  const m = sprite(softTex, 0.7, { color: 0xffa040, blending: THREE.AdditiveBlending }); const r = emoji('☄️', 0.9);
+  const from = p.clone().add(V(4, 9, -3)); m.position.copy(from); r.position.copy(from); scene.add(m); scene.add(r);
+  meteorsLive.push({ m, r, from, to: p.clone(), t: -delay, d: 0.9 });
+}
+const meteorsLive = [];
+function updateMeteors(dt) {
+  for (let i = meteorsLive.length - 1; i >= 0; i--) {
+    const q = meteorsLive[i]; q.t += dt; if (q.t < 0) continue; const k = Math.min(1, q.t / q.d);
+    q.m.position.lerpVectors(q.from, q.to, k); q.r.position.copy(q.m.position);
+    if (k >= 1) { puff(q.to, 5, 0xd8c2a0, 0.7); SFX.thud(); scene.remove(q.m); scene.remove(q.r); meteorsLive.splice(i, 1); }
+  }
+  const ctx = S.prob;
+  if (ctx && ctx.rain && ctx.rain.on && S.time > ctx.rain.next) {
+    ctx.rain.next = S.time + rand(0.35, 0.8); SFX.meteor();
+    const d = dirAt(ctx.uO); meteorAt(ctx.O.clone().addScaledVector(d, rand(-1, 3)).add(V(rand(-2, 2), 0.1, rand(-2, 2))));
+  }
+}
+const storm = { group: new THREE.Group(), k: 0, list: [] };
+scene.add(storm.group);
+for (let i = 0; i < (LOW ? 40 : 70); i++) { const s = sprite(softTex, rand(1.2, 2.6), { color: 0xcbbf9f, opacity: 0 }); storm.group.add(s); storm.list.push({ s, a: rand(0, 6.28), r: rand(0.5, 5), y: rand(0.2, 3), w: rand(0.8, 2.2) }); }
+function updateStorm(dt) {
+  const ctx = S.prob, on = ctx && ctx.storm && ctx.storm.on;
+  storm.k = clamp(storm.k + (on ? dt / 2 : -dt / 1.5), 0, 1);
+  storm.group.visible = storm.k > 0.01;
+  if (!storm.group.visible) return;
+  if (ctx) storm.group.position.copy(ctx.O);
+  for (const q of storm.list) { q.a += q.w * dt; q.s.position.set(Math.cos(q.a) * q.r, q.y + Math.sin(q.a * 2) * 0.3, Math.sin(q.a) * q.r); q.s.material.opacity = 0.55 * storm.k; }
+}
+
+// ---------- a whole run ----------
+function planRun() {
+  for (const st of stops) if (st.marker) { scene.remove(st.marker); st.marker = null; }
+  const segs = [[1, 4], [6, 9], [11, 14], [16, 19], [21, 24]], two = shuffle([0, 1, 2, 3, 4]).slice(0, 2), spots = [];
+  segs.forEach(([a, b], si) => {
+    if (two.includes(si)) { const pairs = [[a, a + 2], [a, a + 3], [a + 1, a + 3]]; spots.push(...pick(pairs)); }
+    else spots.push(a + Math.floor(Math.random() * 4));
+  });
+  const kinds = window.__mt && window.__mt.only ? spots.map(() => window.__mt.only) : shuffle(Object.keys(PROBLEMS)).slice(0, spots.length);
+  S.plan = {}; spots.forEach((s, i) => { S.plan[s] = kinds[i]; });
+  for (let i = 1; i <= N; i++) {
+    const st = stops[i], up = i % 5 === 0 && i < N, prob = S.plan[i];
+    if (prob || up) { const m = emoji(prob ? PROBLEMS[prob].icon : '🎁', 1.5); m.position.copy(st.p).add(V(0, 1.6, 0)); m.userData.ph = rand(0, 6); scene.add(m); st.marker = m; }
+    st.top.material.color.set(up ? 0xffd23f : STOP_COLS[(i * 7) % 6]);
+  }
+}
+async function problem(i) {
+  const key = S.plan[i], P = PROBLEMS[key];
+  const uO = uStop(i) - 1.7 / LEN, ctx = { i, key, uO, O: at(uO), obs: new THREE.Group(), tmp: [] };
+  scene.add(ctx.obs); S.prob = ctx;
+  if (stops[i].marker) stops[i].marker.visible = false;
+  await camTo(closeUp(ctx), 1.5);
+  BUILD[key](ctx);
+  if (key === 'tyre') { SFX.pump(); puff(ctx.w.wg.getWorldPosition(V()), 4, 0xffffff, 0.5); await tween(0.8, k => { ctx.w.flat = k; }); }
+  if (key === 'fuel') SFX.sputter();
+  if (key === 'wobbly') SFX.clank();
+  setFace('worried');
+  await line(P.intro);
+  let tools = P.tools.map(t => ({ ...t }));
+  const help = P.helper && has(P.helper.up);
+  if (help) { tools = [tools[0], { k: P.helper.k, icon: P.helper.icon, label: P.helper.label, ok: true, gold: true }, tools[1]]; await line(P.helper.line); }
+  else if (key !== 'alien') await line('What should we do?');
+  tools = shuffle(tools);
+  let used = new Set(), chosen;
+  for (;;) {
+    const idx = await choose(tools.map(t => ({ icon: t.icon, label: t.label, used: used.has(t.k), gold: t.gold })));
+    chosen = tools[idx]; S.busy = true;
+    if (chosen.ok) break;
+    setFace('wow'); await ACT[chosen.k](ctx); setFace('worried');
+    await line(P.wrong[chosen.k]); used.add(chosen.k); S.busy = false;
+    await line('What else could we try?', 0.4);
+  }
+  bubble(''); setFace('happy');
+  await ACT[chosen.k](ctx);
+  SFX.cheer(); floatUp('⭐', truck.position.clone().add(V(0, 2.6, 0)), 1.1);
+  setFace('wow'); await line(chosen.gold ? P.helper.done : P.right); setFace('happy');
+  await line(P.why); await wait(S.fast ? 0.2 : 2.5);
+  S.solved++;
+  await tween(0.6, k => { ctx.obs.traverse(o => { if (o.material) { o.material.transparent = true; o.material.opacity = Math.min(o.material.opacity, 1 - k); } }); ctx.tmp.forEach(o => { if (o.material) { o.material.transparent = true; o.material.opacity = 1 - k; } }); });
+  scene.remove(ctx.obs); ctx.tmp.forEach(o => scene.remove(o)); dustM.opacity = 0; wheels.forEach(w => { w.flat = 0; w.wobble = 0; });
+  S.prob = null; S.busy = false;
+  const m = stops[i].marker; if (m) { scene.remove(m); stops[i].marker = null; }
+  floatUp('✅', stops[i].p.clone().add(V(0, 1.6, 0)), 1.3, 2.2);
+  await toBoard(1.4);
+}
+async function upgrade(i) {
+  confetti(truck.position.clone().add(V(0, 1, 0)), LOW ? 40 : 70); SFX.cheer(); setFace('wow');
+  const m = stops[i].marker; if (m) { scene.remove(m); stops[i].marker = null; }
+  const n = i / 5, words = ['', 'Five', 'Ten', 'Fifteen', 'Twenty'];
+  await line(`${words[n]} stops! Party time! Let's pick something new for our truck!`);
+  const left = Object.keys(UPGRADES).filter(k => !has(k));
+  let opts;
+  if (left.length) opts = shuffle(left).slice(0, 3).map(k => ({ icon: UPGRADES[k].icon, label: UPGRADES[k].label, val: k }));
+  else { await line('Our truck has everything! What colour should we paint it?', 0.4); opts = shuffle(PAINTS.filter(p => p.c !== T.color)).slice(0, 3).map(p => ({ icon: p.icon, label: p.label, val: p })); }
+  const idx = await choose(opts), pickd = opts[idx].val; S.busy = true;
+  SFX.pop(); puff(truck.position.clone().add(V(0, 1, 0)), 10, 0xffffff, 1.2);
+  if (typeof pickd === 'string') { T.up.push(pickd); } else T.color = pickd.c;
+  saveTruck(); applyLook();
+  await tween(0.5, k => { truck.scale.setScalar(1 + Math.sin(Math.PI * k) * 0.25); }); truck.scale.setScalar(1);
+  await line(typeof pickd === 'string' ? UPGRADES[pickd].line : `A ${pickd.label.toLowerCase()} truck! So shiny!`);
+  setFace('happy'); S.busy = false;
+}
+async function finish() {
+  setFace('wow');
+  await line('The last stop! Look, a giant crater. And the finish is on the other side! Let\'s jump it!');
+  const d = V(-1, 0, 0), side = V(0, 0, 1);
+  const look = truck.position.clone().lerp(FIN.pad, 0.55).add(V(0, 2.4, 0));
+  await camTo({ pos: look.clone().addScaledVector(side, 15).add(V(0, 3.5, 0)), look }, 1.6);
+  await bigButton('🚀 Jump!');
+  S.manual = true; if (has('booster')) UP.fire.visible = true;
+  const p0 = truck.position.clone(), p1 = FIN.pad.clone().add(V(0, 0.32, 0)); SFX.engine(); SFX.whoosh();
+  await tween(3.2, k => { const e = ease(k); truck.position.lerpVectors(p0, p1, e); truck.position.y += Math.sin(Math.PI * e) * 3.4; S.pitch = Math.cos(Math.PI * e) * 0.35; truck.rotation.y = Math.atan2(-d.z, d.x); });
+  S.pitch = 0; UP.fire.visible = false; SFX.thud(); puff(truck.position.clone(), 12);
+  await tween(0.3, k => { S.squash = Math.sin(Math.PI * k); }); S.squash = 0;
+  confetti(FIN.pad.clone().add(V(0, 1.5, 0)), LOW ? 70 : 120); SFX.cheer();
+  await tween(0.8, k => { FIN.tyre.rotation.y = 0.25 + Math.sin(k * Math.PI * 2) * 0.3; FIN.tyre.scale.setScalar(1 + Math.sin(Math.PI * k) * 0.3); });
+  await line('You did it! We drove all the way to the finish!');
+  confetti(FIN.pad.clone().add(V(0, 1.5, 0)), LOW ? 40 : 80);
+  await line(`We fixed ${S.solved} problems on the way. You are a great problem solver!`);
+  await line('What was your favourite problem?'); await wait(S.fast ? 0.2 : 2.5);
+  await line("Now let's try a real experiment! Make a ramp with a book for a toy car. Does the car go further on a big ramp, or a small ramp?");
+  S.mode = 'done'; $('done').classList.remove('hidden');
+}
+async function run() {
+  S.mode = 'play'; S.manual = false; S.pos = 0; S.u = 0; S.solved = 0; truck.scale.setScalar(1);
+  planRun(); await toBoard(1.2);
+  setFace('happy');
+  if (!S.played) {
+    await line("Hi! I'm Captain Nova, and this is my Moon truck!");
+    await line("Let's drive all the way to the finish. If there's a problem on the road, you can help me fix it!");
+  } else await line("Let's drive again! A new road, with new problems to fix.");
+  const owned = T.up.filter(k => UPGRADES[k]);
+  if (owned.length && !S.played) await line(`Our truck still has its ${UPGRADES[owned[owned.length - 1]].label.toLowerCase()}!`);
+  S.played = true;
+  let first = true;
+  while (S.pos < N) {
+    if (first) await line('Tap the dice!', 0.3); else bubble(pick(['Your turn! Tap the dice.', 'Roll the dice!', 'Tap the dice!']));
+    first = false;
+    const v = await rollDice(); $('dice').classList.add('hidden');
+    await line(`You rolled ${['', 'a one', 'a two', 'a three'][v]}! Let's count.`, 0.3);
+    let stopAt = Math.min(N, S.pos + v), special = 0;
+    for (let s = S.pos + 1; s <= stopAt; s++) if (S.plan[s] || (s % 5 === 0)) { special = s; break; }
+    if (special) stopAt = special;
+    for (let s = S.pos + 1; s <= stopAt; s++) {
+      bubble(['', 'One!', 'Two!', 'Three!'][s - S.pos]); say(['', 'One!', 'Two!', 'Three!'][s - S.pos]);
+      const last = s === stopAt && S.plan[s];
+      await hopTo(last ? uStop(s) - 4.0 / LEN : uStop(s));
+    }
+    const hopsDone = stopAt - S.pos; S.pos = stopAt;
+    if (S.plan[stopAt]) { if (hopsDone < v) await line('Stop! Something is on the road.', 0.3); await problem(stopAt); }
+    else if (stopAt < N && stopAt % 5 === 0) await upgrade(stopAt);
+  }
+  await finish();
+}
+
+// ---------- parent card ----------
+ParentCard.mount({
+  container: $('topbar'),
+  title: 'Moon Truck Rally',
+  goal: 'Problem-solving: notice the problem, think of a tool, try it, see what happens. Wrong tools are never failures: they do something funny and lead to a clue.',
+  say: ['"What is the problem?"', '"What could we use?"', '"What do you think will happen?"', '"Why did that work?"', '"What else could we try?"'],
+  focus: 'The why after each fix: heavy rocks need a crane, a hole needs a ramp, a flat tyre needs air, dark needs light, falling rocks mean wait. Let him explain it in his own words; add one word ("heavy", "steep", "loose").',
+  keepGoing: ['Count the hops out loud together with the dice.', 'Before he taps a tool, ask: "Will this one work? Why?"', 'At an upgrade stop, ask which upgrade could help later.', 'Point at the problem icons ahead: "What will we need there?"'],
+  offScreen: 'Make a ramp with a book for a toy car. Big ramp or small ramp: which goes further? Then build a "crater" with a pillow and a cardboard bridge.',
+  words: ['problem', 'fix', 'tool', 'heavy', 'steep', 'flat', 'loose', 'tight', 'crater', 'ramp', 'meteor', 'tunnel', 'dark', 'wait', 'help'],
+  onOpen: () => { S.paused = true; Speak.stop(); },
+  onClose: () => { S.paused = false; },
+});
+
+// ---------- loop ----------
+function update(dt) {
+  S.time += dt;
+  for (let i = tweens.length - 1; i >= 0; i--) { const q = tweens[i]; q.t += dt; const k = Math.min(1, q.t / q.d); q.fn(k); if (k >= 1) { tweens.splice(i, 1); q.res(); } }
+  for (let i = waits.length - 1; i >= 0; i--) if (S.time >= waits[i].at) { const q = waits.splice(i, 1)[0]; q.res(); }
+  for (let i = conds.length - 1; i >= 0; i--) if (conds[i].cond()) { const q = conds.splice(i, 1)[0]; q.res(); }
+  placeTruck(dt);
+  for (const st of stops) if (st.marker) st.marker.position.y = st.p.y + 1.7 + Math.sin(S.time * 2 + st.marker.userData.ph) * 0.15;
+  updateParts(dt); updateMeteors(dt); updateStorm(dt);
+  if (S.prob && S.prob.gauge) S.prob.gauge.quaternion.copy(camera.quaternion);
+  if (S.camMode === 'board') { const b = boardView(), k = 1 - Math.exp(-dt * 3); cam.pos.lerp(b.pos, k); cam.look.lerp(b.look, k); }
+  camera.position.copy(cam.pos); camera.lookAt(cam.look);
+}
+const clock = new THREE.Clock();
+function frame() {
+  requestAnimationFrame(frame);
+  const dt = Math.min(clock.getDelta(), 1 / 20);
+  if (!S.paused) update(dt);
+  renderer.render(scene, camera);
+}
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+addEventListener('keydown', e => {
+  if (e.key === ' ' || e.key === 'Enter') { if (diceRes) doRoll(); else if (goRes) $('go').click(); }
+  if (S.choosing && ['1', '2', '3'].includes(e.key)) pickChoice(+e.key - 1);
+});
+
+// ---------- start ----------
+function begin() { $('start').classList.add('hidden'); run(); }
+$('startBtn').addEventListener('click', begin);
+$('again').addEventListener('click', () => {
+  $('done').classList.add('hidden'); S.manual = false; S.u = 0;
+  FIN.tyre.scale.setScalar(1); run();
+});
+window.__mt = {
+  S, T,
+  step(secs) { for (let t = 0; t < secs; t += 1 / 30) update(1 / 30); renderer.render(scene, camera); return S.mode; },
+  fast(on) { S.fast = on; },
+  begin, roll: () => doRoll(), only: null, choose: i => pickChoice(i), press: () => $('go').click(),
+  state: () => ({ mode: S.mode, pos: S.pos, solved: S.solved, choosing: S.choosing, dice: !!diceRes, go: !!goRes, busy: S.busy, prob: S.prob && S.prob.key,
+    plan: S.plan, bubble: $('bubble').textContent, choices: chooseItems.map(c => c.label + (c.used ? '(used)' : '')), up: T.up.slice(), color: T.color }),
+  get gpu() { return GPU; },
+};
+cam.pos.copy(boardView().pos); cam.look.copy(boardView().look);
+camera.position.copy(cam.pos); camera.lookAt(cam.look);
+placeTruck(0);
+frame();
+setTimeout(() => { const l = $('loading'); l.style.opacity = 0; setTimeout(() => l.remove(), 600); }, 150);
+</script>
+</body>
+</html>
