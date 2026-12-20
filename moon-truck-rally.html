@@ -407,7 +407,7 @@ const UPGRADES = {
   booster:   { icon: '🚀', label: 'Rocket booster', line: 'A rocket booster! It can help us jump and climb.' },
 };
 const PAINTS = [{ icon: '🔴', label: 'Red', c: '#e8343a' }, { icon: '🔵', label: 'Blue', c: '#2f7de0' }, { icon: '🟢', label: 'Green', c: '#2f9a4f' }, { icon: '🟣', label: 'Purple', c: '#8e4fd0' }, { icon: '🟠', label: 'Orange', c: '#f3842a' }];
-const wheelK = () => has('bigWheels') ? 1.35 : 1;
+const wheelK = () => S.wk ?? (has('bigWheels') ? 1.35 : 1);
 function applyLook() {
   const k = wheelK();
   for (const w of wheels) { w.wg.scale.setScalar(k); w.wg.position.set(w.base.x * (k > 1 ? 1.08 : 1), R * k, w.base.z * (k > 1 ? 1.12 : 1)); }
@@ -496,6 +496,13 @@ async function camTo(target, d = 1.4) {
   await tween(d, k => { const e = ease(k); cam.pos.lerpVectors(p0, target.pos, e); cam.look.lerpVectors(l0, target.look, e); });
 }
 async function toBoard(d = 1.4) { await camTo(boardView(), d); S.camMode = 'board'; }
+// showroom: the camera circles the truck, looking at one part of it (angle a is around the truck: 0 = front, π/2 = its left side)
+const SHOW = { a: 0.9, dist: 6.2, h: 2.4, spd: 0, focus: () => truck.position.clone().add(V(0, 0.9, 0)) };
+function showView() {
+  const f = SHOW.focus(), off = V(Math.cos(SHOW.a) * SHOW.dist, 0, Math.sin(SHOW.a) * SHOW.dist).applyAxisAngle(V(0, 1, 0), truck.rotation.y);
+  return { pos: f.clone().add(off).add(V(0, SHOW.h, 0)), look: f };
+}
+const partPos = o => o.getWorldPosition(V());
 
 // ---------- UI: dice, choices, big button ----------
 const PIPS = { 1: [4], 2: [2, 6], 3: [2, 4, 6] };
@@ -830,7 +837,7 @@ async function problem(i) {
   const key = S.plan[i], P = PROBLEMS[key];
   const uO = uStop(i) - 1.7 / LEN, ctx = { i, key, uO, O: at(uO), obs: new THREE.Group(), tmp: [] };
   scene.add(ctx.obs); S.prob = ctx;
-  if (stops[i].marker) stops[i].marker.visible = false;
+  if (stops[i].marker) stops[i].marker.userData.hide = true;
   await camTo(closeUp(ctx), 1.5);
   BUILD[key](ctx);
   if (key === 'tyre') { SFX.pump(); puff(ctx.w.wg.getWorldPosition(V()), 4, 0xffffff, 0.5); await tween(0.8, k => { ctx.w.flat = k; }); }
@@ -865,6 +872,47 @@ async function problem(i) {
   floatUp('✅', stops[i].p.clone().add(V(0, 1.6, 0)), 1.3, 2.2);
   await toBoard(1.4);
 }
+// where to look at each new part, and how it appears
+const SHOWCASE = {
+  bigWheels: { a: 0.75, dist: 4.4, h: 1.0, focus: () => partPos(wheels[0].wg).lerp(truck.position, 0.25).add(V(0, 0.3, 0)) },
+  lights:    { a: 0.95, dist: 5.2, h: 1.3, focus: () => truck.localToWorld(V(1.05, lift.userData.y + 0.36, 0)) },
+  flames:    { a: 1.57, dist: 4.4, h: 0.9, focus: () => truck.localToWorld(V(0.05, lift.userData.y + 0.3, 0.5)) },
+  flag:      { a: 2.2, dist: 3.4, h: 0.5, focus: () => partPos(UP.flag).add(V(0, 0.5, 0)) },
+  booster:   { a: 3.75, dist: 4.0, h: 1.1, focus: () => partPos(UP.booster) },
+  paint:     { a: 1.25, dist: 5.0, h: 1.6, focus: () => truck.position.clone().add(V(0, 0.9, 0)) },
+};
+const popK = k => 1 - Math.pow(1 - k, 3) + Math.sin(Math.PI * k) * 0.35 * (1 - k);   // grows in with a little overshoot
+function sparkles(p, n = 6, r = 0.9) {
+  for (let j = 0; j < n; j++) { const a = j / n * Math.PI * 2; floatUp(j % 2 ? '✨' : '⭐', p.clone().add(V(Math.cos(a) * r, rand(-0.2, 0.4), Math.sin(a) * r)), rand(0.35, 0.55), 1.4); }
+}
+async function hop(h = 0.6, d = 0.5) { SFX.boing(); await tween(d, k => { S.extraY = Math.sin(Math.PI * k) * h; }); S.extraY = 0; SFX.thud(); }
+async function showPart(key) {   // the new part appears on the truck, then shows what it does
+  const pos = SHOWCASE[key].focus();
+  if (key === 'bigWheels') {
+    SFX.pump();
+    await tween(1.4, k => { S.wk = 1 + 0.35 * popK(k); applyLook(); }); S.wk = null; applyLook();
+    sparkles(pos, 6, 1.0); await wait(0.3); await hop(0.9, 0.6); await hop(0.5, 0.45);
+  } else if (key === 'lights') {
+    UP.lights.visible = true; UP.lights.scale.setScalar(0); SFX.pop();
+    await tween(0.7, k => UP.lights.scale.setScalar(popK(k))); sparkles(pos, 6, 0.7);
+    await wait(0.4); SFX.clank();
+    await tween(0.5, k => UP.beams.forEach(b => b.material.opacity = 0.13 * k)); await wait(1.6);
+    await tween(0.5, k => UP.beams.forEach(b => b.material.opacity = 0.13 * (1 - k)));
+  } else if (key === 'flames') {
+    UP.flames.visible = true; UP.flames.scale.set(0.01, 1, 1); SFX.whoosh();
+    await tween(1.0, k => UP.flames.scale.set(Math.max(0.01, popK(k)), 1, 1)); sparkles(pos, 7, 1.2);
+  } else if (key === 'flag') {
+    UP.flag.visible = true; UP.flag.scale.set(1, 0.01, 1); SFX.pop();
+    await tween(0.9, k => UP.flag.scale.set(1, Math.max(0.01, popK(k)), 1)); sparkles(pos, 6, 0.7);
+  } else if (key === 'booster') {
+    UP.booster.visible = true; UP.booster.scale.setScalar(0); SFX.clank();
+    await tween(0.7, k => UP.booster.scale.setScalar(popK(k))); sparkles(pos, 6, 0.8);
+    await wait(0.4); UP.fire.visible = true; SFX.whoosh(); await hop(1.2, 0.8); await wait(0.2); UP.fire.visible = false;
+  } else {   // paint: the new colour washes over the truck
+    const c0 = paint.color.clone(), c1 = new THREE.Color(T.color); SFX.whoosh();
+    await tween(1.2, k => paint.color.lerpColors(c0, c1, ease(k))); sparkles(pos, 8, 1.3);
+  }
+}
 async function upgrade(i) {
   confetti(truck.position.clone().add(V(0, 1, 0)), LOW ? 40 : 70); SFX.cheer(); setFace('wow');
   const m = stops[i].marker; if (m) { scene.remove(m); stops[i].marker = null; }
@@ -874,13 +922,22 @@ async function upgrade(i) {
   let opts;
   if (left.length) opts = shuffle(left).slice(0, 3).map(k => ({ icon: UPGRADES[k].icon, label: UPGRADES[k].label, val: k }));
   else { await line('Our truck has everything! What colour should we paint it?', 0.4); opts = shuffle(PAINTS.filter(p => p.c !== T.color)).slice(0, 3).map(p => ({ icon: p.icon, label: p.label, val: p })); }
-  const idx = await choose(opts), pickd = opts[idx].val; S.busy = true;
-  SFX.pop(); puff(truck.position.clone().add(V(0, 1, 0)), 10, 0xffffff, 1.2);
-  if (typeof pickd === 'string') { T.up.push(pickd); } else T.color = pickd.c;
-  saveTruck(); applyLook();
-  await tween(0.5, k => { truck.scale.setScalar(1 + Math.sin(Math.PI * k) * 0.25); }); truck.scale.setScalar(1);
-  await line(typeof pickd === 'string' ? UPGRADES[pickd].line : `A ${pickd.label.toLowerCase()} truck! So shiny!`);
-  setFace('happy'); S.busy = false;
+  const idx = await choose(opts), pickd = opts[idx].val, key = typeof pickd === 'string' ? pickd : 'paint'; S.busy = true;
+  // zoom in on the spot where the new part goes
+  Object.assign(SHOW, SHOWCASE[key], { spd: 0 });
+  const p0 = cam.pos.clone(), l0 = cam.look.clone(); S.camMode = 'manual';
+  const said = line('Watch closely!');
+  await tween(1.4, k => { const e = ease(k), b = showView(); cam.pos.lerpVectors(p0, b.pos, e); cam.look.lerpVectors(l0, b.look, e); });
+  S.camMode = 'show';
+  await said; await wait(0.4);
+  if (key === 'paint') T.color = pickd.c; else T.up.push(key);
+  saveTruck();
+  await showPart(key);
+  floatUp(key === 'paint' ? pickd.icon : UPGRADES[key].icon, SHOWCASE[key].focus().add(V(0, 1.1, 0)), 0.9, 2.2);
+  setFace('happy');
+  await line(key === 'paint' ? `A ${pickd.label.toLowerCase()} truck! So shiny!` : UPGRADES[key].line);
+  applyLook(); S.busy = false;
+  await toBoard(1.4);   // and zoom back out
 }
 async function finish() {
   setFace('wow');
@@ -956,9 +1013,10 @@ function update(dt) {
   for (let i = waits.length - 1; i >= 0; i--) if (S.time >= waits[i].at) { const q = waits.splice(i, 1)[0]; q.res(); }
   for (let i = conds.length - 1; i >= 0; i--) if (conds[i].cond()) { const q = conds.splice(i, 1)[0]; q.res(); }
   placeTruck(dt);
-  for (const st of stops) if (st.marker) st.marker.position.y = st.p.y + 1.7 + Math.sin(S.time * 2 + st.marker.userData.ph) * 0.15;
+  for (const st of stops) if (st.marker) st.marker.visible = !st.marker.userData.hide && S.camMode !== 'show', st.marker.position.y = st.p.y + 1.7 + Math.sin(S.time * 2 + st.marker.userData.ph) * 0.15;
   updateParts(dt); updateMeteors(dt); updateStorm(dt);
   if (S.prob && S.prob.gauge) S.prob.gauge.quaternion.copy(camera.quaternion);
+  if (S.camMode === 'show') { SHOW.a += SHOW.spd * dt; const b = showView(), k = 1 - Math.exp(-dt * 2.5); cam.pos.lerp(b.pos, k); cam.look.lerp(b.look, k); }
   if (S.camMode === 'board') { const b = boardView(), k = 1 - Math.exp(-dt * 3); cam.pos.lerp(b.pos, k); cam.look.lerp(b.look, k); }
   camera.position.copy(cam.pos); camera.lookAt(cam.look);
 }
