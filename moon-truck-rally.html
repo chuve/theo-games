@@ -335,14 +335,15 @@ function novaTex(mood) {
 const NOVA = { happy: novaTex('happy'), worried: novaTex('worried'), wow: novaTex('wow') };
 
 // ---------- the Moon ----------
+const hillsAt = (x, z) => { const r = Math.hypot(x, z * 1.3); return r > 34 ? Math.pow((r - 34) / 30, 2) * 6 * (0.6 + 0.4 * Math.sin(x * 0.13) * Math.cos(z * 0.11)) : 0; };
+const groundY = (x, z) => H(x, z) + hillsAt(x, z);   // the real ground, with the far hills
 const H = (x, z) => -z * 0.16 + 0.35 * Math.sin(x * 0.22 + 1) + 0.25 * Math.cos(z * 0.35 + x * 0.12);
 {
   const geo = new THREE.PlaneGeometry(220, 220, 110, 110); geo.rotateX(-Math.PI / 2);
   const p = geo.attributes.position, col = [];
   for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), z = p.getZ(i), r = Math.hypot(x, z * 1.3);
-    const hills = r > 34 ? Math.pow((r - 34) / 30, 2) * 6 * (0.6 + 0.4 * Math.sin(x * 0.13) * Math.cos(z * 0.11)) : 0;
-    p.setY(i, H(x, z) + hills);
+    const x = p.getX(i), z = p.getZ(i);
+    p.setY(i, groundY(x, z));
     const k = 0.45 + 0.08 * Math.sin(x * 1.7 + z * 2.3) * Math.cos(z * 0.9) + 0.05 * Math.sin(x * 0.31 - z * 0.27) + rand(-0.025, 0.025);
     col.push(k, k, k * 1.04);
   }
@@ -413,22 +414,25 @@ function dirAt(u) { const t = curve.getTangentAt(clamp(u, 0, 1)); t.y = 0; retur
   ribbon(2.7, 0, 0.07, 0xcfc6b2);
   ribbon(0.2, 0.55, 0.09, 0x9c9482); ribbon(0.2, -0.55, 0.09, 0x9c9482);
 }
+const groundN = (x, z, e = 0.3) => V(-(H(x + e, z) - H(x - e, z)) / (2 * e), 1, -(H(x, z + e) - H(x, z - e)) / (2 * e)).normalize();   // which way the ground faces here
 const STOP_COLS = [0xe8343a, 0xf39a3a, 0x2f8a4f, 0x3a8fe0, 0x9b59d0, 0xffc928];
 const stops = [];
 for (let i = 0; i <= N; i++) {
-  const p = at(uStop(i)), g = new THREE.Group(); g.position.copy(p);
-  const rim = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.16, 30), lambert(0xffffff)); rim.position.y = 0.08; g.add(rim);
-  const top = new THREE.Mesh(new THREE.CylinderGeometry(1.02, 1.02, 0.24, 30), lambert(i ? STOP_COLS[(i * 7) % 6] : 0x333344)); top.position.y = 0.14; g.add(top);
+  const p = at(uStop(i)), g = new THREE.Group(); g.position.copy(p); g.quaternion.setFromUnitVectors(V(0, 1, 0), groundN(p.x, p.z));   // sit flush on the slope
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.56, 40), lambert(0xffffff)); rim.position.y = -0.12; g.add(rim);   // a deep base, so bumps in the ground never cut the circle
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(1.02, 1.02, 0.24, 40), lambert(i ? STOP_COLS[(i * 7) % 6] : 0x333344)); top.position.y = 0.14; g.add(top);
   scene.add(g); stops.push({ g, top, p, marker: null });
 }
 // START and the finish: a crater to jump, then the big "YOU DID IT!" tyre
 const startTxt = sprite(textTex('START', '#ffd23f'), 4.2); startTxt.scale.y = 1.05; startTxt.position.copy(stops[0].p).add(V(-0.4, 2.6, 0)); scene.add(startTxt);
 const FIN = { crater: at(1).add(V(-4.4, 0, 0)), pad: at(1).add(V(-8.8, 0, 0)) };
-FIN.crater.y = H(FIN.crater.x, FIN.crater.z); FIN.pad.y = H(FIN.pad.x, FIN.pad.z);
+FIN.crater.y = groundY(FIN.crater.x, FIN.crater.z);
+{ let top = -1e9; for (let a = 0; a < 6.28; a += 0.4) for (const r of [0, 1.2, 2.3]) top = Math.max(top, groundY(FIN.pad.x + Math.cos(a) * r, FIN.pad.z + Math.sin(a) * r)); FIN.pad.y = top; }   // the pad sits above the highest ground under it
 {
-  const c = new THREE.Mesh(new THREE.CircleGeometry(1.9, 32), lambert(0x34343e)); c.rotation.x = -Math.PI / 2; c.position.copy(FIN.crater).add(V(0, 0.1, 0)); scene.add(c);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(2.0, 0.28, 10, 32), lambert(0xa8a8b4)); rim.rotation.x = -Math.PI / 2; rim.position.copy(c.position); scene.add(rim);
-  const pad = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.2, 0.3, 32), lambert(0xffd23f)); pad.position.copy(FIN.pad).add(V(0, 0.15, 0)); scene.add(pad);
+  const cg = new THREE.Group(); cg.position.copy(FIN.crater).add(V(0, 0.14, 0)); cg.quaternion.setFromUnitVectors(V(0, 1, 0), groundN(FIN.crater.x, FIN.crater.z, 2)); scene.add(cg);
+  const c = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.9, 0.5, 40), lambert(0x34343e)); c.position.y = -0.25; cg.add(c);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(2.0, 0.28, 10, 40), lambert(0xa8a8b4)); rim.rotation.x = -Math.PI / 2; cg.add(rim);
+  const pad = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.3, 2.0, 40), lambert(0xffd23f)); pad.position.copy(FIN.pad).add(V(0, -0.7, 0)); scene.add(pad);
   const tyre = new THREE.Group(); tyre.position.copy(FIN.pad).add(V(-0.6, 1.9, -2.6));
   const tor = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.5, 14, 32), lambert(0x1d1d22)); tyre.add(tor);
   const hub = new THREE.Mesh(new THREE.CircleGeometry(0.85, 32), new THREE.MeshBasicMaterial({ map: textTex('YOU DID IT!', '#e8343a', '#1d1d22', 256, 256, 46) }));
