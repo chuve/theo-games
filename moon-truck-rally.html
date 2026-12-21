@@ -16,9 +16,9 @@
   #title{position:fixed;top:18px;left:22px;z-index:10;font-size:30px;font-weight:700;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0,0,.35)}
   #title small{display:block;font-size:13px;font-weight:500;letter-spacing:3px;opacity:.85}
   #topbar{position:fixed;top:18px;right:22px;z-index:20;display:flex;gap:10px;align-items:center}
-  #back{color:#fff;text-decoration:none;font-size:15px;font-weight:600;letter-spacing:1px;padding:12px 16px;
+  #back,#langBtn{color:#fff;font-family:inherit;cursor:pointer;text-decoration:none;font-size:15px;font-weight:600;letter-spacing:1px;padding:12px 16px;
     border-radius:12px;background:rgba(20,24,48,.72);border:1px solid rgba(255,255,255,.3)}
-  #back:hover{background:rgba(60,70,140,.85)}
+  #back:hover,#langBtn:hover{background:rgba(60,70,140,.85)}
 
   #bubble{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:25;max-width:min(760px,86vw);text-align:center;
     font-size:28px;font-weight:600;padding:12px 26px;pointer-events:none;transition:opacity .3s}
@@ -68,7 +68,7 @@
 <body>
 <canvas id="game"></canvas>
 <div id="title">MOON TRUCK RALLY<small>DRIVE · THINK · FIX</small></div>
-<div id="topbar"><a id="back" href="index.html">← ARCADE</a></div>
+<div id="topbar"><button id="langBtn" title="English / Русский">🇬🇧 EN</button><a id="back" href="index.html">← ARCADE</a></div>
 <div id="bubble" class="panel hidden"></div>
 <div id="dice" class="hidden"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><div class="tap">TAP!</div></div>
 <div id="choices" class="hidden"></div>
@@ -95,6 +95,128 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
    ========================================================= */
 
 const $ = id => document.getElementById(id);
+// ---------- language: English (default) or Russian ----------
+let LANG = localStorage.getItem('mtr.lang') === 'ru' ? 'ru' : 'en';
+const RU = {
+  // Nova's lines
+  "Hi! I'm Captain Nova, and this is my Moon truck!": 'Привет! Я капитан Нова, а это мой лунный грузовик!',
+  "Let's drive all the way to the finish. If there's a problem on the road, you can help me fix it!": 'Поехали до самого финиша! Если на дороге будет проблема, ты поможешь мне её решить!',
+  "Let's drive again! A new road, with new problems to fix.": 'Поехали ещё раз! Новая дорога и новые задачки.',
+  'Tap the dice!': 'Нажми на кубик!', 'Your turn! Tap the dice.': 'Твой ход! Нажми на кубик.', 'Roll the dice!': 'Бросай кубик!',
+  'Stop! Something is on the road.': 'Стоп! На дороге что-то есть.',
+  'What should we do?': 'Что будем делать?', 'What else could we try?': 'Что ещё можно попробовать?',
+  "Let's wait. One… two… three…": 'Давай подождём. Раз… два… три…',
+  'Watch closely!': 'Смотри внимательно!',
+  'Our truck has everything! What colour should we paint it?': 'У нашего грузовика уже всё есть! В какой цвет его покрасим?',
+  "The last stop! Look, a giant crater. And the finish is on the other side! Let's jump it!": 'Последняя остановка! Смотри, огромный кратер. А финиш на другой стороне! Давай перепрыгнем!',
+  'You did it! We drove all the way to the finish!': 'Ура! Мы доехали до самого финиша!',
+  'What was your favourite problem?': 'Какая задачка тебе понравилась больше всего?',
+  "Now let's try a real experiment! Make a ramp with a book for a toy car. Does the car go further on a big ramp, or a small ramp?": 'А теперь давай проведём настоящий опыт! Сделай горку из книги для игрушечной машинки. Где машинка уедет дальше: с большой горки или с маленькой?',
+  'One!': 'Раз!', 'Two!': 'Два!', 'Three!': 'Три!', 'Four!': 'Четыре!', 'Five!': 'Пять!', 'Six!': 'Шесть!',
+  '🚀 Jump!': '🚀 Прыгаем!',
+  // upgrades and paints
+  'Big wheels': 'Большие колёса', 'Lights': 'Фары', 'Flame paint': 'Огненная краска', 'Flag': 'Флаг', 'Rocket booster': 'Ракетный ускоритель',
+  'Big wheels! Now our truck is super tall and bouncy!': 'Большие колёса! Теперь наш грузовик высокий и прыгучий!',
+  'Bright lights! Now we can see in the dark.': 'Яркие фары! Теперь мы видим в темноте.',
+  'Flame paint! Our truck looks super fast!': 'Огненная краска! Наш грузовик выглядит очень быстрым!',
+  'A flag! Look, it waves when we drive.': 'Флаг! Смотри, он развевается, когда мы едем.',
+  'A rocket booster! It can help us jump and climb.': 'Ракетный ускоритель! Он поможет нам прыгать и забираться наверх.',
+  'Red': 'Красный', 'Blue': 'Синий', 'Green': 'Зелёный', 'Purple': 'Фиолетовый', 'Orange': 'Оранжевый',
+  // tools
+  'Crane': 'Кран', 'Horn': 'Гудок', 'Broom': 'Метла', 'Ramp': 'Трамплин', 'Bucket': 'Ведро', 'Booster': 'Ускоритель', 'Go slow': 'Медленно',
+  'Go super fast': 'Очень быстро', 'Pump': 'Насос', 'Fuel': 'Топливо', 'Plaster': 'Пластырь', 'Fuel can': 'Канистра', 'Apple': 'Яблоко',
+  'Wipers': 'Дворники', 'Sunglasses': 'Тёмные очки', 'Spanner': 'Гаечный ключ', 'Music': 'Музыка', 'Torch': 'Фонарик', 'Our lights': 'Наши фары',
+  'Stop and wait': 'Стоп и ждём', 'Drive fast': 'Ехать быстро', 'Tow rope': 'Трос',
+  // rock
+  'Oh no! A big rock is in the road!': 'Ой! На дороге большой камень!',
+  "Beep beep! The rock didn't move. Rocks can't hear! The rock is very heavy. What can lift heavy things?": 'Би-бип! Камень не сдвинулся. Камни не слышат! Камень очень тяжёлый. Что может поднять тяжёлое?',
+  'Swish, swish! The broom is too small for a big, heavy rock.': 'Вжик-вжик! Метла слишком маленькая для большого тяжёлого камня.',
+  'The crane lifts the heavy rock up, up, and away!': 'Кран поднимает тяжёлый камень вверх, вверх и в сторону!',
+  'Why did the crane work?': 'Почему кран помог?',
+  'We have big wheels! Big wheels can climb over rocks. Or we could use the crane.': 'У нас есть большие колёса! Они могут переехать через камень. Или можно взять кран.',
+  'Our big wheels climbed right over it! Good thing we picked them!': 'Наши большие колёса переехали прямо через него! Хорошо, что мы их выбрали!',
+  // crater
+  "Oh no! A big hole in the road! It's a crater.": 'Ой! На дороге большая яма! Это кратер.',
+  'Beep beep! The hole is still there. We need something to drive over it.': 'Би-бип! Яма никуда не делась. Нам нужно что-то, чтобы через неё переехать.',
+  'One bucket of Moon dust… The hole is much too big to fill with a bucket!': 'Одно ведро лунной пыли… Яма слишком большая, ведром её не засыпать!',
+  'Up the ramp, and jump! We flew right over the crater!': 'На трамплин и прыжок! Мы перелетели прямо через кратер!',
+  'Why did the ramp help us jump?': 'Почему трамплин помог нам прыгнуть?',
+  'We have a rocket booster! It can help us jump. Or we could use a ramp.': 'У нас есть ракетный ускоритель! Он поможет прыгнуть. Или можно взять трамплин.',
+  'Whoosh! The booster helped us jump right over!': 'Вжух! Ускоритель помог нам перепрыгнуть!',
+  // hill
+  'Wow, a very steep hill! The road goes right over it.': 'Ого, очень крутая горка! Дорога идёт прямо через неё.',
+  'Too fast! The wheels just spin in the dust, and we slide back down. Hmm. What if we go slowly?': 'Слишком быстро! Колёса крутятся в пыли, и мы съезжаем назад. Хм. А если поехать медленно?',
+  'Beep beep! The hill is still very steep.': 'Би-бип! Горка всё такая же крутая.',
+  'Slow and steady… up, up, up… and over the top! We did it!': 'Медленно и аккуратно… вверх, вверх, вверх… и через вершину! Получилось!',
+  'Why was slow better?': 'Почему медленно было лучше?',
+  'Our rocket booster can push us up the hill! Or we could go slow.': 'Наш ракетный ускоритель может толкнуть нас в горку! Или можно поехать медленно.',
+  'Whoosh! The booster pushed us right over the hill!': 'Вжух! Ускоритель перенёс нас через горку!',
+  // tyre
+  'Pssss… Oh no! One of our tyres is flat!': 'Пссс… Ой! Одно колесо спустило!',
+  'Our truck has lots of fuel. Look at the tyre, it is flat and squishy! What puts air in a tyre?': 'Топлива у нас много. Посмотри на колесо, оно сдулось и мягкое! Чем можно накачать колесо?',
+  'A plaster is for people! The tyre needs air.': 'Пластырь для людей! Колесу нужен воздух.',
+  'Pump, pump, pump! The tyre is full of air again!': 'Качаем, качаем, качаем! Колесо снова полное воздуха!',
+  'Why did the pump work?': 'Почему насос помог?',
+  // fuel
+  'Putt… putt… putt… The truck stopped! Look, the fuel is empty.': 'Пых… пых… пых… Грузовик остановился! Смотри, топливо закончилось.',
+  'Air is for the tyres. The tank needs fuel!': 'Воздух нужен колёсам. А в бак нужно топливо!',
+  "Trucks don't eat apples! Trucks need fuel. I'll eat the apple. Crunch, crunch!": 'Грузовики не едят яблоки! Им нужно топливо. Яблоко съем я. Хрум-хрум!',
+  'Glug, glug, glug! The fuel tank is full. Vroom!': 'Буль-буль-буль! Бак полный. Врум!',
+  'Why did the truck stop before?': 'Почему грузовик остановился?',
+  // dusty window
+  "Oh no! The window is covered in Moon dust. I can't see!": 'Ой! Стекло всё в лунной пыли. Мне ничего не видно!',
+  "Sunglasses! Now it's dusty AND dark! Silly me. We need to clean the window.": 'Тёмные очки! Теперь и пыльно, и темно! Ой, глупенькая я. Нужно почистить стекло.',
+  'Beep beep! The dust is still there. What can clean a window?': 'Би-бип! Пыль никуда не делась. Чем можно почистить стекло?',
+  'Swish, swish! The window is clean. I can see again!': 'Вжик-вжик! Стекло чистое. Я снова всё вижу!',
+  'Why did the wipers work?': 'Почему дворники помогли?',
+  // wobbly wheel
+  'Clunk, clunk! One wheel is wobbly. It is loose!': 'Бряк-бряк! Одно колесо шатается. Оно открутилось!',
+  "A plaster won't hold a wheel! The wheel needs to be tight.": 'Пластырь колесо не удержит! Колесо нужно крепко закрутить.',
+  'La la la! The truck is dancing… but the wheel is still wobbly!': 'Ля-ля-ля! Грузовик танцует… но колесо всё ещё шатается!',
+  'Turn, turn, turn… The wheel is tight again!': 'Крутим, крутим, крутим… Колесо снова крепко держится!',
+  'What did the spanner do?': 'Что сделал гаечный ключ?',
+  // tunnel
+  "A tunnel! But it's very, very dark inside.": 'Туннель! Но внутри очень-очень темно.',
+  'Sunglasses make it even darker! Who turned off the Moon?': 'В тёмных очках ещё темнее! Кто выключил Луну?',
+  "Beep! … beep … beep … That's an echo! But it's still too dark to drive.": 'Бип! … бип … бип … Это эхо! Но ехать всё ещё слишком темно.',
+  'The torch lights up the tunnel. Now we can see the way!': 'Фонарик освещает туннель. Теперь мы видим дорогу!',
+  'Why do we need light in a dark tunnel?': 'Зачем нам свет в тёмном туннеле?',
+  'We have truck lights! We can turn them on. Or use a torch.': 'У нас есть фары! Можно их включить. Или взять фонарик.',
+  'Our lights lit up the whole tunnel! Good thing we picked them!': 'Наши фары осветили весь туннель! Хорошо, что мы их выбрали!',
+  // meteors
+  'Look up! Little space rocks are falling. A meteor shower!': 'Посмотри наверх! Падают маленькие космические камни. Это метеоритный дождь!',
+  'Whoa! That was close! Driving now is not safe.': 'Ой-ой! Чуть не попало! Сейчас ехать опасно.',
+  'La la la! Fun music… but the rocks are still falling.': 'Ля-ля-ля! Весёлая музыка… но камни всё ещё падают.',
+  'We waited… and the meteor shower is over. Now it is safe to drive!': 'Мы подождали… и метеоритный дождь закончился. Теперь ехать безопасно!',
+  'Why was it good to wait?': 'Почему было хорошо подождать?',
+  // storm
+  "Whoosh! A Moon dust storm! There's dust everywhere.": 'Ууух! Лунная пыльная буря! Пыль повсюду.',
+  'Swish! Swish! There is too much dust to sweep away!': 'Вжик! Вжик! Пыли слишком много, её не вымести!',
+  'Beep! The wind is too loud. Whoooosh!': 'Бип! Ветер слишком громкий. Ууууух!',
+  'We waited, and the storm blew away. All clear!': 'Мы подождали, и буря улетела. Всё чисто!',
+  'Why did we wait?': 'Почему мы ждали?',
+  // alien
+  'Oh! A little alien. Its rover is stuck in the dust. How can we help?': 'Ой! Маленький инопланетянин. Его луноход застрял в пыли. Как мы можем помочь?',
+  'Beep beep! The alien waves hello. But the rover is still stuck.': 'Би-бип! Инопланетянин машет нам. Но луноход всё ещё застрял.',
+  'The alien says: yum, thank you! But the rover is still stuck.': 'Инопланетянин говорит: ням, спасибо! Но луноход всё ещё застрял.',
+  'We pulled the rover out! The alien says: thank you, friends!': 'Мы вытащили луноход! Инопланетянин говорит: спасибо, друзья!',
+  'How did we help the alien?': 'Как мы помогли инопланетянину?',
+};
+const tr = s => (LANG === 'ru' && s && RU[s]) || s;
+const ruPlural = (n, one, few, many) => { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many; };
+const UI = {
+  en: { title: 'MOON TRUCK RALLY', sub: 'DRIVE · THINK · FIX', back: '← ARCADE', tap: 'TAP!', start: "🚚 Let's drive!", done: '🏆 You did it!', again: '🚚 Drive again', arcade: '← Arcade', loading: '🚚 Getting the truck ready…', lang: '🇬🇧 EN' },
+  ru: { title: 'ЛУННОЕ РАЛЛИ', sub: 'ЕДЕМ · ДУМАЕМ · ЧИНИМ', back: '← АРКАДА', tap: 'ЖМИ!', start: '🚚 Поехали!', done: '🏆 Мы доехали!', again: '🚚 Ещё раз', arcade: '← Аркада', loading: '🚚 Готовим грузовик…', lang: '🇷🇺 RU' },
+};
+function applyLang() {
+  const u = UI[LANG]; document.documentElement.lang = LANG;
+  const set = (el, t) => { if (el) el.textContent = t; };   // some parts (like the loading note) are gone after start
+  if ($('title')) $('title').firstChild.nodeValue = u.title; set(document.querySelector('#title small'), u.sub);
+  set($('back'), u.back); set(document.querySelector('#dice .tap'), u.tap); set($('startBtn'), u.start);
+  set(document.querySelector('#done h2'), u.done); set($('again'), u.again); set(document.querySelector('#done a.bigbtn'), u.arcade);
+  set($('loading'), u.loading); set($('langBtn'), u.lang);
+}
+
 const Speak = window.Speak;
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -119,22 +241,29 @@ const has = k => T.up.includes(k);
 const voice = { id: 0, on: false, until: 0 };
 function say(t) {
   if (S.fast) return Promise.resolve();
-  const id = ++voice.id; voice.on = true; voice.until = performance.now() + 1500 + t.length * 85;
-  return Speak.speak(t).then(() => { if (voice.id === id) voice.on = false; });
+  t = tr(t); const id = ++voice.id; voice.on = true; voice.until = performance.now() + 1500 + t.length * 85;
+  return Speak.speak(t, { lang: LANG }).then(() => { if (voice.id === id) voice.on = false; });
 }
 const talking = () => voice.on && performance.now() < voice.until;
 const waits = [], tweens = [], conds = [];
 const wait = s => new Promise(res => waits.push({ at: S.time + s, res }));
 const tween = (d, fn) => new Promise(res => tweens.push({ t: 0, d, fn, res }));
 const until = cond => new Promise(res => conds.push({ cond, res }));
-function bubble(text) { const b = $('bubble'); if (text) b.textContent = text; b.classList.toggle('hidden', !text); }
+function bubble(text) { if (text) S.lastLine = text; const b = $('bubble'); if (text) b.textContent = tr(text); b.classList.toggle('hidden', !text); }
 async function line(text, min = 0.7) {
   bubble(text); say(text);
   await wait(min);
   if (!S.fast) await until(() => !talking());
   await wait(0.25);
 }
-Speak.preload(['One!', 'Two!', 'Three!', 'Four!', 'Five!', 'Six!']);
+const preloadCounts = () => Speak.preload(['One!', 'Two!', 'Three!', 'Four!', 'Five!', 'Six!'].map(tr), { lang: LANG });
+preloadCounts();
+applyLang();
+$('langBtn').addEventListener('click', () => {   // switch language; the next line Nova says uses it
+  LANG = LANG === 'en' ? 'ru' : 'en'; localStorage.setItem('mtr.lang', LANG); applyLang(); preloadCounts(); updateSigns();
+  if (S.choosing) renderChoices();
+  if (!$('bubble').classList.contains('hidden') && S.lastLine) bubble(S.lastLine);
+});
 
 // ---------- sound ----------
 function ac() { try { return Speak.audio(); } catch (e) { return null; } }
@@ -435,12 +564,17 @@ FIN.crater.y = groundY(FIN.crater.x, FIN.crater.z);
   const pad = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.3, 2.0, 40), lambert(0xffd23f)); pad.position.copy(FIN.pad).add(V(0, -0.7, 0)); scene.add(pad);
   const tyre = new THREE.Group(); tyre.position.copy(FIN.pad).add(V(-0.6, 1.9, -2.6));
   const tor = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.5, 14, 32), lambert(0x1d1d22)); tyre.add(tor);
-  const hub = new THREE.Mesh(new THREE.CircleGeometry(0.85, 32), new THREE.MeshBasicMaterial({ map: textTex('YOU DID IT!', '#e8343a', '#1d1d22', 256, 256, 46) }));
+  const hub = new THREE.Mesh(new THREE.CircleGeometry(0.85, 32), new THREE.MeshBasicMaterial({ map: textTex('YOU DID IT!', '#e8343a', '#1d1d22', 256, 256, 46) })); FIN.hub = hub;
   hub.position.z = 0.05; tyre.add(hub); tyre.rotation.y = 0.25; scene.add(tyre);
   FIN.tyre = tyre;
 }
 
 decorate();
+function updateSigns() {   // the START sign and the finish tyre in the current language
+  startTxt.material.map = textTex(LANG === 'ru' ? 'СТАРТ' : 'START', '#ffd23f'); startTxt.material.needsUpdate = true;
+  FIN.hub.material.map = textTex(LANG === 'ru' ? 'ФИНИШ!' : 'YOU DID IT!', '#e8343a', '#1d1d22', 256, 256, 46); FIN.hub.material.needsUpdate = true;
+}
+updateSigns();
 
 // ---------- the truck ----------
 const truck = new THREE.Group(), lift = new THREE.Group(); truck.add(lift); scene.add(truck);
@@ -807,21 +941,24 @@ async function doRoll() {
 $('dice').addEventListener('click', doRoll);
 let chooseRes = null, chooseItems = [];
 function choose(items) {
-  const box = $('choices'); box.innerHTML = ''; chooseItems = items; S.choosing = true;
+  chooseItems = items; S.choosing = true; renderChoices();
+  $('choices').classList.remove('hidden');
+  return new Promise(res => { chooseRes = res; });
+}
+function renderChoices() {
+  const box = $('choices'); box.innerHTML = ''; const items = chooseItems;
   items.forEach((it, i) => {
     const b = document.createElement('button'); b.className = 'choice' + (it.used ? ' used' : '') + (it.gold ? ' gold' : '');
-    b.innerHTML = `<div class="emo">${hasIcon(it.art) ? `<img src="${iconURL(it.art)}" alt="">` : it.icon}</div><div>${it.label}</div>`;
+    b.innerHTML = `<div class="emo">${hasIcon(it.art) ? `<img src="${iconURL(it.art)}" alt="">` : it.icon}</div><div>${tr(it.label)}</div>`;
     b.addEventListener('click', () => pickChoice(i)); box.appendChild(b);
   });
-  box.classList.remove('hidden');
-  return new Promise(res => { chooseRes = res; });
 }
 function pickChoice(i) {
   if (!chooseRes || S.paused || chooseItems[i].used) return;
   const r = chooseRes; chooseRes = null; S.choosing = false; SFX.pop(); $('choices').classList.add('hidden'); r(i);
 }
 let goRes = null;
-function bigButton(text) { const b = $('go'); b.textContent = text; b.classList.remove('hidden'); return new Promise(res => { goRes = res; }); }
+function bigButton(text) { const b = $('go'); b.textContent = tr(text); b.classList.remove('hidden'); return new Promise(res => { goRes = res; }); }
 $('go').addEventListener('click', () => { if (!goRes || S.paused) return; const r = goRes; goRes = null; $('go').classList.add('hidden'); SFX.pop(); r(); });
 
 // ---------- moving along the track ----------
@@ -1283,7 +1420,7 @@ async function upgrade(i) {
   confetti(truck.position.clone().add(V(0, 1, 0)), LOW ? 40 : 70); SFX.cheer(); setFace('wow'); novaDo('cheer', 2.5);
   const m = stops[i].marker; if (m) { scene.remove(m); stops[i].marker = null; }
   const n = i / 5, words = ['', 'Five', 'Ten', 'Fifteen', 'Twenty'];
-  await line(`${words[n]} stops! Party time! Let's pick something new for our truck!`);
+  await line(LANG === 'ru' ? `${['', 'Пять', 'Десять', 'Пятнадцать', 'Двадцать'][n]} остановок! Праздник! Давай выберем что-нибудь новое для нашего грузовика!` : `${words[n]} stops! Party time! Let's pick something new for our truck!`);
   const left = Object.keys(UPGRADES).filter(k => !has(k));
   let opts;
   if (left.length) opts = shuffle(left).slice(0, 3).map(k => ({ icon: UPGRADES[k].icon, art: k, label: UPGRADES[k].label, val: k }));
@@ -1301,7 +1438,7 @@ async function upgrade(i) {
   await showPart(key);
   floatUp(key === 'paint' ? 'paint:' + pickd.c : key, SHOWCASE[key].focus().add(V(0, 1.1, 0)), 0.9, 2.2);
   setFace('happy'); novaDo('cheer', 2.4);
-  await line(key === 'paint' ? `A ${pickd.label.toLowerCase()} truck! So shiny!` : UPGRADES[key].line);
+  await line(key === 'paint' ? (LANG === 'ru' ? `Теперь грузовик ${tr(pickd.label).toLowerCase()}! Как блестит!` : `A ${pickd.label.toLowerCase()} truck! So shiny!`) : UPGRADES[key].line);
   applyLook(); S.busy = false;
   await toBoard(1.4);   // and zoom back out
 }
@@ -1321,7 +1458,7 @@ async function finish() {
   await tween(0.8, k => { FIN.tyre.rotation.y = 0.25 + Math.sin(k * Math.PI * 2) * 0.3; FIN.tyre.scale.setScalar(1 + Math.sin(Math.PI * k) * 0.3); });
   novaDo('cheer', 4); await line('You did it! We drove all the way to the finish!');
   confetti(FIN.pad.clone().add(V(0, 1.5, 0)), LOW ? 40 : 80);
-  await line(`We fixed ${S.solved} problems on the way. You are a great problem solver!`);
+  await line(LANG === 'ru' ? `По дороге мы решили ${S.solved} ${ruPlural(S.solved, 'задачку', 'задачки', 'задачек')}. Ты отлично решаешь задачки!` : `We fixed ${S.solved} problems on the way. You are a great problem solver!`);
   await line('What was your favourite problem?'); await wait(S.fast ? 0.2 : 2.5);
   await line("Now let's try a real experiment! Make a ramp with a book for a toy car. Does the car go further on a big ramp, or a small ramp?");
   S.mode = 'done'; $('done').classList.remove('hidden');
@@ -1335,14 +1472,14 @@ async function run() {
     await line("Let's drive all the way to the finish. If there's a problem on the road, you can help me fix it!");
   } else await line("Let's drive again! A new road, with new problems to fix.");
   const owned = T.up.filter(k => UPGRADES[k]);
-  if (owned.length && !S.played) await line(`Our truck still has its ${UPGRADES[owned[owned.length - 1]].label.toLowerCase()}!`);
+  if (owned.length && !S.played) { const lb = UPGRADES[owned[owned.length - 1]].label; await line(LANG === 'ru' ? `А у нашего грузовика всё ещё есть ${tr(lb).toLowerCase()}!` : `Our truck still has its ${lb.toLowerCase()}!`); }
   S.played = true;
   let first = true;
   while (S.pos < N) {
     if (first) await line('Tap the dice!', 0.3); else bubble(pick(['Your turn! Tap the dice.', 'Roll the dice!', 'Tap the dice!']));
     first = false;
     const v = await rollDice(); $('dice').classList.add('hidden');
-    await line(`You rolled ${['', 'a one', 'a two', 'a three', 'a four', 'a five', 'a six'][v]}! Let's count.`, 0.3);
+    await line(LANG === 'ru' ? `Выпало ${['', 'один', 'два', 'три', 'четыре', 'пять', 'шесть'][v]}! Давай считать.` : `You rolled ${['', 'a one', 'a two', 'a three', 'a four', 'a five', 'a six'][v]}! Let's count.`, 0.3);
     await dieAway();
     let stopAt = Math.min(N, S.pos + v), special = 0;
     for (let s = S.pos + 1; s <= stopAt; s++) if (S.plan[s] || (s % 5 === 0)) { special = s; break; }
