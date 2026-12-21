@@ -86,7 +86,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /* =========================================================
    Moon Truck Rally: a board game on the Moon. Tap the dice, the
-   truck hops 1-3 stops. Problem stops (a rock, a crater, a flat tyre,
+   truck hops 1-6 stops. Problem stops (a rock, a crater, a flat tyre,
    a dark tunnel, a little alien who needs help…) ask "What should we
    do?": pick a tool, try it, see what happens. A wrong tool does
    something funny and Nova gives a clue. No fail states, no score.
@@ -134,7 +134,7 @@ async function line(text, min = 0.7) {
   if (!S.fast) await until(() => !talking());
   await wait(0.25);
 }
-Speak.preload(['One!', 'Two!', 'Three!']);
+Speak.preload(['One!', 'Two!', 'Three!', 'Four!', 'Five!', 'Six!']);
 
 // ---------- sound ----------
 function ac() { try { return Speak.audio(); } catch (e) { return null; } }
@@ -738,15 +738,15 @@ function showView() {
 const partPos = o => o.getWorldPosition(V());
 
 // ---------- UI: dice, choices, big button ----------
-const PIPS = { 1: [4], 2: [2, 6], 3: [2, 4, 6] };
+const PIPS = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 function showPips(v) { [...$('dice').querySelectorAll('i')].forEach((el, i) => el.classList.toggle('on', PIPS[v].includes(i))); }
 let diceRes = null;
 function rollDice() {
-  showPips(1 + (S.dice % 3)); const d = $('dice'); d.classList.remove('hidden', 'rolling'); d.classList.add('ready');
+  showPips(1 + (S.dice % 6)); const d = $('dice'); d.classList.remove('hidden', 'rolling'); d.classList.add('ready');
   return new Promise(res => { diceRes = res; });
 }
 // the real dice: thrown onto the Moon next to the truck, it tumbles, bounces and settles; the camera zooms in to read it
-const DIE_FACES = [1, 1, 2, 2, 3, 3];   // box faces +x, -x, +y, -y, +z, -z (opposite faces match)
+const DIE_FACES = [1, 6, 2, 5, 3, 4];   // box faces +x, -x, +y, -y, +z, -z (opposite faces add up to 7, like a real dice)
 function dieFaceTex(v) {
   const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
   const bg = g.createRadialGradient(110, 100, 20, 128, 128, 190); bg.addColorStop(0, '#ffffff'); bg.addColorStop(1, '#e4e6ee'); g.fillStyle = bg; g.fillRect(0, 0, 256, 256);
@@ -761,7 +761,8 @@ const die = new THREE.Mesh(new RoundedBoxGeometry(0.9, 0.9, 0.9, 4, 0.15), DIE_F
 die.visible = false; scene.add(die);
 const dieShadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
 dieShadow.rotation.x = -Math.PI / 2; dieShadow.visible = false; scene.add(dieShadow);
-const FACE_UP = { 1: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 2)), 2: new THREE.Quaternion(), 3: new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)) };
+const q = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z));
+const FACE_UP = { 1: q(0, 0, Math.PI / 2), 6: q(0, 0, -Math.PI / 2), 2: q(0, 0, 0), 5: q(Math.PI, 0, 0), 3: q(-Math.PI / 2, 0, 0), 4: q(Math.PI / 2, 0, 0) };   // turns that put each number on top
 async function throwDie(v) {
   const land = truck.position.clone().add(V(rand(-0.4, 0.8), 0, 2.5)); land.y = H(land.x, land.z) + 0.1 + 0.45;
   const start = land.clone().add(V(-3.2, 4.6, -1.2)), axis = V(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize();
@@ -769,7 +770,7 @@ async function throwDie(v) {
   const spins = 2 * Math.PI * 3, T = 1.55, hits = [0.55, 0.95, 1.22, 1.4], peaks = [0, 1.15, 0.38, 0.12];
   die.visible = dieShadow.visible = true; die.scale.setScalar(1); SFX.whoosh();
   // zoom in on where it will land
-  const look = land.clone().add(V(0, 0.2, 0)), view = { pos: look.clone().add(V(0.3, 2.7, 3.4)), look };
+  const look = land.clone().add(V(0, 0.2, 0)), view = { pos: look.clone().add(V(0.2, 3.7, 1.7)), look };
   camTo(view, 1.0);
   let lastHit = -1;
   await tween(T, k => {
@@ -795,7 +796,7 @@ async function dieAway() {   // shrink the dice and zoom back out to the board
 async function doRoll() {
   if (!diceRes || S.paused) return;
   const res = diceRes; diceRes = null; const d = $('dice'); d.classList.remove('ready'); d.classList.add('hidden'); S.rolling = true;
-  const v = 1 + Math.floor(Math.random() * 3); S.dice = v; showPips(v);
+  const v = 1 + Math.floor(Math.random() * 6); S.dice = v; showPips(v);
   await throwDie(v); S.rolling = false;
   await wait(0.3); res(v);
 }
@@ -1337,13 +1338,13 @@ async function run() {
     if (first) await line('Tap the dice!', 0.3); else bubble(pick(['Your turn! Tap the dice.', 'Roll the dice!', 'Tap the dice!']));
     first = false;
     const v = await rollDice(); $('dice').classList.add('hidden');
-    await line(`You rolled ${['', 'a one', 'a two', 'a three'][v]}! Let's count.`, 0.3);
+    await line(`You rolled ${['', 'a one', 'a two', 'a three', 'a four', 'a five', 'a six'][v]}! Let's count.`, 0.3);
     await dieAway();
     let stopAt = Math.min(N, S.pos + v), special = 0;
     for (let s = S.pos + 1; s <= stopAt; s++) if (S.plan[s] || (s % 5 === 0)) { special = s; break; }
     if (special) stopAt = special;
     for (let s = S.pos + 1; s <= stopAt; s++) {
-      bubble(['', 'One!', 'Two!', 'Three!'][s - S.pos]); say(['', 'One!', 'Two!', 'Three!'][s - S.pos]);
+      const w = ['', 'One!', 'Two!', 'Three!', 'Four!', 'Five!', 'Six!'][s - S.pos]; bubble(w); say(w);
       const last = s === stopAt && S.plan[s];
       await hopTo(last ? uStop(s) - 4.0 / LEN : uStop(s));
     }
