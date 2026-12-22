@@ -1,7 +1,7 @@
 /* speak.js: shared voice for Theo's games.
  *
  * Plain <script src="speak.js"></script>; exposes window.Speak.
- *   Speak.speak(text, { lang: 'en' | 'ru' })  -> Promise that resolves when speech ends
+ *   Speak.speak(text, { lang: 'en' | 'ru' | 'sv' })  -> Promise that resolves when speech ends
  *   Speak.stop()                              -> stop whatever is talking
  *   Speak.audio()                             -> the shared AudioContext (for sound effects)
  *   Speak.preload([texts], { lang })          -> fetch and decode lines ahead of time, so they
@@ -68,13 +68,13 @@
   function speakFallback(text, lang) {
     return new Promise(res => {
       if (!window.speechSynthesis) return res();
-      const code = lang === 'ru' ? 'ru-RU' : 'en-US';
+      const code = { ru: 'ru-RU', sv: 'sv-SE' }[lang] || 'en-US';
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
       u.lang = code; u.rate = 0.88; u.pitch = 1.1; u.volume = 1;
       const vv = speechSynthesis.getVoices();
-      const pick = lang === 'ru'
-        ? vv.find(v => v.lang && v.lang.startsWith('ru'))
+      const pick = lang !== 'en'
+        ? vv.find(v => v.lang && v.lang.startsWith(lang))
         : vv.find(v => v.lang.startsWith('en') && /samantha|karen|moira|zoe|victoria|female/i.test(v.name))
           || vv.find(v => v.lang.startsWith('en'));
       if (pick) u.voice = pick;
