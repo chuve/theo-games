@@ -15,7 +15,7 @@
 
   #title{position:fixed;top:18px;left:22px;z-index:10;font-size:30px;font-weight:700;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0,0,.35)}
   #title small{display:block;font-size:13px;font-weight:500;letter-spacing:3px;opacity:.85}
-  #topbar{position:fixed;top:18px;right:22px;z-index:20;display:flex;gap:10px;align-items:center}
+  #topbar{position:fixed;top:18px;right:22px;z-index:40;display:flex;gap:10px;align-items:center}
   #back,#langBtn{color:#fff;font-family:inherit;cursor:pointer;text-decoration:none;font-size:15px;font-weight:600;letter-spacing:1px;padding:12px 16px;
     border-radius:12px;background:rgba(20,24,48,.72);border:1px solid rgba(255,255,255,.3)}
   #back:hover,#langBtn:hover{background:rgba(60,70,140,.85)}
@@ -68,7 +68,7 @@
 <body>
 <canvas id="game"></canvas>
 <div id="title">MOON TRUCK RALLY<small>DRIVE · THINK · FIX</small></div>
-<div id="topbar"><button id="langBtn" title="English / Русский">🇬🇧 EN</button><a id="back" href="index.html">← ARCADE</a></div>
+<div id="topbar"><button id="langBtn" title="English / Русский / Svenska">🇬🇧 EN</button><a id="back" href="index.html">← ARCADE</a></div>
 <div id="bubble" class="panel hidden"></div>
 <div id="dice" class="hidden"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><div class="tap">TAP!</div></div>
 <div id="choices" class="hidden"></div>
@@ -96,7 +96,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const $ = id => document.getElementById(id);
 // ---------- language: English (default) or Russian ----------
-let LANG = localStorage.getItem('mtr.lang') === 'ru' ? 'ru' : 'en';
+const LANGS = ['en', 'ru', 'sv'];   // the language button cycles through these
+let LANG = LANGS.includes(localStorage.getItem('mtr.lang')) ? localStorage.getItem('mtr.lang') : 'en';
 const RU = {
   // Nova's lines
   "Hi! I'm Captain Nova, and this is my Moon truck!": 'Привет! Я капитан Нова, а это мой лунный грузовик!',
@@ -202,11 +203,118 @@ const RU = {
   'We pulled the rover out! The alien says: thank you, friends!': 'Мы вытащили луноход! Инопланетянин говорит: спасибо, друзья!',
   'How did we help the alien?': 'Как мы помогли инопланетянину?',
 };
-const tr = s => (LANG === 'ru' && s && RU[s]) || s;
+const SV = {
+  "Hi! I'm Captain Nova, and this is my Moon truck!": 'Hej! Jag är kapten Nova, och det här är min månbil!',
+  "Let's drive all the way to the finish. If there's a problem on the road, you can help me fix it!": 'Vi kör hela vägen till mål. Om det blir ett problem på vägen kan du hjälpa mig att lösa det!',
+  "Let's drive again! A new road, with new problems to fix.": 'Vi kör igen! En ny väg, med nya problem att lösa.',
+  'Tap the dice!': 'Tryck på tärningen!', 'Your turn! Tap the dice.': 'Din tur! Tryck på tärningen.', 'Roll the dice!': 'Slå tärningen!',
+  'Stop! Something is on the road.': 'Stopp! Det är något på vägen.',
+  'What should we do?': 'Vad ska vi göra?', 'What else could we try?': 'Vad mer kan vi testa?',
+  "Let's wait. One… two… three…": 'Vi väntar. Ett… två… tre…',
+  'Watch closely!': 'Titta noga!',
+  'Our truck has everything! What colour should we paint it?': 'Vår bil har allt! Vilken färg ska vi måla den?',
+  "The last stop! Look, a giant crater. And the finish is on the other side! Let's jump it!": 'Sista stoppet! Titta, en jättestor krater. Och målet är på andra sidan! Vi hoppar över!',
+  'You did it! We drove all the way to the finish!': 'Du klarade det! Vi körde hela vägen till mål!',
+  'What was your favourite problem?': 'Vilket problem tyckte du bäst om?',
+  "Now let's try a real experiment! Make a ramp with a book for a toy car. Does the car go further on a big ramp, or a small ramp?": 'Nu gör vi ett riktigt experiment! Bygg en ramp av en bok till en leksaksbil. Rullar bilen längre från en stor ramp eller från en liten ramp?',
+  'One!': 'Ett!', 'Two!': 'Två!', 'Three!': 'Tre!', 'Four!': 'Fyra!', 'Five!': 'Fem!', 'Six!': 'Sex!',
+  '🚀 Jump!': '🚀 Hoppa!',
+  // upgrades and paints
+  'Big wheels': 'Stora hjul', 'Lights': 'Lampor', 'Flame paint': 'Flammor', 'Flag': 'Flagga', 'Rocket booster': 'Raketmotor',
+  'Big wheels! Now our truck is super tall and bouncy!': 'Stora hjul! Nu är vår bil jättehög och studsig!',
+  'Bright lights! Now we can see in the dark.': 'Starka lampor! Nu kan vi se i mörkret.',
+  'Flame paint! Our truck looks super fast!': 'Flammor! Vår bil ser jättesnabb ut!',
+  'A flag! Look, it waves when we drive.': 'En flagga! Titta, den vajar när vi kör.',
+  'A rocket booster! It can help us jump and climb.': 'En raketmotor! Den hjälper oss att hoppa och klättra.',
+  'Red': 'Röd', 'Blue': 'Blå', 'Green': 'Grön', 'Purple': 'Lila', 'Orange': 'Orange',
+  // tools
+  'Crane': 'Kran', 'Horn': 'Tuta', 'Broom': 'Kvast', 'Ramp': 'Ramp', 'Bucket': 'Hink', 'Booster': 'Raketmotor', 'Go slow': 'Kör sakta',
+  'Go super fast': 'Kör jättefort', 'Pump': 'Pump', 'Fuel': 'Bensin', 'Plaster': 'Plåster', 'Fuel can': 'Bensindunk', 'Apple': 'Äpple',
+  'Wipers': 'Torkare', 'Sunglasses': 'Solglasögon', 'Spanner': 'Skiftnyckel', 'Music': 'Musik', 'Torch': 'Ficklampa', 'Our lights': 'Våra lampor',
+  'Stop and wait': 'Stanna och vänta', 'Drive fast': 'Kör fort', 'Tow rope': 'Rep',
+  // rock
+  'Oh no! A big rock is in the road!': 'Åh nej! En stor sten ligger på vägen!',
+  "Beep beep! The rock didn't move. Rocks can't hear! The rock is very heavy. What can lift heavy things?": 'Tut tut! Stenen flyttade sig inte. Stenar kan inte höra! Stenen är jättetung. Vad kan lyfta tunga saker?',
+  'Swish, swish! The broom is too small for a big, heavy rock.': 'Svisch, svisch! Kvasten är för liten för en stor, tung sten.',
+  'The crane lifts the heavy rock up, up, and away!': 'Kranen lyfter den tunga stenen upp, upp och bort!',
+  'Why did the crane work?': 'Varför fungerade kranen?',
+  'We have big wheels! Big wheels can climb over rocks. Or we could use the crane.': 'Vi har stora hjul! Stora hjul kan klättra över stenar. Eller så kan vi använda kranen.',
+  'Our big wheels climbed right over it! Good thing we picked them!': 'Våra stora hjul klättrade rakt över den! Tur att vi valde dem!',
+  // crater
+  "Oh no! A big hole in the road! It's a crater.": 'Åh nej! Ett stort hål i vägen! Det är en krater.',
+  'Beep beep! The hole is still there. We need something to drive over it.': 'Tut tut! Hålet är kvar. Vi behöver något så att vi kan köra över det.',
+  'One bucket of Moon dust… The hole is much too big to fill with a bucket!': 'En hink månsand… Hålet är alldeles för stort för att fylla med en hink!',
+  'Up the ramp, and jump! We flew right over the crater!': 'Upp på rampen och hoppa! Vi flög rakt över kratern!',
+  'Why did the ramp help us jump?': 'Varför hjälpte rampen oss att hoppa?',
+  'We have a rocket booster! It can help us jump. Or we could use a ramp.': 'Vi har en raketmotor! Den kan hjälpa oss att hoppa. Eller så kan vi använda en ramp.',
+  'Whoosh! The booster helped us jump right over!': 'Svisch! Raketmotorn hjälpte oss att hoppa rakt över!',
+  // hill
+  'Wow, a very steep hill! The road goes right over it.': 'Oj, en jättebrant backe! Vägen går rakt över den.',
+  'Too fast! The wheels just spin in the dust, and we slide back down. Hmm. What if we go slowly?': 'För fort! Hjulen bara snurrar i sanden, och vi glider ner igen. Hmm. Tänk om vi kör sakta?',
+  'Beep beep! The hill is still very steep.': 'Tut tut! Backen är fortfarande jättebrant.',
+  'Slow and steady… up, up, up… and over the top! We did it!': 'Sakta och lugnt… upp, upp, upp… och över toppen! Vi klarade det!',
+  'Why was slow better?': 'Varför var det bättre att köra sakta?',
+  'Our rocket booster can push us up the hill! Or we could go slow.': 'Vår raketmotor kan knuffa oss uppför backen! Eller så kan vi köra sakta.',
+  'Whoosh! The booster pushed us right over the hill!': 'Svisch! Raketmotorn knuffade oss rakt över backen!',
+  // tyre
+  'Pssss… Oh no! One of our tyres is flat!': 'Psssss… Åh nej! Ett av våra däck är punkterat!',
+  'Our truck has lots of fuel. Look at the tyre, it is flat and squishy! What puts air in a tyre?': 'Vår bil har massor av bensin. Titta på däcket, det är platt och mjukt! Vad sätter luft i ett däck?',
+  'A plaster is for people! The tyre needs air.': 'Plåster är för människor! Däcket behöver luft.',
+  'Pump, pump, pump! The tyre is full of air again!': 'Pump, pump, pump! Däcket är fullt av luft igen!',
+  'Why did the pump work?': 'Varför fungerade pumpen?',
+  // fuel
+  'Putt… putt… putt… The truck stopped! Look, the fuel is empty.': 'Putt… putt… putt… Bilen stannade! Titta, bensinen är slut.',
+  'Air is for the tyres. The tank needs fuel!': 'Luft är till däcken. Tanken behöver bensin!',
+  "Trucks don't eat apples! Trucks need fuel. I'll eat the apple. Crunch, crunch!": 'Bilar äter inte äpplen! Bilar behöver bensin. Jag äter upp äpplet. Krunch, krunch!',
+  'Glug, glug, glug! The fuel tank is full. Vroom!': 'Glugg, glugg, glugg! Tanken är full. Vroom!',
+  'Why did the truck stop before?': 'Varför stannade bilen?',
+  // dusty window
+  "Oh no! The window is covered in Moon dust. I can't see!": 'Åh nej! Rutan är full av månsand. Jag ser ingenting!',
+  "Sunglasses! Now it's dusty AND dark! Silly me. We need to clean the window.": 'Solglasögon! Nu är det både dammigt OCH mörkt! Fånigt av mig. Vi måste göra rent rutan.',
+  'Beep beep! The dust is still there. What can clean a window?': 'Tut tut! Sanden är kvar. Vad kan göra rent en ruta?',
+  'Swish, swish! The window is clean. I can see again!': 'Svisch, svisch! Rutan är ren. Nu ser jag igen!',
+  'Why did the wipers work?': 'Varför fungerade torkarna?',
+  // wobbly wheel
+  'Clunk, clunk! One wheel is wobbly. It is loose!': 'Klonk, klonk! Ett hjul vickar. Det sitter löst!',
+  "A plaster won't hold a wheel! The wheel needs to be tight.": 'Ett plåster kan inte hålla fast ett hjul! Hjulet måste sitta hårt.',
+  'La la la! The truck is dancing… but the wheel is still wobbly!': 'La la la! Bilen dansar… men hjulet vickar fortfarande!',
+  'Turn, turn, turn… The wheel is tight again!': 'Skruva, skruva, skruva… Nu sitter hjulet fast igen!',
+  'What did the spanner do?': 'Vad gjorde skiftnyckeln?',
+  // tunnel
+  "A tunnel! But it's very, very dark inside.": 'En tunnel! Men det är jättejättemörkt där inne.',
+  'Sunglasses make it even darker! Who turned off the Moon?': 'Med solglasögon blir det ännu mörkare! Vem släckte månen?',
+  "Beep! … beep … beep … That's an echo! But it's still too dark to drive.": 'Tut! … tut … tut … Det är ett eko! Men det är fortfarande för mörkt för att köra.',
+  'The torch lights up the tunnel. Now we can see the way!': 'Ficklampan lyser upp tunneln. Nu ser vi vägen!',
+  'Why do we need light in a dark tunnel?': 'Varför behöver vi ljus i en mörk tunnel?',
+  'We have truck lights! We can turn them on. Or use a torch.': 'Vi har lampor på bilen! Vi kan tända dem. Eller använda en ficklampa.',
+  'Our lights lit up the whole tunnel! Good thing we picked them!': 'Våra lampor lyste upp hela tunneln! Tur att vi valde dem!',
+  // meteors
+  'Look up! Little space rocks are falling. A meteor shower!': 'Titta upp! Små rymdstenar faller ner. Ett meteorregn!',
+  'Whoa! That was close! Driving now is not safe.': 'Oj! Det var nära! Det är inte säkert att köra nu.',
+  'La la la! Fun music… but the rocks are still falling.': 'La la la! Rolig musik… men stenarna faller fortfarande.',
+  'We waited… and the meteor shower is over. Now it is safe to drive!': 'Vi väntade… och meteorregnet är över. Nu är det säkert att köra!',
+  'Why was it good to wait?': 'Varför var det bra att vänta?',
+  // storm
+  "Whoosh! A Moon dust storm! There's dust everywhere.": 'Svisch! En sandstorm på månen! Det är sand överallt.',
+  'Swish! Swish! There is too much dust to sweep away!': 'Svisch! Svisch! Det är för mycket sand att sopa bort!',
+  'Beep! The wind is too loud. Whoooosh!': 'Tut! Vinden låter för högt. Hooooo!',
+  'We waited, and the storm blew away. All clear!': 'Vi väntade, och stormen blåste bort. Fritt fram!',
+  'Why did we wait?': 'Varför väntade vi?',
+  // alien
+  'Oh! A little alien. Its rover is stuck in the dust. How can we help?': 'Åh! En liten utomjording. Rymdbilen har fastnat i sanden. Hur kan vi hjälpa till?',
+  'Beep beep! The alien waves hello. But the rover is still stuck.': 'Tut tut! Utomjordingen vinkar hej. Men rymdbilen sitter fortfarande fast.',
+  'The alien says: yum, thank you! But the rover is still stuck.': 'Utomjordingen säger: mums, tack! Men rymdbilen sitter fortfarande fast.',
+  'We pulled the rover out! The alien says: thank you, friends!': 'Vi drog loss rymdbilen! Utomjordingen säger: tack, kompisar!',
+  'How did we help the alien?': 'Hur hjälpte vi utomjordingen?',
+};
+const TR = { ru: RU, sv: SV };
+const tr = s => (s && TR[LANG] && TR[LANG][s]) || s;
+const L = o => o[LANG] ?? o.en;   // pick the current language from { en, ru, sv }
 const ruPlural = (n, one, few, many) => { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many; };
 const UI = {
   en: { title: 'MOON TRUCK RALLY', sub: 'DRIVE · THINK · FIX', back: '← ARCADE', tap: 'TAP!', start: "🚚 Let's drive!", done: '🏆 You did it!', again: '🚚 Drive again', arcade: '← Arcade', loading: '🚚 Getting the truck ready…', lang: '🇬🇧 EN' },
   ru: { title: 'ЛУННОЕ РАЛЛИ', sub: 'ЕДЕМ · ДУМАЕМ · ЧИНИМ', back: '← АРКАДА', tap: 'ЖМИ!', start: '🚚 Поехали!', done: '🏆 Мы доехали!', again: '🚚 Ещё раз', arcade: '← Аркада', loading: '🚚 Готовим грузовик…', lang: '🇷🇺 RU' },
+  sv: { title: 'MÅNRALLY', sub: 'KÖR · TÄNK · LAGA', back: '← ARKAD', tap: 'TRYCK!', start: '🚚 Nu kör vi!', done: '🏆 Du klarade det!', again: '🚚 Kör igen', arcade: '← Arkad', loading: '🚚 Gör bilen redo…', lang: '🇸🇪 SV' },
 };
 function applyLang() {
   const u = UI[LANG]; document.documentElement.lang = LANG;
@@ -260,7 +368,7 @@ const preloadCounts = () => Speak.preload(['One!', 'Two!', 'Three!', 'Four!', 'F
 preloadCounts();
 applyLang();
 $('langBtn').addEventListener('click', () => {   // switch language; the next line Nova says uses it
-  LANG = LANG === 'en' ? 'ru' : 'en'; localStorage.setItem('mtr.lang', LANG); applyLang(); preloadCounts(); updateSigns();
+  LANG = LANGS[(LANGS.indexOf(LANG) + 1) % LANGS.length]; localStorage.setItem('mtr.lang', LANG); applyLang(); preloadCounts(); updateSigns();
   if (S.choosing) renderChoices();
   if (!$('bubble').classList.contains('hidden') && S.lastLine) bubble(S.lastLine);
 });
@@ -571,8 +679,8 @@ FIN.crater.y = groundY(FIN.crater.x, FIN.crater.z);
 
 decorate();
 function updateSigns() {   // the START sign and the finish tyre in the current language
-  startTxt.material.map = textTex(LANG === 'ru' ? 'СТАРТ' : 'START', '#ffd23f'); startTxt.material.needsUpdate = true;
-  FIN.hub.material.map = textTex(LANG === 'ru' ? 'ФИНИШ!' : 'YOU DID IT!', '#e8343a', '#1d1d22', 256, 256, 46); FIN.hub.material.needsUpdate = true;
+  startTxt.material.map = textTex(L({ en: 'START', ru: 'СТАРТ', sv: 'START' }), '#ffd23f'); startTxt.material.needsUpdate = true;
+  FIN.hub.material.map = textTex(L({ en: 'YOU DID IT!', ru: 'ФИНИШ!', sv: 'I MÅL!' }), '#e8343a', '#1d1d22', 256, 256, 46); FIN.hub.material.needsUpdate = true;
 }
 updateSigns();
 
@@ -1420,7 +1528,9 @@ async function upgrade(i) {
   confetti(truck.position.clone().add(V(0, 1, 0)), LOW ? 40 : 70); SFX.cheer(); setFace('wow'); novaDo('cheer', 2.5);
   const m = stops[i].marker; if (m) { scene.remove(m); stops[i].marker = null; }
   const n = i / 5, words = ['', 'Five', 'Ten', 'Fifteen', 'Twenty'];
-  await line(LANG === 'ru' ? `${['', 'Пять', 'Десять', 'Пятнадцать', 'Двадцать'][n]} остановок! Праздник! Давай выберем что-нибудь новое для нашего грузовика!` : `${words[n]} stops! Party time! Let's pick something new for our truck!`);
+  await line(L({ en: `${words[n]} stops! Party time! Let's pick something new for our truck!`,
+    ru: `${['', 'Пять', 'Десять', 'Пятнадцать', 'Двадцать'][n]} остановок! Праздник! Давай выберем что-нибудь новое для нашего грузовика!`,
+    sv: `${['', 'Fem', 'Tio', 'Femton', 'Tjugo'][n]} stopp! Nu firar vi! Vi väljer något nytt till vår bil!` }));
   const left = Object.keys(UPGRADES).filter(k => !has(k));
   let opts;
   if (left.length) opts = shuffle(left).slice(0, 3).map(k => ({ icon: UPGRADES[k].icon, art: k, label: UPGRADES[k].label, val: k }));
@@ -1438,7 +1548,7 @@ async function upgrade(i) {
   await showPart(key);
   floatUp(key === 'paint' ? 'paint:' + pickd.c : key, SHOWCASE[key].focus().add(V(0, 1.1, 0)), 0.9, 2.2);
   setFace('happy'); novaDo('cheer', 2.4);
-  await line(key === 'paint' ? (LANG === 'ru' ? `Теперь грузовик ${tr(pickd.label).toLowerCase()}! Как блестит!` : `A ${pickd.label.toLowerCase()} truck! So shiny!`) : UPGRADES[key].line);
+  await line(key === 'paint' ? L({ en: `A ${pickd.label.toLowerCase()} truck! So shiny!`, ru: `Теперь грузовик ${tr(pickd.label).toLowerCase()}! Как блестит!`, sv: `En ${tr(pickd.label).toLowerCase()} bil! Vad den glänser!` }) : UPGRADES[key].line);
   applyLook(); S.busy = false;
   await toBoard(1.4);   // and zoom back out
 }
@@ -1458,7 +1568,9 @@ async function finish() {
   await tween(0.8, k => { FIN.tyre.rotation.y = 0.25 + Math.sin(k * Math.PI * 2) * 0.3; FIN.tyre.scale.setScalar(1 + Math.sin(Math.PI * k) * 0.3); });
   novaDo('cheer', 4); await line('You did it! We drove all the way to the finish!');
   confetti(FIN.pad.clone().add(V(0, 1.5, 0)), LOW ? 40 : 80);
-  await line(LANG === 'ru' ? `По дороге мы решили ${S.solved} ${ruPlural(S.solved, 'задачку', 'задачки', 'задачек')}. Ты отлично решаешь задачки!` : `We fixed ${S.solved} problems on the way. You are a great problem solver!`);
+  await line(L({ en: `We fixed ${S.solved} problems on the way. You are a great problem solver!`,
+    ru: `По дороге мы решили ${S.solved} ${ruPlural(S.solved, 'задачку', 'задачки', 'задачек')}. Ты отлично решаешь задачки!`,
+    sv: `Vi löste ${S.solved} problem på vägen. Du är jätteduktig på att lösa problem!` }));
   await line('What was your favourite problem?'); await wait(S.fast ? 0.2 : 2.5);
   await line("Now let's try a real experiment! Make a ramp with a book for a toy car. Does the car go further on a big ramp, or a small ramp?");
   S.mode = 'done'; $('done').classList.remove('hidden');
@@ -1472,14 +1584,17 @@ async function run() {
     await line("Let's drive all the way to the finish. If there's a problem on the road, you can help me fix it!");
   } else await line("Let's drive again! A new road, with new problems to fix.");
   const owned = T.up.filter(k => UPGRADES[k]);
-  if (owned.length && !S.played) { const lb = UPGRADES[owned[owned.length - 1]].label; await line(LANG === 'ru' ? `А у нашего грузовика всё ещё есть ${tr(lb).toLowerCase()}!` : `Our truck still has its ${lb.toLowerCase()}!`); }
+  if (owned.length && !S.played) { const k = owned[owned.length - 1], lb = UPGRADES[k].label; await line(L({ en: `Our truck still has its ${lb.toLowerCase()}!`, ru: `А у нашего грузовика всё ещё есть ${tr(lb).toLowerCase()}!`,
+    sv: `Vår bil har fortfarande ${{ bigWheels: 'sina stora hjul', lights: 'sina lampor', flames: 'sina flammor', flag: 'sin flagga', booster: 'sin raketmotor' }[k]}!` })); }
   S.played = true;
   let first = true;
   while (S.pos < N) {
     if (first) await line('Tap the dice!', 0.3); else bubble(pick(['Your turn! Tap the dice.', 'Roll the dice!', 'Tap the dice!']));
     first = false;
     const v = await rollDice(); $('dice').classList.add('hidden');
-    await line(LANG === 'ru' ? `Выпало ${['', 'один', 'два', 'три', 'четыре', 'пять', 'шесть'][v]}! Давай считать.` : `You rolled ${['', 'a one', 'a two', 'a three', 'a four', 'a five', 'a six'][v]}! Let's count.`, 0.3);
+    await line(L({ en: `You rolled ${['', 'a one', 'a two', 'a three', 'a four', 'a five', 'a six'][v]}! Let's count.`,
+    ru: `Выпало ${['', 'один', 'два', 'три', 'четыре', 'пять', 'шесть'][v]}! Давай считать.`,
+    sv: `Du slog en ${['', 'etta', 'tvåa', 'trea', 'fyra', 'femma', 'sexa'][v]}! Nu räknar vi.` }), 0.3);
     await dieAway();
     let stopAt = Math.min(N, S.pos + v), special = 0;
     for (let s = S.pos + 1; s <= stopAt; s++) if (S.plan[s] || (s % 5 === 0)) { special = s; break; }
