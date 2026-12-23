@@ -16,9 +16,9 @@
   #title{position:fixed;top:18px;left:22px;z-index:10;font-size:28px;font-weight:700;letter-spacing:1px;text-shadow:0 2px 0 #1c3566,0 0 12px rgba(20,40,90,.6)}
   #title small{display:block;font-size:13px;font-weight:600;letter-spacing:3px}
   #topbar{position:fixed;top:18px;right:22px;z-index:40;display:flex;gap:10px;align-items:center}
-  #back{color:#fff;text-decoration:none;font-size:15px;font-weight:600;letter-spacing:1px;padding:12px 16px;
+  #back,#langBtn{color:#fff;text-decoration:none;font-family:inherit;cursor:pointer;font-size:15px;font-weight:600;letter-spacing:1px;padding:12px 16px;
     border-radius:12px;background:rgba(20,24,48,.72);border:1px solid rgba(255,255,255,.3)}
-  #back:hover{background:rgba(60,70,140,.85)}
+  #back:hover,#langBtn:hover{background:rgba(60,70,140,.85)}
   #bubble{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:25;width:max-content;max-width:min(820px,86vw);box-sizing:border-box;text-align:center;
     font-size:27px;font-weight:600;padding:11px 26px;pointer-events:none;transition:opacity .3s}
 
@@ -61,9 +61,9 @@
 <canvas id="game"></canvas>
 <div id="fade"></div>
 <div id="title">BISCUIT'S SNOW RESCUE<small>LISTEN · COOK · RESCUE</small></div>
-<div id="topbar"><a id="back" href="index.html">← ARCADE</a></div>
+<div id="topbar"><button id="langBtn" title="English / Русский">🇬🇧 EN</button><a id="back" href="index.html">← ARCADE</a></div>
 <div id="bubble" class="panel hidden"></div>
-<button id="hear" class="hidden"><span>👂</span>Hear it again</button>
+<button id="hear" class="hidden"><span>👂</span><b>Hear it again</b></button>
 <div id="choices" class="hidden"></div>
 <div id="start"><button class="bigbtn" id="startBtn">🐾 Let's help!</button></div>
 <div id="done" class="hidden"><div class="box panel"><h2>The whole village is warm!</h2>
@@ -98,6 +98,65 @@ const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { c
 const cap = s => s[0].toUpperCase() + s.slice(1);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
+// ---------- language: English (default) or Russian ----------
+let LANG = localStorage.getItem('sr.lang') === 'ru' ? 'ru' : 'en';
+const L = (en, ru) => LANG === 'ru' ? ru : en;
+const RU = {
+  // cooking
+  'What should we make?': 'Что будем готовить?', 'Big or small?': 'Большая порция или маленькая?', 'Which colour?': 'Какого цвета?', 'What goes on top?': 'Что положим сверху?',
+  'Ring ring! Somebody needs our help. Listen!': 'Дзынь-дзынь! Кому-то нужна наша помощь. Слушай!', 'Ring ring! Another pup is calling. Listen!': 'Дзынь-дзынь! Звонит ещё один щенок. Слушай!',
+  'Let me taste it and check.': 'Сейчас я попробую и проверю.', 'Let me taste it now.': 'А теперь попробую ещё раз.',
+  'Hic! Hic! Bubbles!': 'Ик! Ик! Пузырики!', 'Achoo! That tickles my nose!': 'Апчхи! Как щекотно в носу!', "Oh! I'm so big!": 'Ой! Какой я большой!', "Oh! I'm so small!": 'Ой! Какой я маленький!',
+  // gear
+  'Which gear can help us?': 'Что нам поможет?', 'Why did that work?': 'Почему это помогло?',
+  'Snow blower': 'Снегодув', 'Warm heater': 'Обогреватель', 'Big torch': 'Фонарь', 'Grabber arm': 'Рука-хваталка', 'Strong rope': 'Верёвка',
+  'Whoa! The snow blower blew me backwards!': 'Ух ты! Снегодув сдул меня назад!', 'Ooh, toasty! Now my hat is steaming!': 'Ой, как жарко! От моей шапки идёт пар!', "Wow, that's bright! Hello, torch!": 'Ого, как ярко! Привет, фонарь!',
+  'Oops! The grabber arm picked me up!': 'Ой! Рука-хваталка подняла меня!', "Oh no, I'm all wrapped up in the rope!": 'Ой-ой, я весь запутался в верёвке!',
+  'Oh no! A giant heap of snow!': 'Ой-ой! Огромная куча снега!', 'But the snow is still in the way.': 'Но снег всё ещё мешает проехать.', 'The snow is soft and fluffy. What could blow it away, or melt it?': 'Снег мягкий и пушистый. Чем можно его сдуть или растопить?',
+  'Whoosh! The snow blew away!': 'Вжух! Весь снег улетел!', 'Look! The snow melted!': 'Смотри! Снег растаял!', 'Snow is light, so the wind can push it.': 'Снег лёгкий, поэтому ветер может его сдуть.', 'Heat turns snow into water.': 'От тепла снег превращается в воду.',
+  'Careful! The road is covered in slippery ice!': 'Осторожно! На дороге скользкий лёд!', 'But the ice is still slippery.': 'Но лёд всё ещё скользкий.', 'Ice is very, very cold. What makes ice melt?': 'Лёд очень-очень холодный. От чего он тает?',
+  'Drip, drip, drip! The ice melted!': 'Кап, кап, кап! Лёд растаял!', 'Ice melts when it gets warm. Then it is water!': 'Когда становится тепло, лёд тает и превращается в воду!',
+  "Oh! It's so dark here. We can't see the road!": 'Ой! Как здесь темно. Не видно дороги!', "But it's still very dark.": 'Но всё ещё очень темно.', "We can't see anything. What makes light?": 'Ничего не видно. Что может светить?',
+  'Click! Now we can see the road!': 'Щёлк! Теперь дорогу видно!', 'A torch makes light, and light helps us see.': 'Фонарь светит, а когда светло, всё видно.',
+  'Stop! A big tree fell across the road!': 'Стой! На дорогу упало большое дерево!', 'But the tree is still in the way.': 'Но дерево всё ещё мешает проехать.', 'The tree is big and heavy. What could lift it, or pull it?': 'Дерево большое и тяжёлое. Чем можно его поднять или оттащить?',
+  'Up, up, up! The arm lifted the tree!': 'Выше, выше, выше! Рука подняла дерево!', 'Pull, pull, pull! The rope moved the tree!': 'Тянем, тянем, тянем! Верёвка оттащила дерево!',
+  'The arm is strong, so it can lift heavy things.': 'Рука сильная, поэтому может поднимать тяжёлое.', 'A strong rope can pull heavy things.': 'Крепкой верёвкой можно тянуть тяжёлое.',
+  'Look! A sledge full of wood is stuck in the snow!': 'Смотри! Сани с дровами застряли в снегу!', 'But the sledge is still stuck.': 'Но сани всё ещё не едут.', 'The sledge is heavy and stuck. What could pull it, or lift it?': 'Сани тяжёлые и застряли. Чем можно их вытянуть или поднять?',
+  'Pull, pull, pull! The sledge is free!': 'Тянем, тянем, тянем! Сани свободны!', 'Up, up, up! The arm lifted the sledge!': 'Выше, выше, выше! Рука подняла сани!',
+  // on the road, at the door and at the party
+  "Hi! I'm Biscuit, the rescue puppy! Let's go and help!": 'Привет! Я Бисквит, щенок-спасатель! Поехали помогать!', 'A big snowstorm covered the village. The other pups are cold and hungry. Will you help me?': 'Метель засыпала снегом всю деревню. Другим щенкам холодно, и они хотят кушать. Поможешь мне?',
+  'Woof! More snow! The pups need us again.': 'Гав! Опять снегопад! Щенкам снова нужна наша помощь.', 'You can steer! Move left and right to push the snow away.': 'Теперь ты за рулём! Поворачивай влево и вправо и расчищай снег.', "Let's go, go, go!": 'Поехали, поехали!',
+  'The road is clear! Off we go!': 'Дорога свободна! Поехали!', "Everybody is warm. Let's drive to the party!": 'Всем тепло. Поехали на праздник!', "Mmm! Now I'm nice and warm!": 'Ммм! Теперь мне тепло и хорошо!',
+  "Look, all the pups are here! Now, let's light up the village.": 'Смотри, все щенки уже здесь! Давай зажжём огни в деревне.', 'Count with me!': 'Считай вместе со мной!', 'One!': 'Один!', 'Two!': 'Два!', 'Three!': 'Три!', 'Four!': 'Четыре!', 'Five!': 'Пять!',
+  'Hooray! The whole village is warm and bright!': 'Ура! Во всей деревне тепло и светло!', 'Who can you help today?': 'А кому ты можешь помочь сегодня?',
+  "Now let's try a real experiment! Put one ice cube in warm water, and one in cold water. Which one melts first?": 'А теперь настоящий опыт! Положи один кубик льда в тёплую воду, а другой в холодную. Какой растает первым?',
+};
+const tr = s => LANG === 'ru' ? RU[s] ?? s : s;
+const RU_NAMES = { Waffles: 'Вафлик', Pepper: 'Перчик', Plum: 'Сливка', Mochi: 'Мотя', Maple: 'Клёник' };
+const nm = g => L(g.name, RU_NAMES[g.name]);
+// Russian adjectives agree with the dish: m = суп, f = чашка (fa when ordering it), pl = блинчики; ins = "становлюсь красным"
+const adj = (stem, y, ay, uyu, ye, ym) => ({ m: stem + y, f: stem + ay, fa: stem + uyu, pl: stem + ye, ins: stem + ym });
+const RU_ADJ = {
+  red: adj('красн', 'ый', 'ая', 'ую', 'ые', 'ым'), green: adj('зелён', 'ый', 'ая', 'ую', 'ые', 'ым'), orange: adj('оранжев', 'ый', 'ая', 'ую', 'ые', 'ым'), yellow: adj('жёлт', 'ый', 'ая', 'ую', 'ые', 'ым'),
+  blue: adj('син', 'ий', 'яя', 'юю', 'ие', 'им'), big: adj('больш', 'ой', 'ая', 'ую', 'ие', 'им'), small: adj('маленьк', 'ий', 'ая', 'ую', 'ие', 'им'),
+};
+const RU_DISH = { soup: { label: 'Суп', g: 'm', acc: 'm', noun: 'суп', nounAcc: 'суп', the: 'Этот суп' }, pancakes: { label: 'Блинчики', g: 'pl', acc: 'pl', noun: 'блинчики', nounAcc: 'блинчики', the: 'Эти блинчики' }, cocoa: { label: 'Какао', g: 'f', acc: 'fa', noun: 'чашка какао', nounAcc: 'чашку какао', the: 'Эта чашка' } };
+const RU_TOP = { carrots: ['морковка', 'с морковкой'], mushrooms: ['грибы', 'с грибами'], cheese: ['сыр', 'с сыром'], strawberries: ['клубника', 'с клубникой'], bananas: ['бананы', 'с бананами'], 'whipped cream': ['взбитые сливки', 'со взбитыми сливками'], marshmallows: ['зефирки', 'с зефирками'], stars: ['звёздочки', 'со звёздочками'] };
+const UI = {
+  en: { lang: '🇬🇧 EN', title: "BISCUIT'S SNOW RESCUE", sub: 'LISTEN · COOK · RESCUE', back: '← ARCADE', hear: 'Hear it again', start: "🐾 Let's help!", done: 'The whole village is warm!', exp: 'Now a real experiment: put one ice cube in warm water and one in cold water. Which melts first?', again: '🐾 Help again', arcade: '← Arcade', loading: '🐾 Warming up the truck…' },
+  ru: { lang: '🇷🇺 RU', title: 'БИСКВИТ-СПАСАТЕЛЬ', sub: 'СЛУШАЙ · ГОТОВЬ · СПАСАЙ', back: '← ИГРЫ', hear: 'Послушать ещё раз', start: '🐾 Поможем!', done: 'Во всей деревне тепло!', exp: 'А теперь настоящий опыт: положи один кубик льда в тёплую воду, а другой в холодную. Какой растает первым?', again: '🐾 Помочь ещё', arcade: '← Игры', loading: '🐾 Прогреваем грузовик…' },
+};
+function applyLang() {
+  const u = UI[LANG], set = (q, s) => { const el = document.querySelector(q); if (el) el.textContent = s; }; document.documentElement.lang = LANG;
+  $('title').firstChild.nodeValue = u.title; set('#title small', u.sub); set('#back', u.back); set('#hear b', u.hear); set('#startBtn', u.start); set('#done h2', u.done); set('#done p', u.exp); set('#again', u.again); set('#done a', u.arcade); set('#loading', u.loading); set('#langBtn', u.lang);
+}
+const preloadCounts = () => Speak.preload(['One!', 'Two!', 'Three!', 'Four!', 'Five!'].map(tr), { lang: LANG });
+applyLang();
+$('langBtn').addEventListener('click', () => {   // the next line uses the new language; buttons change at once
+  LANG = LANG === 'en' ? 'ru' : 'en'; localStorage.setItem('sr.lang', LANG); applyLang(); preloadCounts(); $('langBtn').blur();
+  if (chooseRes) { renderChoices(); if (remind) { Speak.stop(); remind(); } }
+});
+
 // ---------- state, voice and game-time scheduling ----------
 const START_S = 8, LEG = 200, OBS_S = i => 110 + i * LEG, HOUSE_S = i => 200 + i * LEG, SQUARE_S = 690, ROAD_END = 760;
 const S = {
@@ -107,21 +166,21 @@ const S = {
 const voice = { id: 0, on: false, until: 0, text: '' };
 function say(t) {
   if (S.fast) return;
-  const id = ++voice.id; voice.on = true; voice.text = t; voice.until = performance.now() + 2500 + t.length * 95;
-  Speak.speak(t).then(() => { if (voice.id === id) voice.on = false; });
+  t = tr(t); const id = ++voice.id; voice.on = true; voice.text = t; voice.until = performance.now() + 2500 + t.length * 95;
+  Speak.speak(t, { lang: LANG }).then(() => { if (voice.id === id) voice.on = false; });
 }
 const talking = () => voice.on && performance.now() < voice.until;
 const waits = [], tweens = [], conds = [];
 const wait = s => new Promise(res => waits.push({ at: S.time + s, res }));
 const tween = (d, fn) => new Promise(res => tweens.push({ t: 0, d, fn, res }));
 const until = cond => new Promise(res => conds.push({ cond, res }));
-function bubble(text) { const b = $('bubble'); if (text) b.textContent = text; b.classList.toggle('hidden', !text); }
+function bubble(text) { const b = $('bubble'); if (text) b.textContent = tr(text); b.classList.toggle('hidden', !text); }
 async function line(text, min = 0.7, who = null) {
   S.speaker = who || biscuit; bubble(text); say(text);
   await wait(min); if (!S.fast) await until(() => !talking());
   await wait(0.25);
 }
-const aside = text => line(text).then(() => { if ($('bubble').textContent === text) bubble(''); });   // said while driving
+const aside = (text, shown = tr(text)) => line(text).then(() => { if ($('bubble').textContent === shown) bubble(''); });   // said while driving
 const think = secs => wait(S.fast ? 0.2 : secs);   // quiet time for Theo to answer
 
 // ---------- sound ----------
@@ -446,12 +505,14 @@ const bigTree = new THREE.Group(), bulbs = []; bigTree.position.copy(SQ).addScal
 
 // ---------- dishes ----------
 const COLS = { red: 0xe2392f, green: 0x58b347, orange: 0xf28c28, blue: 0x3f7be0, yellow: 0xffd23f };
+const please = o => L(`Can I have ${orderText(o)}, please?`, `Можно мне, пожалуйста, ${orderText(o)}?`);
 const DISHES = {
   soup: { label: 'Soup', colours: ['red', 'green', 'orange'], tops: ['carrots', 'mushrooms', 'cheese'], phrase: (a, c) => `${a}${c} soup`, one: true },
   pancakes: { label: 'Pancakes', colours: ['red', 'blue', 'yellow'], tops: ['strawberries', 'bananas', 'whipped cream'], phrase: (a, c) => `${a}${c} pancakes` },
   cocoa: { label: 'Cocoa', colours: ['red', 'blue', 'yellow'], tops: ['marshmallows', 'whipped cream', 'stars'], phrase: (a, c) => `${a}${c} cup of cocoa`, one: true },
 };
-function orderText(o) {
+function orderText(o, nominative = false) {
+  if (LANG === 'ru') { const d = RU_DISH[o.dish], f = nominative ? d.g : d.acc; return [o.size && RU_ADJ[o.size][f], RU_ADJ[o.colour][f], nominative ? d.noun : d.nounAcc, o.top && RU_TOP[o.top][1]].filter(Boolean).join(' '); }
   const D = DISHES[o.dish], t = D.phrase(o.size ? o.size + ' ' : '', o.colour) + (o.top ? ' with ' + o.top : '');
   return D.one ? (/^[aeiou]/.test(t) ? 'an ' : 'a ') + t : t;
 }
@@ -546,11 +607,13 @@ function fade(on) { const f = $('fade'), a = on ? 0 : 1; return tween(0.35, k =>
 // ---------- choices ----------
 let chooseRes = null, items = [], focusI = -1, idleAt = 0, remind = null;
 function choose(list, reminder) {
-  items = list; focusI = -1; remind = reminder; idleAt = S.time + 15;
-  const box = $('choices'); box.innerHTML = '';
-  list.forEach((it, i) => { const b = document.createElement('button'); b.className = 'choice' + (it.used ? ' used' : '') + (it.glow ? ' glow' : '') + (it.label.length > 11 ? ' long' : ''); b.innerHTML = `<img src="${thumbs[it.pic]}" alt=""><div>${it.label}</div>`; b.addEventListener('click', () => pickChoice(i)); box.appendChild(b); });
-  box.classList.remove('hidden'); if (S.kitchen) $('hear').classList.remove('hidden');
+  items = list; remind = reminder; idleAt = S.time + 15; renderChoices();
+  $('choices').classList.remove('hidden'); if (S.kitchen) $('hear').classList.remove('hidden');
   return new Promise(res => { chooseRes = res; });
+}
+function renderChoices() {
+  focusI = -1; const box = $('choices'); box.innerHTML = '';
+  items.forEach((it, i) => { const label = it.label(), b = document.createElement('button'); b.className = 'choice' + (it.used ? ' used' : '') + (it.glow ? ' glow' : '') + (label.length > 11 ? ' long' : ''); b.innerHTML = `<img src="${thumbs[it.pic]}" alt=""><div>${label}</div>`; b.addEventListener('click', () => pickChoice(i)); box.appendChild(b); });
 }
 function pickChoice(i) {
   if (!chooseRes || S.paused || !items[i] || items[i].used) return;
@@ -558,16 +621,26 @@ function pickChoice(i) {
 }
 const list_val = i => items[i].val;
 $('hear').addEventListener('click', () => { if (chooseRes && !S.paused) sayOrder(); });
-function sayOrder() { idleAt = S.time + 15; S.speaker = S.guest; const t = `Can I have ${orderText(S.order)}, please?`; bubble(t); say(t); }
+function sayOrder() { idleAt = S.time + 15; S.speaker = S.guest; const t = please(S.order); bubble(t); say(t); }
 
 // ---------- cooking ----------
 const STEPQ = { dish: 'What should we make?', size: 'Big or small?', colour: 'Which colour?', top: 'What goes on top?' };
+function pickName(step, v, dish) {   // what the button says, and what is said when it is picked
+  if (LANG !== 'ru') return step === 'dish' ? DISHES[v].label : cap(v);
+  return cap(step === 'dish' ? RU_DISH[v].label : step === 'top' ? RU_TOP[v][0] : RU_ADJ[v][RU_DISH[dish].g]);
+}
+function mixUp(step, m) {
+  const D = DISHES[m.dish], R = RU_DISH[m.dish];
+  const en = step === 'dish' ? `${D.one ? 'This is' : 'These are'} ${m.dish}.` : step === 'top' ? `${D.one ? 'This one has' : 'These have'} ${m.top}.` : `${D.one ? 'This one is' : 'These are'} ${m[step]}.`;
+  const ru = step === 'dish' ? `Это ${R.label.toLowerCase()}.` : step === 'top' ? `А здесь сверху ${RU_TOP[m.top][0]}.` : `${R.the} ${RU_ADJ[m[step]][R.g]}.`;
+  return L(en + " Let's listen again.", ru + ' Давай послушаем ещё раз.');
+}
 function stepItems(step, made, order, hint) {
   const D = DISHES[made.dish || order.dish];
-  const opts = step === 'dish' ? Object.keys(DISHES).map(d => ({ pic: 'dish:' + d, label: DISHES[d].label, val: d }))
-    : step === 'size' ? ['big', 'small'].map(s => ({ pic: `size:${made.dish}:${s}`, label: cap(s), val: s }))
-    : step === 'colour' ? D.colours.map(c => ({ pic: `colour:${made.dish}:${c}`, label: cap(c), val: c }))
-    : D.tops.map(t => ({ pic: 'top:' + t, label: cap(t), val: t }));
+  const opts = step === 'dish' ? Object.keys(DISHES).map(d => ({ pic: 'dish:' + d, label: () => pickName('dish', d), val: d }))
+    : step === 'size' ? ['big', 'small'].map(s => ({ pic: `size:${made.dish}:${s}`, label: () => pickName('size', s, made.dish), val: s }))
+    : step === 'colour' ? D.colours.map(c => ({ pic: `colour:${made.dish}:${c}`, label: () => pickName('colour', c, made.dish), val: c }))
+    : D.tops.map(t => ({ pic: 'top:' + t, label: () => pickName('top', t), val: t }));
   if (hint) opts.forEach(o => { o.glow = o.val === order[step]; });
   return step === 'size' ? opts : shuffle(opts);
 }
@@ -584,7 +657,7 @@ function makeOrder(i, dish) {
 }
 async function silly(step, val) {   // Biscuit tastes the mix-up
   const b = biscuit;
-  if (step === 'colour') { SFX.whoosh(); await tween(0.8, k => setTint(b, COLS[val], k * 0.85)); await line(`Oh! I'm turning ${val}!`); tween(0.8, k => setTint(b, COLS[val], (1 - k) * 0.85)); }
+  if (step === 'colour') { SFX.whoosh(); await tween(0.8, k => setTint(b, COLS[val], k * 0.85)); await line(L(`Oh! I'm turning ${val}!`, `Ой! Я становлюсь ${RU_ADJ[val].ins}!`)); tween(0.8, k => setTint(b, COLS[val], (1 - k) * 0.85)); }
   else if (step === 'dish') { const said = line('Hic! Hic! Bubbles!'); for (let i = 0; i < 4; i++) { SFX.hic(); floatUp('🫧', b.head.getWorldPosition(V()).add(V(0.3, 0.1, 0.6)), 0.5); await tween(0.4, k => { b.hopY = Math.sin(Math.PI * k) * 0.35; }); } b.hopY = 0; await said; }
   else if (step === 'top') { SFX.sneeze(); await tween(0.45, k => { b.body.rotation.x = -0.25 * k; }); puff(b.head.getWorldPosition(V()).add(V(0, -0.1, 0.8)), 8, { size: 0.35, vel: V(0.5, 0, 2) }); await tween(0.2, k => { b.body.rotation.x = lerp(-0.25, 0.3, k); }); await tween(0.3, k => { b.body.rotation.x = 0.3 * (1 - k); }); await line('Achoo! That tickles my nose!'); }
   else { const to = val === 'big' ? 1.45 : 0.55; SFX.boing(); await tween(0.6, k => b.g.scale.setScalar(lerp(1, to, popK(k)))); await line(val === 'big' ? "Oh! I'm so big!" : "Oh! I'm so small!"); await tween(0.4, k => b.g.scale.setScalar(lerp(to, 1, k))); }
@@ -598,13 +671,13 @@ async function cook(i) {
   screen.scale.setScalar(0.01); await fade(false);
   SFX.ring(); await tween(0.6, k => screen.scale.setScalar(Math.max(0.01, popK(k))));
   await line(i === 0 ? 'Ring ring! Somebody needs our help. Listen!' : 'Ring ring! Another pup is calling. Listen!');
-  await line(`Hello Biscuit! It's ${guest.name}! I'm so cold, and so hungry.`, 0.7, guest);
-  await line(`Can I have ${orderText(order)}, please?`, 0.7, guest);
+  await line(L(`Hello Biscuit! It's ${guest.name}! I'm so cold, and so hungry.`, `Привет, Бисквит! Это ${nm(guest)}! Мне так холодно, и очень хочется кушать.`), 0.7, guest);
+  await line(please(order), 0.7, guest);
   const made = {}, steps = ['dish', 'size', 'colour', 'top'].filter(s => order[s]);
   for (const st of steps) {
     await line(STEPQ[st], 0.3);
     made[st] = await choose(stepItems(st, made, order), sayOrder);
-    say(cap(made[st]) + '!'); bubble(cap(made[st]) + '!'); await showDish(made); await wait(0.5);
+    { const w = pickName(st, made[st], made.dish) + '!'; say(w); bubble(w); } await showDish(made); await wait(0.5);
   }
   await line("Let me taste it and check.", 0.3);
   const misses = {};
@@ -612,9 +685,8 @@ async function cook(i) {
     SFX.slurp(); await tween(0.7, k => { biscuit.head.position.z = 0.04 + Math.sin(Math.PI * k) * 0.25; biscuit.head.position.y = 1.62 - Math.sin(Math.PI * k) * 0.12; });
     const bad = steps.find(s => made[s] !== order[s]); if (!bad) break;
     await silly(bad, made[bad]); misses[bad] = (misses[bad] || 0) + 1;
-    const D = DISHES[made.dish];
-    await line(bad === 'dish' ? `${D.one ? 'This is' : 'These are'} ${made.dish}. Let's listen again.` : bad === 'top' ? `${D.one ? 'This one has' : 'These have'} ${made.top}. Let's listen again.` : `${D.one ? 'This one is' : 'These are'} ${made[bad]}. Let's listen again.`);
-    await line(`Can I have ${orderText(order)}, please?`, 0.7, guest);
+    await line(mixUp(bad, made));
+    await line(please(order), 0.7, guest);
     const was = made[bad];
         const again = bad === 'dish' ? steps : [bad];
     for (const st of again) {
@@ -622,13 +694,13 @@ async function cook(i) {
       await line(STEPQ[st], 0.3); const opts = stepItems(st, made, order, st === bad && misses[bad] > 1); if (st === bad) opts.forEach(o => { if (o.val === was) o.used = true; });
       made[st] = await choose(opts, sayOrder);
       if (st === 'dish') { const N = DISHES[made.dish]; if (!N.colours.includes(made.colour)) delete made.colour; if (made.top && !N.tops.includes(made.top)) delete made.top; }
-      say(cap(made[st]) + '!'); bubble(cap(made[st]) + '!'); await showDish(made); await wait(0.4);
+      { const w = pickName(st, made[st], made.dish) + '!'; say(w); bubble(w); } await showDish(made); await wait(0.4);
     }
     await line('Let me taste it now.', 0.3);
   }
   SFX.cheer(); floatUp('💛', tray.getWorldPosition(V()).add(V(0, 1.1, 0.2)), 0.6); jumpJoy(biscuit, 2);
-  await line(`Mmm, yummy! ${cap(orderText(order))}. Just right!`);
-  await line(`Hold on, ${guest.name}! We're on our way!`);
+  await line(L(`Mmm, yummy! ${cap(orderText(order))}. Just right!`, `Ммм, вкуснота! ${cap(orderText(order, true))}. То, что нужно!`));
+  await line(L(`Hold on, ${guest.name}! We're on our way!`, `${nm(guest)}, держись! Мы уже едем!`));
   await fade(true);
   dispose(dishOnTray); dishOnTray = null; guest.g.removeFromParent(); kitchen.visible = false; S.kitchen = false; bubble('');
   boardTruck(); const v = chaseView(); cam.pos.copy(v.pos); cam.look.copy(v.look); S.cam = 'chase'; await fade(false);
@@ -712,8 +784,8 @@ async function obstacle(i, kind) {
   const wrong = shuffle(Object.keys(GEAR).filter(k => !O.ok.includes(k))), offer = shuffle([pick(O.ok), ...wrong.slice(0, 2)]), used = new Set(); let k;
   const repeat = () => { S.speaker = biscuit; bubble(O.clue); say(O.clue); };
   for (;;) {
-    k = await choose(offer.map(g => ({ pic: 'gear:' + g, label: GEAR[g].label, val: g, used: used.has(g), glow: used.size > 1 && O.ok.includes(g) })), repeat);
-    say(GEAR[k].label + '!'); bubble(GEAR[k].label + '!'); await turn(biscuit, toO, 0.3); await gearOut(k);
+    k = await choose(offer.map(g => ({ pic: 'gear:' + g, label: () => tr(GEAR[g].label), val: g, used: used.has(g), glow: used.size > 1 && O.ok.includes(g) })), repeat);
+    { const w = tr(GEAR[k].label) + '!'; say(w); bubble(w); } await turn(biscuit, toO, 0.3); await gearOut(k);
     if (O.ok.includes(k)) break;
     const undo = await GAG[k](o); await line(GEAR[k].gag); await undo(); await gearIn(); used.add(k); await lookCam(biscuit);
     await line(O.still, 0.3); await line(O.clue);
@@ -731,18 +803,18 @@ async function deliver(i) {
   const v = { pos: P(hs + 5.6, 0.2, 2.9), look: P(hs - 0.2, -6.7, 1.15) }, mv = camTo(v, 1.5);
   leaveTruck(P(S.s + 1, -1.9)); biscuit.hold = true; const dish = makeDish(S.order); dish.position.set(0, 0.86, 0.72); dish.scale.multiplyScalar(0.72); biscuit.body.add(dish);
   await walk(biscuit, from, 1.3); biscuit.g.rotation.y = faceTo(from, meet); await mv;
-  SFX.bell(); await line(`Knock, knock! ${guest.name}, dinner is here!`);
+  SFX.bell(); await line(L(`Knock, knock! ${guest.name}, dinner is here!`, `Тук-тук! ${nm(guest)}, обед приехал!`));
   scene.add(guest.g); guest.g.position.copy(door); guest.g.scale.setScalar(1); guest.cold = 1; setTint(guest, ICE, 0.45);
   await tween(0.7, k => { h.door.rotation.y = -1.9 * ease(k); }); await walk(guest, meet, 0.9); await turn(guest, face(right), 0.2);
   biscuit.body.remove(dish); guest.body.add(dish); biscuit.hold = false; guest.hold = true; SFX.pop();
-  await line(`Oh, ${orderText(S.order)}! Thank you, Biscuit!`, 0.7, guest);
+  await line(L(`Oh, ${orderText(S.order)}! Thank you, Biscuit!`, `О, ${orderText(S.order, true)}! Спасибо, Бисквит!`), 0.7, guest);
   SFX.slurp(); for (let j = 0; j < 3; j++) floatUp('💛', guest.head.getWorldPosition(V()).add(V(rand(-0.4, 0.4), 0.5, 0)), 0.5);
   await tween(1.5, k => { guest.cold = 1 - k; setTint(guest, ICE, 0.45 * (1 - k)); setLit(h, k); });
   SFX.cheer(); guest.hold = false; dispose(dish); jumpJoy(guest, 3);
   await line("Mmm! Now I'm nice and warm!", 0.7, guest);
-  lookCam(guest); await lookCam(biscuit); await line(`How does ${guest.name} feel now?`); await think(3.5);
-  await line(`${guest.name} feels warm and happy. And look, the lights are on!`);
-  if (i < 2) await line(`Goodbye, ${guest.name}! See you at the party!`);
+  lookCam(guest); await lookCam(biscuit); await line(L(`How does ${guest.name} feel now?`, `Как теперь себя чувствует ${nm(guest)}?`)); await think(3.5);
+  await line(L(`${guest.name} feels warm and happy. And look, the lights are on!`, `${nm(guest)} больше не мёрзнет и улыбается. И смотри, в доме зажёгся свет!`));
+  if (i < 2) await line(L(`Goodbye, ${guest.name}! See you at the party!`, `Пока, ${nm(guest)}! Увидимся на празднике!`));
   bubble(''); await walk(guest, door, 0.8); guest.g.removeFromParent(); tween(0.5, k => { h.door.rotation.y = -1.9 * (1 - k); });
   const back = toChase(1.4); await walk(biscuit, P(S.s + 1, -1.9), 0.9); boardTruck(); await back;
 }
@@ -760,7 +832,7 @@ async function finale(guests) {
   SFX.cheer(); bulbs.forEach((m, i) => wait(i * 0.03).then(() => m.color.set(m.userData.on))); tween(1.2, k => { bigTree.userData.star.material.opacity = k; });
   confetti(sq(0, -3).add(V(0, 1.5, 0))); [biscuit, ...guests].forEach(a => jumpJoy(a, 4));
   await line('Hooray! The whole village is warm and bright!');
-  await line(`We helped ${guests[0].name}, ${guests[1].name} and ${guests[2].name}. You listened so carefully!`);
+  await line(L(`We helped ${guests[0].name}, ${guests[1].name} and ${guests[2].name}. You listened so carefully!`, `${nm(guests[0])}, ${nm(guests[1])} и ${nm(guests[2])} согрелись. Ты так внимательно слушаешь!`));
   await line('Who can you help today?'); await think(3);
   await camTo({ pos: sq(0, -15).add(V(0, 3.6, 0)), look: sq(0, 2).add(V(0, -0.2, 0)) }, 1.2);   // make room for the panel
   S.mode = 'done'; $('done').classList.remove('hidden'); bubble('');
@@ -859,7 +931,7 @@ window.__sr = {   // testing: step(secs) advances the game, fast(true) skips spe
   state: () => ({ mode: S.mode, phase: S.phase, leg: S.leg, s: +S.s.toFixed(1), order: S.order, guest: S.guest && S.guest.name, obstacle: S.obstacle && S.obstacle.kind, choosing: !!chooseRes, choices: items.map(i => i.val + (i.used ? '(used)' : '') + (i.glow ? '(glow)' : '')), bubble: $('bubble').textContent, ploughed: S.ploughed }),
   ok: () => S.obstacle && OBST[S.obstacle.kind].ok, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, gpu: GPU }),
 };
-Speak.preload(['One!', 'Two!', 'Three!', 'Four!', 'Five!']);
+preloadCounts();
 boardTruck(); placeTruck(0.01); requestAnimationFrame(frame);
 setTimeout(() => { const l = $('loading'); l.style.opacity = 0; setTimeout(() => l.remove(), 600); }, 150);
 </script>
