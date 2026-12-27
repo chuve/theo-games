@@ -122,6 +122,30 @@
   .obj:nth-child(7) { animation-delay: 0.36s; }
   .obj:nth-child(8) { animation-delay: 0.42s; }
   .obj:nth-child(9) { animation-delay: 0.48s; }
+  .obj:nth-child(10) { animation-delay: 0.54s; }
+
+  /* From 10 up, objects sit in boxes of ten: two rows of five.
+     fitTens() relies on these em sizes. */
+  #object-field.tens { gap: 0.7em; font-size: var(--obj-size); padding: 1vmin 2vw; }
+  .ten {
+    display: grid;
+    grid-template-columns: repeat(5, 1.25em);
+    grid-template-rows: repeat(2, 1.25em);
+    place-items: center;
+    padding: 0.25em;
+    border-radius: 0.5em;
+    background: rgba(255,255,255,0.05);
+    box-shadow: inset 0 0 0 2px rgba(255,255,255,0.25);   /* the leftover ones */
+  }
+  .ten.full {
+    background: rgba(255,215,0,0.12);
+    box-shadow: inset 0 0 0 2px rgba(255,215,0,0.7);
+  }
+  .ten { transition: background 0.2s, box-shadow 0.2s; }
+  .ten.counted {   /* lit up while counting together */
+    background: rgba(255,215,0,0.32);
+    box-shadow: inset 0 0 0 4px #FFD700, 0 0 0.6em rgba(255,215,0,0.5);
+  }
   @keyframes popIn {
     0%   { transform: scale(0.5); }
     70%  { transform: scale(1.15); }
@@ -348,9 +372,18 @@ const SETS = [
 ];
 const NOTES = [261, 294, 330, 349, 392, 440, 494, 523, 587];
 const NUMBER_WORDS = ['One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten'];
+const TENS_WORDS = ['Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
+const TEEN_WORDS = ['Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];
+function numberWord(n) {
+  if (n <= 10)   return NUMBER_WORDS[n - 1];
+  if (n < 20)    return TEEN_WORDS[n - 11];
+  if (n === 100) return 'One hundred';
+  const tens = TENS_WORDS[Math.floor(n / 10) - 2];
+  return n % 10 ? tens + '-' + NUMBER_WORDS[n % 10 - 1].toLowerCase() : tens;
+}
 const WEIGHTS = {1:3, 2:3, 3:3, 4:2, 5:2, 6:1, 7:1, 8:1, 9:1};
-// Above this count there are too many objects to count one-by-one out loud,
-// so we celebrate/hint without the slow hop-and-count-aloud animation.
+// Up to this many objects are counted one by one; above it, a box of ten at a
+// time and then the leftovers ("ten, twenty, twenty-one, twenty-two").
 const COUNT_MAX = 10;
 
 let started      = false;
@@ -370,49 +403,96 @@ function weightedPool(max) {
   return arr;
 }
 
-// Shrink the emoji (and tighten spacing) as the count grows so big
-// numbers still fit on screen.
-function applyObjSize(total) {
-  let v = 11, gap = 4;
-  if      (total > 40) { v = 3;   gap = 1.2; }
-  else if (total > 20) { v = 4.2; gap = 1.8; }
-  else if (total > 12) { v = 6;   gap = 2.6; }
-  else if (total > 6)  { v = 8;   gap = 3.2; }
-  const field = document.getElementById('object-field');
-  field.style.setProperty('--obj-size', v + 'vmin');
-  field.style.gap = gap + 'vmin';
+const field = document.getElementById('object-field');
+
+// Pick the largest emoji size at which every box of ten fits the free space.
+// Box and gap sizes (in em) mirror the .ten rules in the CSS.
+const TEN_W = 6.75, TEN_H = 3, TEN_GAP = 0.7;
+function fitTens() {
+  if (!field.classList.contains('tens')) return;
+  field.style.setProperty('--obj-size', '1px');   // collapse, to measure the free space
+  const css = getComputedStyle(field);
+  const w = field.clientWidth  - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) - 1;
+  const h = field.clientHeight - parseFloat(css.paddingTop)  - parseFloat(css.paddingBottom) - 1;
+  const boxes = field.children.length;
+  let best = 0;
+  for (let cols = 1; cols <= boxes; cols++) {
+    const rows = Math.ceil(boxes / cols);
+    best = Math.max(best, Math.min(
+      w / (cols * TEN_W + (cols - 1) * TEN_GAP),
+      h / (rows * TEN_H + (rows - 1) * TEN_GAP)));
+  }
+  const cap = Math.min(window.innerWidth, window.innerHeight) * 0.08;
+  field.style.setProperty('--obj-size', Math.max(8, Math.min(best, cap)) + 'px');
 }
+window.addEventListener('resize', fitTens);
+document.fonts.ready.then(fitTens);   // the web font changes how much space is left
 
 function renderObjects() {
-  applyObjSize(targetN);
-  const field = document.getElementById('object-field');
+  const grouped = targetN >= 10;
   field.innerHTML = '';
+  field.classList.toggle('tens', grouped);
+  let box = field;
   for (let i = 0; i < targetN; i++) {
+    if (grouped && i % 10 === 0) {
+      box = document.createElement('div');
+      box.className = targetN - i >= 10 ? 'ten full' : 'ten';
+      field.appendChild(box);
+    }
     const s = document.createElement('span');
     s.className = 'obj';
     s.textContent = currentSet.e;
-    field.appendChild(s);
+    box.appendChild(s);
   }
+  if (grouped) fitTens();
+  else field.style.setProperty('--obj-size', (targetN > 6 ? 8 : 11) + 'vmin');
+}
+
+const sleep = ms => new Promise(res => setTimeout(res, ms));
+
+function hop(el) {
+  el.style.animation = 'none';
+  void el.offsetWidth;              // restart the hop if this one has hopped before
+  el.style.animation = 'hop 0.5s ease-in-out';
 }
 
 function hopCount(onDone, withVoice) {
+  if (targetN > COUNT_MAX) { countByTens(withVoice).then(onDone); return; }
   const objs = document.querySelectorAll('#object-field .obj');
   objs.forEach((el, i) => {
     setTimeout(() => {
-      el.style.animation = 'hop 0.5s ease-in-out';
+      hop(el);
       playTone(NOTES[i % NOTES.length], 0.22, 'triangle', 0.35);
-      if (withVoice) speak(NUMBER_WORDS[i]);
+      if (withVoice) speak(numberWord(i + 1));
     }, i * 650);
   });
   setTimeout(onDone, objs.length * 650 + 300);
 }
 
-// A brief all-at-once wave for large counts that are impractical to count aloud.
-function pulseAll() {
-  const objs = document.querySelectorAll('#object-field .obj');
-  objs.forEach((el, i) => {
-    setTimeout(() => { el.style.animation = 'hop 0.5s ease-in-out'; }, Math.min(i * 14, 450));
-  });
+// The numbers said when counting n by tens and then ones: 23 → 10, 20, 21, 22, 23.
+function tensSteps(n) {
+  const steps = [];
+  for (let t = 10; t <= n; t += 10) steps.push(t);
+  for (let i = n - n % 10 + 1; i <= n; i++) steps.push(i);
+  return steps;
+}
+
+async function countByTens(withVoice) {
+  const boxes = [...document.querySelectorAll('#object-field .ten')];
+  const objs  = document.querySelectorAll('#object-field .obj');
+  boxes.forEach(b => b.classList.remove('counted'));
+  let step = 0;
+  for (const n of tensSteps(targetN)) {
+    boxes[Math.ceil(n / 10) - 1].classList.add('counted');
+    if (n % 10 === 0) for (let i = n - 10; i < n; i++) hop(objs[i]);
+    else hop(objs[n - 1]);
+    playTone(NOTES[step++ % NOTES.length], 0.22, 'triangle', withVoice ? 0.2 : 0.35);
+    // Let each word finish, but never wait forever for the voice.
+    if (withVoice) await Promise.all([sleep(650), Promise.race([speak(numberWord(n)), sleep(3000)])]);
+    else await sleep(500);
+  }
+  await sleep(300);
+  boxes.forEach(b => b.classList.remove('counted'));
 }
 
 function nextRound() {
@@ -429,6 +509,7 @@ function nextRound() {
   entry = '';
   renderEntry();
   speak(`How many ${currentSet.w}?`);
+  if (targetN > COUNT_MAX) Speak.preload(tensSteps(targetN).map(numberWord));   // ready for counting aloud
   setTimeout(() => { inputLocked = false; }, 400);
 }
 
@@ -443,22 +524,14 @@ function correct() {
     speak(randomPraise());
     setTimeout(nextRound, 1600);
   };
-  if (targetN <= COUNT_MAX) {
-    hopCount(finish, true);
-  } else {
-    pulseAll();
-    setTimeout(finish, 700);
-  }
+  hopCount(finish, true);
 }
 
 function wrong(n) {
   inputLocked = true;
   wrongCount++;
   playTone(196, 0.3, 'sine', 0.18);
-  if (targetN > COUNT_MAX) {
-    speak('Try counting again!');
-    setTimeout(() => { inputLocked = false; }, 500);
-  } else if (wrongCount === 1) {
+  if (wrongCount === 1) {
     speak('Try counting again!');
     hopCount(() => { inputLocked = false; }, false);
   } else {
