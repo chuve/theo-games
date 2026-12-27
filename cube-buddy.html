@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cube Buddy</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#2a2560;
+    font-family:'Fredoka',system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none}
+  canvas#game{display:block;width:100vw;height:100vh;touch-action:none}
+  /* no backdrop-filter over the canvas: it is very slow on the Mac mini's GPU */
+  .panel{background:rgba(24,20,62,.92);border:2px solid rgba(255,255,255,.25);border-radius:22px;box-shadow:0 8px 28px rgba(0,0,0,.3)}
+  .hidden{opacity:0!important;pointer-events:none!important;visibility:hidden}
+  button{font-family:inherit}
+
+  #title{position:fixed;top:20px;left:24px;z-index:10;font-size:28px;font-weight:700;letter-spacing:1px;text-shadow:0 2px 0 #17133f}
+  #topbar{position:fixed;top:18px;right:22px;z-index:40;display:flex;gap:10px;align-items:center}
+  .top{position:relative;overflow:hidden;color:#fff;text-decoration:none;cursor:pointer;font-size:15px;font-weight:600;letter-spacing:.5px;padding:12px 16px;
+    border-radius:12px;background:rgba(20,24,48,.72);border:1px solid rgba(255,255,255,.3)}
+  .top:hover{background:rgba(60,70,140,.85)}
+  #resetBtn i{position:absolute;left:0;top:0;bottom:0;width:0;background:#ff5a8a;opacity:.75}
+  #resetBtn.holding i{width:100%;transition:width 1.1s linear}
+  #resetBtn b{position:relative;font-weight:600}
+
+  #stages{position:fixed;left:24px;top:50%;transform:translateY(-50%);z-index:10;display:flex;flex-direction:column;gap:10px}
+  .stage{width:78px;height:78px;border-radius:18px;background:rgba(20,16,56,.6);border:3px solid rgba(255,255,255,.18);position:relative;
+    display:flex;align-items:center;justify-content:center;opacity:.5;transition:all .3s}
+  .stage svg{width:50px;height:50px}
+  .stage.now{opacity:1;border-color:#fff;background:#4b41a8;width:96px;height:96px} .stage.now svg{width:60px;height:60px}
+  .stage.done{opacity:1;border-color:#5be08a}
+  .stage.done::after{content:'✓';position:absolute;right:-9px;top:-9px;width:28px;height:28px;border-radius:50%;background:#23a559;font:700 19px/28px system-ui;text-align:center}
+  .stage .bar{position:absolute;left:10px;right:10px;bottom:7px;height:7px;border-radius:9px;background:rgba(0,0,0,.35);overflow:hidden;display:none}
+  .stage.now .bar{display:block} .stage .bar i{display:block;height:100%;background:#ffd23f;border-radius:9px;transition:width .4s}
+  .stage.now svg{margin-bottom:8px}
+
+  #bubble{position:fixed;left:50%;top:86px;transform:translateX(-50%);z-index:12;width:max-content;max-width:min(760px,64vw);box-sizing:border-box;
+    font-size:30px;font-weight:600;padding:12px 26px;display:flex;gap:16px;align-items:center;text-align:center;pointer-events:none;transition:opacity .25s}
+  #swatch{width:46px;height:46px;border-radius:11px;border:4px solid #14112f;flex:none}
+
+  #controls{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:20;display:flex;gap:26px;align-items:center;transition:opacity .25s}
+  .round{width:92px;height:92px;border-radius:50%;border:4px solid #fff;background:#4b41a8;color:#fff;cursor:pointer;font-weight:700;font-size:14px;line-height:1.05;box-shadow:0 6px 0 #241d63}
+  .round span{display:block;font-size:32px;line-height:1.1}
+  .bigbtn{font-weight:700;font-size:28px;color:#fff;padding:16px 34px;border-radius:999px;border:4px solid #fff;cursor:pointer;
+    background:#ee4b8b;box-shadow:0 8px 0 #97225a;text-decoration:none;display:inline-block}
+  .bigbtn:active,.round:active{transform:translateY(4px)}
+  .bigbtn.alt{background:#4b41a8;box-shadow:0 8px 0 #241d63;font-size:21px;padding:13px 26px}
+  #doneBtn{font-size:40px;padding:22px 64px;transition:opacity .2s} #doneBtn.wait{opacity:.45}
+
+  .screen{position:fixed;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center;padding-bottom:34px;box-sizing:border-box;pointer-events:none;transition:opacity .25s}
+  .screen>div{pointer-events:auto}
+  .box{padding:20px 32px 30px;text-align:center;max-width:min(820px,88vw)}
+  .box h2{margin:0 0 6px;font-size:32px} .box p{margin:0 0 18px;font-size:20px;opacity:.92}
+  .row{display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
+
+  #paint{position:fixed;right:4vw;top:50%;transform:translateY(-48%);z-index:30;width:440px;padding:20px 26px 24px;box-sizing:border-box;text-align:center;transition:opacity .25s}
+  #paint h2{margin:0;font-size:25px} #paint p{margin:6px 0 12px;font-size:18px;min-height:46px}
+  #tabs,#palette{display:flex;justify-content:center;gap:9px}
+  #tabs button{width:40px;height:40px;border-radius:10px;border:3px solid rgba(0,0,0,.45);cursor:pointer;font:700 20px system-ui;color:#14112f;opacity:.6}
+  #tabs button.on{outline:4px solid #fff;opacity:1}
+  #cells{display:grid;grid-template-columns:repeat(3,72px);gap:7px;justify-content:center;margin:14px auto;background:#100d2b;padding:9px;border-radius:16px;width:max-content}
+  #cells button{width:72px;height:72px;border-radius:12px;border:0;cursor:pointer;font:700 26px system-ui;color:rgba(0,0,0,.55)}
+  #cells button.bad{outline:5px solid #ff2fa0;outline-offset:-2px}
+  #palette button{width:52px;height:52px;border-radius:50%;border:4px solid rgba(0,0,0,.4);cursor:pointer;font:600 14px system-ui;color:rgba(0,0,0,.6)}
+  #palette button.on{border-color:#fff;outline:4px solid #ff2fa0}
+  #paintMsg{color:#ffd5e6;font-size:16px;min-height:42px;margin:10px 0 8px}
+  #paint .bigbtn{font-size:20px;padding:11px 24px}
+  @media (max-height:700px){#cells{grid-template-columns:repeat(3,52px);margin:8px auto}#cells button{width:52px;height:52px}#paint{padding:12px 20px}#paint p{min-height:0}
+    .stage{width:58px;height:58px}.stage.now{width:72px;height:72px}.stage svg,.stage.now svg{width:38px;height:38px}#bubble{font-size:24px;top:74px}#doneBtn{font-size:30px;padding:14px 46px}.round{width:76px;height:76px}}
+  #loading{position:fixed;inset:0;z-index:200;background:#2a2560;display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:700;transition:opacity .4s}
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+<script src="speak.js"></script>
+<script src="parent-card.js"></script>
+<script src="cube-solver.js"></script>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="title">CUBE BUDDY</div>
+<div id="topbar"><button id="resetBtn" class="top hidden"><i></i><b></b></button><button id="langBtn" class="top" title="English / Русский / Svenska"></button><a id="back" class="top" href="index.html">← ARCADE</a></div>
+<div id="stages" class="hidden"></div>
+<div id="bubble" class="panel hidden"><span id="swatch"></span><span id="words"></span></div>
+<div id="controls" class="hidden">
+  <button id="hearBtn" class="round"><span>👂</span><b></b></button>
+  <button id="doneBtn" class="bigbtn"></button>
+  <button id="oopsBtn" class="round"><span>↩</span><b></b></button>
+</div>
+<div id="paint" class="panel hidden">
+  <h2></h2><p></p><div id="tabs"></div><div id="cells"></div><div id="palette"></div><div id="paintMsg"></div>
+  <div class="row"><button id="paintCancel" class="bigbtn alt"></button><button id="paintOk" class="bigbtn"></button></div>
+</div>
+<div id="ask" class="screen hidden"><div class="box panel"><h2></h2><p></p><div class="row"></div></div></div>
+<div id="loading">CUBE BUDDY…</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+/* =========================================================
+   Cube Buddy: Cubby shows how to solve a real 3x3 cube, one
+   quarter turn at a time, and Theo copies each turn.
+   Simple version, no camera: a grown-up clicks the colours in.
+   The turns come from cube-solver.js, in six stages. The cube on
+   screen always shows how the real one should look. Every turn is
+   "find this middle, look at it, turn it this way", so it doesn't
+   matter how he holds the cube.
+   ========================================================= */
+
+const C = window.CubeSolver, Speak = window.Speak;
+const $ = id => document.getElementById(id);
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
+
+// ---------- words: English (default), Russian, Swedish ----------
+const LANGS = ['en', 'ru', 'sv'];
+let LANG = LANGS.includes(store.get('cb.lang')) ? store.get('cb.lang') : 'en';
+const L = (...t) => t[LANGS.indexOf(LANG)];
+const HEX = { U: '#ffd800', D: '#ffffff', F: '#12a150', B: '#1f5fe0', R: '#ff7a0a', L: '#d3122a', '?': '#6b678f' };
+const COLOUR = {
+  U: ['yellow', 'жёлтую', 'gula'], D: ['white', 'белую', 'vita'], F: ['green', 'зелёную', 'gröna'],
+  B: ['blue', 'синюю', 'blå'], R: ['orange', 'оранжевую', 'orangea'], L: ['red', 'красную', 'röda'],
+};
+const colour = f => L(...COLOUR[f]);
+const T = {
+  carry: () => L('▶ Carry on', '▶ Продолжить', '▶ Fortsätt'),
+  mixed: () => L('🎨 My cube is mixed up', '🎨 Мой кубик перепутан', '🎨 Min kub är blandad'),
+  practise: () => L('🧩 Practise', '🧩 Тренировка', '🧩 Öva'),
+  pretend: () => L('🖥 On-screen cube', '🖥 Кубик на экране', '🖥 Kub på skärmen'),
+  hello: () => L("Hi! I'm Cubby. Let's fix a cube together!", 'Привет! Я Кубби. Давай вместе соберём кубик!', 'Hej! Jag heter Cubby. Nu löser vi en kub tillsammans!'),
+  find: f => L(`Find the ${colour(f)} middle.`, `Найди ${colour(f)} серединку.`, `Hitta den ${colour(f)} mitten.`),
+  same: () => L('The same side again!', 'Ещё раз ту же сторону!', 'Samma sida igen!'),
+  turn: () => L('Turn it like me!', 'Поверни, как я!', 'Vrid som jag!'),
+  undo: () => L("Let's turn it back.", 'Давай повернём обратно.', 'Vi vrider tillbaka.'),
+  done: () => L('I did it! ✓', 'Готово! ✓', 'Klart! ✓'),
+  hear: () => L('Again', 'Ещё раз', 'Igen'), oops: () => L('Oops', 'Ой', 'Hoppsan'),
+  piece: () => L('Another piece is home!', 'Ещё одна деталька на месте!', 'En bit till är hemma!'),
+  think: () => L('Let me think…', 'Дай подумать…', 'Låt mig tänka…'),
+  check: () => L('Does your cube look like mine?', 'Твой кубик такой же, как мой?', 'Ser din kub ut som min?'),
+  yes: () => L('✓ Yes!', '✓ Да!', '✓ Ja!'), no: () => L('✗ No', '✗ Нет', '✗ Nej'),
+  fix: () => L("That's OK! Let's sort it out.", 'Ничего страшного! Сейчас разберёмся.', 'Det gör inget! Vi ordnar det.'),
+  fixHow: () => L('Go back turn by turn, or ask a grown-up to change the colours that are different.', 'Вернитесь на ход назад или попросите взрослого исправить цвета.', 'Gå tillbaka ett steg i taget, eller be en vuxen ändra färgerna.'),
+  back1: () => L('↩ Go back a turn', '↩ На ход назад', '↩ Ett steg tillbaka'),
+  recolour: () => L('🎨 Change the colours', '🎨 Исправить цвета', '🎨 Ändra färgerna'),
+  next: () => L('Next ▶', 'Дальше ▶', 'Nästa ▶'), rest: () => L('Stop for now', 'Пока хватит', 'Sluta för nu'),
+  saved: () => L('Your place is saved.', 'Твоё место сохранено.', 'Din plats är sparad.'),
+  reset: () => L('🔄 Hold to reset', '🔄 Держи: сброс', '🔄 Håll: börja om'),
+  resetQ: () => L('What shall we do?', 'Что сделаем?', 'Vad ska vi göra?'),
+  differ: () => L('🎨 My cube looks different', '🎨 Мой кубик не такой', '🎨 Min kub ser annorlunda ut'),
+  fresh: () => L('✨ New cube', '✨ Новый кубик', '✨ Ny kub'), keep: () => L('← Keep playing', '← Играть дальше', '← Fortsätt spela'),
+  mixIt: () => L("Start with a finished cube. First, let's mix it up!", 'Возьми собранный кубик. Сначала перепутаем его!', 'Börja med en färdig kub. Först blandar vi den!'),
+  fixIt: () => L("Now let's fix it!", 'А теперь соберём!', 'Nu löser vi den!'),
+  praDone: () => L('You fixed it!', 'Ты справился!', 'Du löste den!'),
+  harder: n => L(`➕ Try ${n} turns`, `➕ Ходов: ${n}`, `➕ Prova ${n} vridningar`), again: () => L('🔁 Again', '🔁 Ещё раз', '🔁 Igen'),
+  win: () => L('You did it! The whole cube is finished!', 'Ура! Весь кубик собран!', 'Du klarade det! Hela kuben är klar!'),
+  after: () => L('Now show somebody your cube! Then find something red, something blue and something yellow in your room.', 'Покажи кому-нибудь свой кубик! А потом найди в комнате что-то красное, синее и жёлтое.', 'Visa någon din kub! Hitta sedan något rött, något blått och något gult i rummet.'),
+  already: () => L('This cube is already finished!', 'Этот кубик уже собран!', 'Den här kuben är redan klar!'),
+  // for the grown-up
+  pTitle: () => L('Grown-up: click the colours in', 'Взрослый: отметьте цвета', 'Vuxen: klicka i färgerna'),
+  pHold: (f, up) => L(`Hold the cube with the ${colour(f)} middle facing you and the ${colour(up)} middle on top.`,
+    `Поверните к себе ${colour(f)} серединку, а ${colour(up)} держите сверху.`, `Håll kuben med den ${colour(f)} mitten mot dig och den ${colour(up)} mitten uppåt.`),
+  pOk: () => L('Ready ▶', 'Готово ▶', 'Klar ▶'), pCancel: () => L('Cancel', 'Отмена', 'Avbryt'),
+  pKeys: () => L('Pick a colour, then click squares. Keys 1-6 fill the next empty square.', 'Выберите цвет и нажимайте на квадраты. Клавиши 1-6 заполняют следующий пустой квадрат.', 'Välj en färg och klicka på rutor. Tangent 1-6 fyller nästa tomma ruta.'),
+  pUnfinished: () => L('Some squares are still empty.', 'Есть пустые квадраты.', 'Några rutor är tomma.'),
+  pCount: () => L('Each colour must appear 9 times. Too many: ', 'Каждого цвета должно быть 9. Слишком много: ', 'Varje färg ska finnas 9 gånger. För många: '),
+  pPiece: () => L("The marked squares sit on one piece, but no cube has a piece like that. Please check them.", 'Отмеченные квадраты на одной детали, но такой детали не бывает. Проверьте их.', 'De markerade rutorna sitter på samma bit, men en sådan bit finns inte. Kontrollera dem.'),
+  pTwice: () => L('The marked squares show the same piece twice. Please check them.', 'Отмеченные квадраты показывают одну деталь дважды. Проверьте их.', 'De markerade rutorna visar samma bit två gånger. Kontrollera dem.'),
+  pImpossible: () => L("This cube can't be solved. Usually a colour is wrong. If they all match, a corner or edge has been twisted by hand.", 'Такой кубик не собрать. Обычно ошибка в цвете. Если всё верно, деталь была повёрнута вручную.', 'Den här kuben går inte att lösa. Oftast är en färg fel. Stämmer allt har en bit vridits för hand.'),
+};
+const STAGE_SAY = [null,
+  () => L('A flower! You made a flower!', 'Цветок! У тебя получился цветок!', 'En blomma! Du gjorde en blomma!'),
+  () => L('A white cross! It looks like a plus!', 'Белый крест! Похоже на плюс!', 'Ett vitt kors! Det ser ut som ett plus!'),
+  () => L('The whole white side is finished!', 'Вся белая сторона готова!', 'Hela vita sidan är klar!'),
+  () => L('Two rows are finished! Nearly there!', 'Два ряда готовы! Уже почти всё!', 'Två rader är klara! Snart framme!'),
+  () => L('The yellow side is all yellow!', 'Жёлтая сторона вся жёлтая!', 'Den gula sidan är helt gul!'),
+  T.win];
+
+const say = t => Speak.speak(t, { lang: LANG });
+let talk = 0;
+async function sayAll(lines) { const my = ++talk; for (const t of lines) { if (my !== talk) return; await say(t); } }
+function hush() { talk++; Speak.stop(); }
+
+// ---------- sounds ----------
+function tone(freq, when, len, vol = 0.12, type = 'triangle') {
+  const ac = Speak.audio(), o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + when;
+  o.type = type; o.frequency.value = freq; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0008, t + len);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len + 0.02);
+}
+const sfx = {
+  turn() { tone(320, 0, 0.09, 0.08, 'square'); tone(640, 0.07, 0.14, 0.09); },
+  piece() { [660, 880, 1100].forEach((f, i) => tone(f, i * 0.09, 0.3)); },
+  stage() { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => { tone(f, i * 0.13, 0.4, 0.12); tone(f / 2, i * 0.13, 0.35, 0.07, 'sine'); }); },
+  win() { [523, 523, 659, 784, 659, 784, 1047, 1047, 880, 1047, 1319, 1568].forEach((f, i) => { tone(f, i * 0.17, 0.5, 0.12); tone(f / 2, i * 0.17, 0.45, 0.08, 'sine'); }); },
+};
+
+// ---------- 3D scene ----------
+const renderer = new THREE.WebGLRenderer({ canvas: $('game'), antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#2a2560');
+const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
+scene.add(new THREE.HemisphereLight('#ffffff', '#8a7fd0', 2.1));
+const sun = new THREE.DirectionalLight('#ffffff', 1.6); sun.position.set(-3, 5, 8); scene.add(sun);
+
+const buddy = new THREE.Group(); scene.add(buddy);       // the whole character: moves, hops, dances
+const cube = new THREE.Group(); buddy.add(cube);         // turns to show a side
+const layer = new THREE.Group(); cube.add(layer);        // the nine pieces being turned
+const bodyMat = new THREE.MeshStandardMaterial({ color: '#17142e', roughness: 0.5 });
+const tileMats = Object.fromEntries(Object.entries(HEX).map(([k, h]) => [k, new THREE.MeshStandardMaterial({ color: h, roughness: 0.42, emissive: h, emissiveIntensity: 0.26 })]));
+const cubies = [], tiles = [];
+{
+  const bodyGeo = new RoundedBoxGeometry(0.97, 0.97, 0.97, 3, 0.11), tileGeo = new RoundedBoxGeometry(0.82, 0.82, 0.05, 3, 0.1);
+  const Z = new THREE.Vector3(0, 0, 1);
+  for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) {
+    if (!x && !y && !z) continue;
+    const g = new THREE.Group(); g.position.set(x, y, z); g.add(new THREE.Mesh(bodyGeo, bodyMat)); cube.add(g); cubies.push(g);
+  }
+  C.STICKERS.forEach((s, i) => {
+    const g = cubies.find(c => c.position.x === s.pos[0] && c.position.y === s.pos[1] && c.position.z === s.pos[2]);
+    const n = new THREE.Vector3(...s.normal), m = new THREE.Mesh(tileGeo, tileMats[s.face]);
+    m.position.copy(n).multiplyScalar(0.485); m.quaternion.setFromUnitVectors(Z, n); g.add(m); tiles[i] = m;
+  });
+}
+const paintTiles = s => { for (let i = 0; i < 54; i++) tiles[i].material = tileMats[s[i]]; };
+
+// Cubby's head, sitting on top of the cube
+const head = new THREE.Group(); buddy.add(head);
+const std = (color, extra) => new THREE.MeshStandardMaterial({ color, roughness: 0.5, ...extra });
+const add = (parent, geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; };
+const skin = std('#a78bfa');
+add(head, new THREE.SphereGeometry(0.95, 32, 20), skin, 0, 0, 0).scale.set(1, 0.72, 0.8);
+const eyes = [-0.36, 0.36].map(x => {
+  const e = new THREE.Group(); e.position.set(x, 0.2, 0.62); head.add(e);
+  add(e, new THREE.SphereGeometry(0.29, 24, 16), std('#ffffff'), 0, 0, 0);
+  const p = add(e, new THREE.SphereGeometry(0.16, 20, 14), std('#17142e'), 0, 0, 0.17);
+  add(p, new THREE.SphereGeometry(0.05, 10, 8), std('#ffffff', { emissive: '#ffffff' }), 0.05, 0.07, 0.12);
+  return { e, p };
+});
+const smile = add(head, new THREE.TorusGeometry(0.24, 0.045, 10, 24, Math.PI), std('#17142e'), 0, -0.17, 0.74); smile.rotation.z = Math.PI;
+const mouth = add(head, new THREE.CircleGeometry(0.27, 24, Math.PI, Math.PI), std('#e8467f', { side: THREE.DoubleSide }), 0, -0.15, 0.8); mouth.visible = false;
+add(head, new THREE.CylinderGeometry(0.035, 0.035, 0.45, 8), skin, 0, 0.82, 0);
+const bulbMat = std('#ffd23f', { emissive: '#ffd23f', emissiveIntensity: 0.2 });
+const bulb = add(head, new THREE.SphereGeometry(0.15, 18, 14), bulbMat, 0, 1.12, 0);
+
+// soft shadow, glow and stars
+function disc(inner, outer) {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 4, 64, 64, 64);
+  g.addColorStop(0, inner); g.addColorStop(1, outer); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c);
+}
+const shadow = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.5), new THREE.MeshBasicMaterial({ map: disc('rgba(10,6,40,.65)', 'rgba(10,6,40,0)'), transparent: true, depthWrite: false }));
+shadow.position.set(0, -2.75, -0.5); scene.add(shadow);
+const glow = new THREE.Mesh(new THREE.PlaneGeometry(13, 13), new THREE.MeshBasicMaterial({ map: disc('rgba(160,140,255,.9)', 'rgba(160,140,255,0)'), transparent: true, depthWrite: false, opacity: 0.3 }));
+glow.position.z = -4; scene.add(glow);
+{
+  const p = []; for (let i = 0; i < 160; i++) p.push(rand(-16, 16), rand(-9, 9), rand(-9, -6));
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: '#cfc8ff', size: 0.07, transparent: true, opacity: 0.8 })));
+}
+
+// the arrow that shows which way to turn: pink, because no side of the cube is pink
+const arrow = new THREE.Group(); cube.add(arrow);
+const arrowSpin = new THREE.Group(); arrow.add(arrowSpin);
+{
+  const pink = new THREE.MeshBasicMaterial({ color: '#ff2fa0' }), edge = new THREE.MeshBasicMaterial({ color: '#ffffff' }), R = 1.12, A = 1.95;
+  for (const start of [0, Math.PI]) {
+    const g = new THREE.Group(); g.rotation.z = start; arrowSpin.add(g);
+    for (const [mat, w, z] of [[edge, 0.14, -0.05], [pink, 0.095, 0.05]]) {
+      const arc = new THREE.Mesh(new THREE.TorusGeometry(R, w, 10, 40, A), mat); arc.scale.z = 0.35; arc.position.z = z; g.add(arc);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(w === 0.14 ? 0.4 : 0.31, w === 0.14 ? 0.68 : 0.54, 20), mat);
+      tip.scale.z = 0.25; tip.position.set(R * Math.cos(A + 0.17), R * Math.sin(A + 0.17), z); tip.rotation.z = A + 0.17; g.add(tip);   // points anticlockwise
+    }
+  }
+}
+
+// confetti and fireworks share one pool
+const BITS = 260, bits = [];
+const bitMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.16, 0.1), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), BITS); bitMesh.frustumCulled = false; scene.add(bitMesh);
+const BIT_COL = ['#ffd23f', '#ff5a9a', '#5be08a', '#58b7ff', '#ffffff', '#ff9440'].map(c => new THREE.Color(c));
+const dummy = new THREE.Object3D();
+for (let i = 0; i < BITS; i++) { bits.push({ life: 0 }); bitMesh.setColorAt(i, BIT_COL[i % 6]); dummy.scale.setScalar(0); dummy.updateMatrix(); bitMesh.setMatrixAt(i, dummy.matrix); }
+let bitNext = 0;
+function burst(n, x, y, speed, up = 0) {
+  for (let i = 0; i < n; i++) {
+    const a = rand(0, 6.283), b = rand(-1, 1), s = speed * rand(0.5, 1), r = Math.sqrt(1 - b * b);
+    bits[bitNext++ % BITS] = { life: rand(1.6, 2.8), x, y, z: 2, vx: Math.cos(a) * r * s, vy: b * s + up, vz: Math.sin(a) * r * s * 0.4, r: rand(0, 6), w: rand(-7, 7) };
+  }
+}
+let bitsAlive = false;
+function moveBits(dt) {
+  let any = false;
+  bits.forEach((b, i) => {
+    if (b.life <= 0 && !b.shown) return;
+    b.life -= dt; any = true; b.shown = b.life > 0;
+    if (b.shown) { const drag = Math.pow(0.35, dt); b.vx *= drag; b.vz *= drag; b.vy = b.vy * drag - 3.4 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.r += b.w * dt; }
+    dummy.position.set(b.x, b.y, b.z); dummy.rotation.set(b.r, b.r * 0.7, b.r * 0.4); dummy.scale.setScalar(b.shown ? Math.min(1, b.life * 2) : 0); dummy.updateMatrix(); bitMesh.setMatrixAt(i, dummy.matrix);
+  });
+  if (any || bitsAlive) bitMesh.instanceMatrix.needsUpdate = true;
+  bitsAlive = any;
+}
+
+// ---------- which side faces the player ----------
+const NORMAL = {}, UPSIDE = { F: 'U', R: 'U', B: 'U', L: 'U', U: 'B', D: 'F' };
+for (const f of C.FACES) NORMAL[f] = new THREE.Vector3(...C.STICKERS[C.FACES.indexOf(f) * 9 + 4].normal);
+const FACE_Q = {}, VIEW_Q = {}, TILT = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.36, -0.42, 0, 'XYZ'));
+for (const f of C.FACES) {
+  const z = NORMAL[f], y = NORMAL[UPSIDE[f]], x = new THREE.Vector3().crossVectors(y, z);
+  FACE_Q[f] = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));   // side's own axes -> cube
+  VIEW_Q[f] = TILT.clone().multiply(FACE_Q[f].clone().invert());
+}
+const view = { from: VIEW_Q.F.clone(), to: VIEW_Q.F, k: 1 };
+function aim(f) { if (view.to === VIEW_Q[f]) return; view.from.copy(cube.quaternion); view.to = VIEW_Q[f]; view.k = 0; }
+
+let grabbed = null;
+function grab(face) {   // move that side's nine pieces into the turning group
+  if (grabbed === face) return; letGo(); if (!face) return;
+  const n = NORMAL[face]; for (const c of cubies) if (Math.round(c.position.dot(n)) === 1) layer.add(c); grabbed = face;
+}
+function letGo() { layer.quaternion.identity(); while (layer.children.length) cube.add(layer.children[0]); grabbed = null; }
+const setAngle = (move, a) => layer.quaternion.setFromAxisAngle(NORMAL[move[0]], (move[1] ? 1 : -1) * a);
+
+// ---------- game state ----------
+// phase: menu, paint, turn (waiting for him), finish (his turn completes), party, ask
+const S = { phase: 'menu', mode: null, start: C.SOLVED, plan: [], i: 0, now: C.SOLVED, undo: false, best: 0, since: 0, level: 1, t: 0, demo: 0, angle: 0, dance: 0, big: false, lines: [], lastFace: null };
+const save = () => store.set('cb.state', JSON.stringify({ v: 1, mode: S.mode, start: S.start, plan: S.plan.map(p => [p.move, p.stage]), i: S.i, level: S.level }));
+function readSave() {
+  try {
+    const d = JSON.parse(store.get('cb.state'));
+    if (d.v !== 1 || !['real', 'pretend', 'practice'].includes(d.mode) || d.i >= d.plan.length || d.i < 0) return null;
+    const plan = d.plan.map(([move, stage]) => ({ move, stage }));
+    if (C.check(d.start) || C.apply(d.start, plan.map(p => p.move)) !== C.SOLVED) return null;
+    return { ...d, plan };
+  } catch (e) { return null; }
+}
+
+const show = (id, on) => $(id).classList.toggle('hidden', !on);
+function layout({ stages = false, controls = false, bubble = false, paint = false, ask = false, reset = false }) {
+  show('stages', stages && S.mode !== 'practice'); show('controls', controls); show('bubble', bubble); show('paint', paint); show('ask', ask); show('resetBtn', reset);
+}
+function bubble(text, face) { $('words').textContent = text; $('swatch').style.display = face ? '' : 'none'; if (face) $('swatch').style.background = HEX[face]; show('bubble', !!text); }
+let askRedo = null;
+function ask(build) {   // build() returns { title, text, buttons: [[label, fn, alt]] }; rebuilt when the language changes
+  askRedo = () => {
+    const { title, text, buttons } = build(), box = $('ask').firstElementChild, row = box.querySelector('.row');
+    box.querySelector('h2').textContent = title; box.querySelector('p').textContent = text || ''; box.querySelector('p').style.display = text ? '' : 'none';
+    row.replaceChildren(...buttons.map(([label, fn, alt]) => { const b = document.createElement('button'); b.className = 'bigbtn' + (alt ? ' alt' : ''); b.textContent = label; b.onclick = () => { b.blur(); fn(); }; return b; }));
+  };
+  askRedo(); show('ask', true);
+}
+
+// ---------- stage pictures ----------
+const grid9 = s => `<svg viewBox="0 0 32 32">${[...s].map((c, i) => `<rect x="${1 + (i % 3) * 10.3}" y="${1 + Math.floor(i / 3) * 10.3}" width="9.3" height="9.3" rx="2" fill="${HEX[c]}" opacity="${c === '?' ? 0.45 : 1}"/>`).join('')}</svg>`;
+const PICS = [grid9('?D?DUD?D?'), grid9('?D?DDD?D?'), grid9('DDDDDDDDD'), grid9('???LLLLLL'), grid9('UUUUUUUUU'),
+  `<svg viewBox="0 0 32 32"><path d="M16 1 30 8 16 15 2 8Z" fill="${HEX.U}"/><path d="M1.5 9.5 15.3 16.4V31L1.5 24Z" fill="${HEX.F}"/><path d="M30.5 9.5 16.7 16.4V31L30.5 24Z" fill="${HEX.R}"/></svg>`];
+$('stages').innerHTML = PICS.map(p => `<div class="stage">${p}<div class="bar"><i></i></div></div>`).join('');
+function drawStages(finished) {
+  const cur = finished ?? (S.plan[S.i] ? S.plan[S.i].stage - 1 : 6);
+  [...$('stages').children].forEach((el, k) => {
+    el.classList.toggle('done', k < cur); el.classList.toggle('now', k === cur);
+    if (k === cur) { const all = S.plan.filter(p => p.stage === k + 1).length, gone = S.plan.slice(0, S.i).filter(p => p.stage === k + 1).length; el.querySelector('i').style.width = (all ? 100 * gone / all : 0) + '%'; }
+  });
+  S.happy = S.mode === 'practice' ? 0 : cur;
+}
+
+// ---------- playing ----------
+// pieces that are home in stage 3 (white corners) or 4 (middle edges)
+const HOMES = { 3: [], 4: [] };
+for (const c of cubies) {
+  const { x, y, z } = c.position, cells = C.STICKERS.flatMap((s, i) => s.pos[0] === x && s.pos[1] === y && s.pos[2] === z ? [i] : []);
+  if (y === -1 && cells.length === 3) HOMES[3].push(cells); if (y === 0 && cells.length === 2) HOMES[4].push(cells);
+}
+const homeCount = (state, stage) => HOMES[stage] && C.stageDone(state) >= stage - 1 ? HOMES[stage].filter(cells => cells.every(i => state[i] === C.SOLVED[i])).length : 0;
+
+function begin(mode, start, plan, i = 0) {
+  Object.assign(S, { mode, start, plan, i, undo: false, since: 0, lastFace: null, dance: 0, big: false });
+  S.now = C.apply(start, plan.slice(0, i).map(p => p.move));
+  S.best = 0; if (plan[i]) { let s = start; plan.slice(0, i).forEach(p => { s = C.apply(s, p.move); S.best = Math.max(S.best, homeCount(s, plan[i].stage)); }); S.best = Math.max(S.best, homeCount(S.now, plan[i].stage)); }
+  letGo(); paintTiles(S.now); save(); drawStages();
+}
+function current() { return S.undo ? C.inverse(S.plan[S.i - 1].move) : S.plan[S.i].move; }
+function showTurn(intro) {
+  const move = current(), f = move[0], again = f === S.lastFace;
+  S.phase = 'turn'; S.demo = 0; S.seen = false; S.wait = view.to === VIEW_Q[f] ? 0.25 : 0.9; S.angle = 0;
+  letGo(); paintTiles(S.now); aim(f); grab(f); arrow.quaternion.copy(FACE_Q[f]); arrow.position.copy(NORMAL[f]).multiplyScalar(1.68); arrow.scale.x = move[1] ? 1 : -1;
+  layout({ stages: true, controls: true, reset: true }); drawStages();
+  const look = again ? T.same() : T.find(f);
+  bubble(`${look} ${T.turn()}`, f);
+  S.lines = [...(S.undo ? [T.undo()] : []), look, T.turn()];
+  sayAll([...(intro ? [intro] : []), ...S.lines]);
+  $('oopsBtn').style.visibility = S.i > 0 && !S.undo ? '' : 'hidden'; $('doneBtn').classList.add('wait');
+}
+function pressDone() {
+  if (S.phase !== 'turn' || !S.seen || ParentCard.isOpen()) return;   // he has to see the turn once first
+  hush(); sfx.turn(); S.phase = 'finish'; $('doneBtn').classList.add('wait');
+}
+function turnFinished() {
+  const move = current(), stage = S.plan[S.undo ? S.i - 1 : S.i].stage;
+  S.lastFace = move[0]; S.now = C.apply(S.now, move); letGo(); S.angle = 0; paintTiles(S.now);
+  if (S.undo) { S.i--; S.undo = false; S.lastFace = null; save(); return showTurn(); }
+  S.i++; S.since++;
+  if (S.i === S.plan.length) { store.del('cb.state'); return finale(); }
+  save(); const next = S.plan[S.i].stage;
+  if (next !== stage) { S.best = homeCount(S.now, next); return S.mode === 'practice' ? showTurn(T.fixIt()) : stageParty(next - 1); }
+  const homeNow = homeCount(S.now, stage);
+  let intro; if (homeNow > S.best) { S.best = homeNow; sfx.piece(); burst(26, buddy.position.x, 1.5, 5, 2); S.hop = 0.6; intro = T.piece(); }
+  if (S.mode === 'real' && S.since >= 8) return checkLook(() => showTurn());
+  showTurn(intro);
+}
+function oops() { if (S.phase !== 'turn' || S.undo || !S.i) return; S.undo = true; S.lastFace = null; showTurn(); }
+
+function checkLook(then) {
+  S.phase = 'ask'; S.since = 0; layout({ stages: true, reset: true }); bubble('');
+  sayAll([T.check()]);
+  ask(() => ({ title: T.check(), buttons: [[T.yes(), then], [T.no(), trouble, true]] }));
+}
+function trouble() {
+  S.phase = 'ask'; sayAll([T.fix()]);
+  ask(() => ({ title: T.fix(), text: T.fixHow(), buttons: [[T.back1(), () => { S.phase = 'turn'; oops(); }], [T.recolour(), () => openPaint(S.now), true]] }));
+}
+
+function party(big) { S.phase = 'party'; S.dance = big ? 6 : 3.2; S.danceLen = S.dance; S.big = big; S.boom = 0; big ? sfx.win() : sfx.stage(); burst(110, buddy.position.x, 1, 9, 3); }
+function stageParty(stage) {
+  layout({ stages: true, reset: true }); bubble(''); drawStages(stage); party(false); aim('UDDFU'[stage - 1]);   // show off what he made
+  const line = STAGE_SAY[stage]; sayAll([line()]);
+  S.after = () => { S.phase = 'ask'; ask(() => ({ title: line(), text: T.saved(), buttons: [[T.next(), () => S.mode === 'real' ? checkLook(() => showTurn()) : showTurn()], [T.rest(), () => { location.href = 'index.html'; }, true]] })); };
+}
+function finale() {
+  const practice = S.mode === 'practice', line = practice ? T.praDone : T.win;
+  layout({ stages: true }); bubble(''); drawStages(6); party(true); sayAll(practice ? [line()] : [line(), T.after()]);
+  S.after = () => {
+    S.phase = 'ask';
+    ask(() => practice
+      ? { title: line(), buttons: [[T.harder(S.level + 1), () => practise(S.level + 1)], [T.again(), () => practise(S.level), true], [L('🏠 Menu', '🏠 Меню', '🏠 Meny'), menu, true]] }
+      : { title: line(), text: T.after(), buttons: [[T.fresh(), menu], [T.rest(), () => { location.href = 'index.html'; }, true]] });
+  };
+}
+
+// ---------- ways to start ----------
+function menu() {
+  hush(); S.phase = 'menu'; S.mode = null; S.dance = 0; S.happy = 0; letGo(); S.now = C.SOLVED; paintTiles(S.now); aim('F'); layout({});
+  const saved = readSave();
+  const go = f => () => { layout({}); f(); };
+  bubble(T.hello());
+  ask(() => ({ title: 'Cube Buddy', buttons: [
+    ...(saved ? [[T.carry(), go(() => { S.level = saved.level || 1; begin(saved.mode, saved.start, saved.plan, saved.i); showTurn(); })]] : []),
+    [T.mixed(), go(() => openPaint(null)), !!saved], [T.practise(), go(() => practise(1)), true],
+    [T.pretend(), go(() => solveFrom('pretend', C.apply(C.SOLVED, C.scramble(25)))), true]] }));
+}
+function practise(level) {
+  S.level = level; const mix = C.scramble(level);
+  begin('practice', C.SOLVED, [...mix.map(move => ({ move, stage: 0 })), ...mix.slice().reverse().map(m => ({ move: C.inverse(m), stage: 7 }))]);
+  showTurn(T.mixIt());
+}
+function solveFrom(mode, state) {
+  S.phase = 'think'; layout({}); letGo(); paintTiles(state); bubble(T.think());
+  setTimeout(() => {   // let the words appear first: a slow computer needs a moment
+    const plan = C.solve(state);
+    if (!plan.length) { sayAll([T.already()]); menu(); bubble(T.already()); return; }
+    begin(mode, state, plan); showTurn();
+  }, 60);
+}
+
+// ---------- a grown-up clicks the colours in ----------
+const ORDER = ['F', 'R', 'B', 'L', 'U', 'D'], PAL = ['D', 'U', 'L', 'R', 'F', 'B'];
+const P = { cells: [], face: 'F', colour: 'D', bad: [], msg: null, back: null };
+const cellAt = (f, k) => C.FACES.indexOf(f) * 9 + k;
+function openPaint(state) {
+  P.cells = state ? [...state] : [...C.SOLVED].map((c, i) => i % 9 === 4 ? c : '?'); P.bad = []; P.msg = null; P.face = 'F'; P.again = !!state;
+  hush(); S.phase = 'paint'; letGo(); layout({ paint: true }); bubble(''); drawPaint();
+}
+function drawPaint() {
+  const el = $('paint'); el.querySelector('h2').textContent = T.pTitle(); el.querySelector('p').textContent = T.pHold(P.face, UPSIDE[P.face]);
+  $('paintOk').textContent = T.pOk(); $('paintCancel').textContent = T.pCancel(); $('paintMsg').textContent = P.msg ? P.msg() : T.pKeys();
+  const btn = (bg, on, text, fn, label) => { const b = document.createElement('button'); b.style.background = bg; b.className = on; b.textContent = text; b.setAttribute('aria-label', label); b.onclick = () => { b.blur(); fn(); }; return b; };
+  $('tabs').replaceChildren(...ORDER.map(f => btn(HEX[f], f === P.face ? 'on' : '', P.cells.slice(cellAt(f, 0), cellAt(f, 9)).includes('?') ? '' : '✓', () => { P.face = f; drawPaint(); }, colour(f))));
+  $('cells').replaceChildren(...Array.from({ length: 9 }, (_, k) => { const i = cellAt(P.face, k), c = P.cells[i]; return btn(HEX[c], P.bad.includes(i) ? 'bad' : '', k === 4 ? '●' : '', () => setCell(i, P.colour), `${k + 1}: ${c === '?' ? '-' : colour(c)}`); }));
+  $('palette').replaceChildren(...PAL.map((c, k) => btn(HEX[c], c === P.colour ? 'on' : '', k + 1, () => { P.colour = c; drawPaint(); }, colour(c))));
+  paintTiles(P.cells); aim(P.face);
+}
+function setCell(i, c) {
+  if (i % 9 === 4) return;                  // middles never move
+  const wasFull = !P.cells.slice(cellAt(P.face, 0), cellAt(P.face, 9)).includes('?');
+  P.cells[i] = c; P.bad = []; P.msg = null;
+  if (!wasFull && !P.cells.slice(cellAt(P.face, 0), cellAt(P.face, 9)).includes('?')) {   // this side is full: on to the next one
+    const next = ORDER.find(f => P.cells.slice(cellAt(f, 0), cellAt(f, 9)).includes('?'));
+    if (next) { drawPaint(); clearTimeout(P.timer); P.timer = setTimeout(() => { if (S.phase === 'paint') { P.face = next; drawPaint(); } }, 450); return; }
+  }
+  drawPaint();
+}
+function paintReady() {
+  clearTimeout(P.timer);
+  const state = P.cells.join(''), bad = C.check(state);
+  if (!bad) return solveFrom('real', state);
+  P.bad = bad.cells; P.many = bad.many;
+  P.msg = { unfinished: T.pUnfinished, count: () => T.pCount() + P.many.map(colour).join(', '), piece: T.pPiece, twice: T.pTwice, impossible: T.pImpossible }[bad.code];
+  if (bad.cells.length && !bad.cells.some(i => C.FACES[Math.floor(i / 9)] === P.face)) P.face = C.FACES[Math.floor(bad.cells[0] / 9)];
+  drawPaint();
+}
+$('paintOk').onclick = paintReady;
+$('paintCancel').onclick = () => { clearTimeout(P.timer); if (P.again) { paintTiles(S.now); showTurn(); } else menu(); };
+
+// ---------- buttons and keys ----------
+$('doneBtn').onclick = () => { $('doneBtn').blur(); pressDone(); };
+$('oopsBtn').onclick = () => { $('oopsBtn').blur(); oops(); };
+$('hearBtn').onclick = () => { $('hearBtn').blur(); if (S.phase === 'turn') sayAll(S.lines); };
+addEventListener('keydown', e => {
+  if (ParentCard.isOpen()) return;
+  if (S.phase === 'paint' && e.key >= '1' && e.key <= '6') {
+    clearTimeout(P.timer);
+    let k = P.cells.slice(cellAt(P.face, 0), cellAt(P.face, 9)).indexOf('?');
+    if (k < 0) { const f = ORDER.find(f => P.cells.slice(cellAt(f, 0), cellAt(f, 9)).includes('?')); if (!f) return; P.face = f; k = P.cells.slice(cellAt(f, 0), cellAt(f, 9)).indexOf('?'); }
+    P.colour = PAL[e.key - 1]; setCell(cellAt(P.face, k), P.colour); return;
+  }
+  if ((e.key === ' ' || e.key === 'Enter') && !(e.target.closest && e.target.closest('button,a'))) {
+    e.preventDefault(); if (!e.repeat) pressDone();
+  }
+});
+// reset needs a long press, so a stray click can't lose his place
+let hold = 0;
+const holdOff = () => { clearTimeout(hold); $('resetBtn').classList.remove('holding'); };
+$('resetBtn').addEventListener('pointerdown', () => { $('resetBtn').classList.add('holding'); hold = setTimeout(() => { holdOff(); resetMenu(); }, 1100); });
+for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('resetBtn').addEventListener(ev, holdOff);
+function resetMenu() {
+  if (!['turn', 'ask', 'party', 'finish'].includes(S.phase)) return;
+  hush(); S.dance = 0; S.phase = 'ask'; letGo(); paintTiles(S.now); layout({ stages: true }); bubble(''); $('resetBtn').blur();
+  const real = S.mode === 'real', i = S.i;
+  ask(() => ({ title: T.resetQ(), buttons: [[T.keep(), () => { S.undo = false; S.lastFace = null; S.i = i; showTurn(); }], ...(real ? [[T.differ(), () => openPaint(S.now), true]] : []), [T.fresh(), () => { store.del('cb.state'); menu(); }, true]] }));
+}
+
+function setLang() {
+  document.documentElement.lang = LANG; $('langBtn').textContent = { en: '🇬🇧 EN', ru: '🇷🇺 RU', sv: '🇸🇪 SV' }[LANG];
+  $('doneBtn').textContent = T.done(); $('hearBtn').lastElementChild.textContent = T.hear(); $('oopsBtn').lastElementChild.textContent = T.oops(); $('resetBtn').lastElementChild.textContent = T.reset();
+  if (S.phase === 'turn') showTurn(); else if (S.phase === 'paint') drawPaint(); else if (askRedo) { askRedo(); if (S.phase === 'menu') bubble(T.hello()); }
+}
+$('langBtn').onclick = () => { $('langBtn').blur(); hush(); LANG = LANGS[(LANGS.indexOf(LANG) + 1) % 3]; store.set('cb.lang', LANG); setLang(); };
+
+ParentCard.mount({
+  container: $('topbar'), title: 'Cube Buddy',
+  goal: 'Following steps in order, looking closely, matching colours, and sticking with a long job. He is not expected to learn how to solve a cube by himself.',
+  say: ['Which colour is in the middle?', 'Which way is the arrow going?', 'What changed when you turned it?', 'Does your cube look like Cubby\'s?'],
+  focus: 'The middle square. It never moves, so it tells you which side to turn. He looks straight at that side and turns it the way the arrow goes. How he holds the rest of the cube does not matter.',
+  keepGoing: ['Start with Practise: mix with one turn, then fix it. Add turns when it feels easy.', 'A whole mixed cube is about 80 turns. Stop after any stage: his place is saved.', 'Wrong turn? Press Oops to go back, or hold Reset and change the colours that are different.', 'Swap jobs: he says the colour, you turn.'],
+  offScreen: 'Show somebody the finished cube. Then find something red, something blue and something yellow in the room.',
+  words: ['middle', 'side', 'turn', 'same', 'different', 'again', 'flower', 'cross', 'row', 'finished'],
+  onOpen() { hush(); }, onClose() { if (S.phase === 'turn') sayAll(S.lines); },
+});
+
+// ---------- every frame ----------
+let wide = true;
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); wide = w > 900; camera.position.set(0, 0.35, Math.max(13.2, 13.2 * 1.15 / camera.aspect)); }
+addEventListener('resize', resize); resize();
+const TURN = 1.15, HOLD = 0.75;
+function update(dt) {
+  if (ParentCard.isOpen()) return;
+  S.t += dt;
+  if (view.k < 1) view.k = Math.min(1, view.k + dt / 0.75);
+  cube.quaternion.slerpQuaternions(view.from, view.to, ease(view.k));
+
+  if (S.phase === 'turn') {                 // show the turn again and again until he has done it
+    if (S.wait > 0) S.wait -= dt;
+    else {
+      S.demo += dt;
+      if (S.demo > TURN + HOLD) { S.demo = 0; S.wait = 0.45; S.pop = 0.2; }
+      S.angle = ease(clamp(S.demo / TURN, 0, 1)) * Math.PI / 2;
+      if (!S.seen && S.demo >= TURN) { S.seen = true; $('doneBtn').classList.remove('wait'); }
+    }
+    setAngle(current(), S.angle);
+  } else if (S.phase === 'finish') {
+    S.angle = Math.min(Math.PI / 2, S.angle + dt * 7); setAngle(current(), S.angle);
+    if (S.angle >= Math.PI / 2) turnFinished();
+  }
+  if (tiles[S.pulse]) tiles[S.pulse].scale.setScalar(1);      // the middle to look for gently pulses
+  S.pulse = S.phase === 'turn' ? C.FACES.indexOf(current()[0]) * 9 + 4 : -1;
+  if (S.pulse >= 0) tiles[S.pulse].scale.setScalar(1 + 0.1 * Math.sin(S.t * 5));
+  arrow.visible = S.phase === 'turn' && view.k >= 1;
+  if (arrow.visible) arrowSpin.rotation.z = -0.5 + S.angle * 0.9;
+
+  // Cubby hops, dances and gets brighter with every stage
+  const happy = S.happy || 0, dancing = S.dance > 0;
+  if (S.hop > 0) S.hop -= dt; if (S.pop > 0) S.pop -= dt;
+  let y = Math.sin(S.t * 1.6) * 0.05, spin = 0, lean = 0;
+  if (S.hop > 0) y += Math.sin(Math.PI * clamp(S.hop / 0.6, 0, 1)) * 0.5;
+  if (dancing) {
+    S.dance -= dt; const k = 1 - Math.max(0, S.dance) / S.danceLen;
+    y += Math.abs(Math.sin(S.t * 6)) * 0.45 * Math.sin(Math.PI * k); lean = Math.sin(S.t * 6) * 0.13 * Math.sin(Math.PI * k); spin = ease(k) * Math.PI * 2 * (S.big ? 2 : 1);
+    if (S.big && (S.boom -= dt) < 0) { S.boom = 0.42; burst(45, rand(-5, 5), rand(0, 3.2), 6); tone(rand(500, 1200), 0, 0.25, 0.04); }
+    if (S.dance <= 0) { S.dance = 0; const f = S.after; S.after = null; f && f(); }
+  }
+  const busy = S.phase === 'ask' || S.phase === 'menu', side = S.phase === 'paint' && wide ? -2.6 : 0;
+  buddy.position.x += (side - buddy.position.x) * Math.min(1, dt * 6);
+  S.lift = (S.lift || 0) + ((S.phase === 'ask' ? 1.3 : busy ? 0.75 : 0) - (S.lift || 0)) * Math.min(1, dt * 6);
+  const size = S.phase === 'ask' ? 0.66 : busy ? 0.8 : 1;   // small enough that the panel never hides the cube
+  S.size = (S.size || 1) + (size - (S.size || 1)) * Math.min(1, dt * 6);
+  buddy.scale.setScalar(S.size * (1 + (S.pop > 0 ? 0.025 * Math.sin(Math.PI * S.pop / 0.2) : 0)));
+  buddy.position.y = y - 0.3 + S.lift; buddy.rotation.set(0, spin, lean);
+  head.position.set(0, 2.36 + Math.sin(Math.PI * view.k) * 0.5, -0.95); head.rotation.set(0.08, 0, Math.sin(S.t * 1.3) * 0.05);
+  const blink = S.t % 4.2 < 0.13 ? 0.1 : 1; for (const { e, p } of eyes) { e.scale.y = blink; p.position.y = arrow.visible ? -0.09 : 0; }
+  mouth.visible = dancing || S.hop > 0 || S.phase === 'menu'; smile.visible = !mouth.visible;
+  bulbMat.emissiveIntensity = 0.2 + happy * 0.28 + (dancing ? 0.8 : 0); bulb.scale.setScalar(1 + happy * 0.09 + (dancing ? 0.2 * Math.sin(S.t * 12) : 0));
+  glow.material.opacity = 0.22 + happy * 0.09 + (dancing ? 0.2 : 0); glow.position.x = buddy.position.x;
+  shadow.position.x = buddy.position.x; shadow.material.opacity = 1 - clamp(y, 0, 1) * 0.7;
+  moveBits(dt);
+}
+let last = performance.now();
+function frame(t) { const dt = Math.min(0.05, (t - last) / 1000); last = t; update(dt); renderer.render(scene, camera); requestAnimationFrame(frame); }
+
+setLang(); menu(); cube.quaternion.copy(VIEW_Q.F);
+requestAnimationFrame(frame);
+$('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 450);
+
+// for testing from the console: __cb.go(5) plays five turns, __cb.step(2) moves time on, __cb.load(state) starts a cube
+window.__cb = {
+  S, step(s) { for (let i = 0; i < s * 60; i++) update(1 / 60); renderer.render(scene, camera); },
+  go(n = 1) { for (let k = 0; k < n && S.phase === 'turn'; k++) { this.step(3); pressDone(); this.step(0.5); } return this.state(); },
+  load: s => solveFrom('real', s), practise,
+  state: () => ({ phase: S.phase, mode: S.mode, i: S.i, of: S.plan.length, stage: S.plan[S.i]?.stage, move: S.plan[S.i] && current(), now: S.now }),
+};
+</script>
+</body>
+</html>
