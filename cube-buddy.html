@@ -24,10 +24,10 @@
   #resetBtn b{position:relative;font-weight:600}
 
   #stages{position:fixed;left:24px;top:50%;transform:translateY(-50%);z-index:10;display:flex;flex-direction:column;gap:10px}
-  .stage{width:78px;height:78px;border-radius:18px;background:rgba(20,16,56,.6);border:3px solid rgba(255,255,255,.18);position:relative;
+  .stage{width:60px;height:60px;border-radius:15px;background:rgba(20,16,56,.6);border:3px solid rgba(255,255,255,.18);position:relative;
     display:flex;align-items:center;justify-content:center;opacity:.5;transition:all .3s}
-  .stage svg{width:50px;height:50px}
-  .stage.now{opacity:1;border-color:#fff;background:#4b41a8;width:96px;height:96px} .stage.now svg{width:60px;height:60px}
+  .stage svg{width:38px;height:38px}
+  .stage.now{opacity:1;border-color:#fff;background:#4b41a8;width:82px;height:82px} .stage.now svg{width:50px;height:50px}
   .stage.done{opacity:1;border-color:#5be08a}
   .stage.done::after{content:'✓';position:absolute;right:-9px;top:-9px;width:28px;height:28px;border-radius:50%;background:#23a559;font:700 19px/28px system-ui;text-align:center}
   .stage .bar{position:absolute;left:10px;right:10px;bottom:7px;height:7px;border-radius:9px;background:rgba(0,0,0,.35);overflow:hidden;display:none}
@@ -66,7 +66,27 @@
   #paintMsg{color:#ffd5e6;font-size:16px;min-height:42px;margin:10px 0 8px}
   #paint .bigbtn{font-size:20px;padding:11px 24px}
   @media (max-height:700px){#cells{grid-template-columns:repeat(3,52px);margin:8px auto}#cells button{width:52px;height:52px}#paint{padding:12px 20px}#paint p{min-height:0}
-    .stage{width:58px;height:58px}.stage.now{width:72px;height:72px}.stage svg,.stage.now svg{width:38px;height:38px}#bubble{font-size:24px;top:74px}#doneBtn{font-size:30px;padding:14px 46px}.round{width:76px;height:76px}}
+    #stages{gap:7px}.stage{width:46px;height:46px}.stage.now{width:62px;height:62px}.stage svg{width:28px;height:28px}.stage.now svg{width:34px;height:34px}#lesson{padding:14px 22px 20px}#lesson h2{font-size:26px}#lesson p,#lesson li{font-size:17px}
+    #bubble{font-size:24px;top:74px}#doneBtn{font-size:30px;padding:14px 46px}.round{width:76px;height:76px}}
+  #lesson{position:fixed;right:4vw;top:50%;transform:translateY(-48%);z-index:30;width:min(600px,42vw);padding:26px 34px 32px;box-sizing:border-box;transition:opacity .25s}
+  #lesson small{font-size:17px;font-weight:600;color:#ffd23f;letter-spacing:.5px} #lesson h2{margin:0 0 8px;font-size:38px;display:flex;align-items:center;gap:14px} #lesson h2 svg{width:46px;height:46px;flex:none}
+  #lesson p{font-size:24px;line-height:1.3;margin:8px 0} #lesson p b{color:#ffd23f} #lesson ol{margin:8px 0 18px;padding:0;list-style:none;counter-reset:n}
+  #lesson li{counter-increment:n;font-size:22px;line-height:1.28;margin:8px 0;padding-left:42px;position:relative}
+  #lesson li::before{content:counter(n);position:absolute;left:0;top:-1px;width:29px;height:29px;border-radius:50%;background:#4b41a8;border:2px solid #fff;box-sizing:border-box;text-align:center;font:700 16px/25px system-ui}
+  #lesson .row{justify-content:flex-start} #lesson .bigbtn{font-size:24px;padding:13px 28px} #lesson .bigbtn.alt{font-size:19px;padding:12px 20px}
+
+  #aim{position:fixed;right:24px;top:50%;transform:translateY(-50%);z-index:10;width:248px;padding:16px 18px 18px;box-sizing:border-box;text-align:center;transition:opacity .25s;cursor:pointer}
+  #aim h3{margin:0;font-size:22px;display:flex;gap:10px;align-items:center;justify-content:center} #aim h3 svg{width:34px;height:34px;flex:none}
+  #aim .count{letter-spacing:5px;font-size:20px;color:#ffd23f;min-height:26px;margin-top:4px} #aim p{margin:6px 0 8px;font-size:18px;line-height:1.25}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:6px} .chip{width:44px;height:44px;border-radius:11px;box-sizing:border-box;border:3px solid rgba(0,0,0,.4);font:700 25px/36px system-ui;color:#14112f;text-align:center;opacity:.95}
+  .chip.gone{opacity:.28} .chip.now{border-color:#fff;outline:4px solid #ff2fa0}
+  .chips+.lbl,.lbl{font-size:14px;opacity:.8;margin-top:8px}
+
+  #video{position:fixed;inset:0;z-index:120;background:rgba(12,9,36,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
+  #video .frame{width:min(1100px,88vw,calc((100vh - 190px)*1.777));aspect-ratio:16/9;border-radius:18px;overflow:hidden;background:#000} #video iframe{width:100%;height:100%;border:0;display:block}
+  #video p{margin:0;font-size:18px;max-width:900px;text-align:center;padding:0 20px}
+  @media (max-width:1000px){#aim{display:none}}
+  @media (max-width:900px){#lesson{left:4vw;right:4vw;width:auto;top:auto;bottom:16px;transform:none}}
   #loading{position:fixed;inset:0;z-index:200;background:#2a2560;display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:700;transition:opacity .4s}
 </style>
 <script type="importmap">
@@ -86,7 +106,11 @@
   <button id="hearBtn" class="round"><span>👂</span><b></b></button>
   <button id="doneBtn" class="bigbtn"></button>
   <button id="oopsBtn" class="round"><span>↩</span><b></b></button>
+  <button id="whyBtn" class="round"><span>💡</span><b></b></button>
 </div>
+<div id="aim" class="panel hidden"></div>
+<div id="lesson" class="panel hidden"><small></small><h2></h2><p></p><ol></ol><div class="row"></div></div>
+<div id="video" class="hidden"><div class="frame"></div><p></p><div class="row"></div></div>
 <div id="paint" class="panel hidden">
   <h2></h2><p></p><div id="tabs"></div><div id="cells"></div><div id="palette"></div><div id="paintMsg"></div>
   <div class="row"><button id="paintCancel" class="bigbtn alt"></button><button id="paintOk" class="bigbtn"></button></div>
@@ -102,7 +126,9 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
    Cube Buddy: Cubby shows how to solve a real 3x3 cube, one
    quarter turn at a time, and Theo copies each turn.
    Simple version, no camera: a grown-up clicks the colours in.
-   The turns come from cube-solver.js, in six stages. The cube on
+   The turns come from cube-solver.js, in eight stages with one
+   trick each. A lesson before every stage gives its goal, shows the
+   trick, and links to the matching official Rubik's video. The cube on
    screen always shows how the real one should look. Every turn is
    "find this middle, look at it, turn it this way", so it doesn't
    matter how he holds the cube.
@@ -158,6 +184,13 @@ const T = {
   win: () => L('You did it! The whole cube is finished!', 'Ура! Весь кубик собран!', 'Du klarade det! Hela kuben är klar!'),
   after: () => L('Now show somebody your cube! Then find something red, something blue and something yellow in your room.', 'Покажи кому-нибудь свой кубик! А потом найди в комнате что-то красное, синее и жёлтое.', 'Visa någon din kub! Hitta sedan något rött, något blått och något gult i rummet.'),
   already: () => L('This cube is already finished!', 'Этот кубик уже собран!', 'Den här kuben är redan klar!'),
+  // lessons
+  step: n => L(`STEP ${n} OF 8`, `ШАГ ${n} ИЗ 8`, `STEG ${n} AV 8`), goal: () => L('Goal:', 'Цель:', 'Mål:'),
+  go: () => L("Let's go! ▶", 'Поехали! ▶', 'Nu kör vi! ▶'), watch: () => L('🎬 Watch the video', '🎬 Посмотреть видео', '🎬 Se videon'),
+  closeVideo: () => L('← Back to Cubby', '← Назад к Кубби', '← Tillbaka till Cubby'),
+  videoNote: () => L('Official Rubik\'s video, in English. Watch it together with a grown-up.', 'Официальное видео Rubik\'s на английском. Смотрите вместе со взрослым.', 'Rubiks officiella video, på engelska med svensk text. Titta tillsammans med en vuxen.'),
+  why: () => L('Why?', 'Зачем?', 'Varför?'),
+  setup: () => L('Get ready', 'Готовимся', 'Gör redo'), trick: () => L('The trick', 'Приём', 'Tricket'),
   // for the grown-up
   pTitle: () => L('Grown-up: click the colours in', 'Взрослый: отметьте цвета', 'Vuxen: klicka i färgerna'),
   pHold: (f, up) => L(`Hold the cube with the ${colour(f)} middle facing you and the ${colour(up)} middle on top.`,
@@ -174,9 +207,69 @@ const STAGE_SAY = [null,
   () => L('A flower! You made a flower!', 'Цветок! У тебя получился цветок!', 'En blomma! Du gjorde en blomma!'),
   () => L('A white cross! It looks like a plus!', 'Белый крест! Похоже на плюс!', 'Ett vitt kors! Det ser ut som ett plus!'),
   () => L('The whole white side is finished!', 'Вся белая сторона готова!', 'Hela vita sidan är klar!'),
-  () => L('Two rows are finished! Nearly there!', 'Два ряда готовы! Уже почти всё!', 'Två rader är klara! Snart framme!'),
+  () => L('Two rows are finished!', 'Два ряда готовы!', 'Två rader är klara!'),
+  () => L('A yellow cross! Now there is one on each side!', 'Жёлтый крест! Теперь кресты с двух сторон!', 'Ett gult kors! Nu finns det kors på båda sidor!'),
   () => L('The yellow side is all yellow!', 'Жёлтая сторона вся жёлтая!', 'Den gula sidan är helt gul!'),
+  () => L('All the corners are home! Nearly there!', 'Все уголки на месте! Ещё чуть-чуть!', 'Alla hörn är hemma! Snart framme!'),
   T.win];
+
+// ---------- lessons: what each stage is for, and its one trick ----------
+// name, goal, how (short lines, read aloud), what the side panel says while getting ready / doing the trick.
+// show: the turns Cubby loops, ending in this stage's goal. videos: official Rubik's channel, same stage, same trick.
+const LESSONS = [
+  { name: () => L('Our plan', 'Наш план', 'Vår plan'),
+    goal: () => L('fix the cube one floor at a time, from the bottom up.', 'собрать кубик по этажам, снизу вверх.', 'lös kuben en våning i taget, nerifrån och upp.'),
+    how: () => [L('The middle squares never move. They tell us the colour of each side.', 'Серединки всегда на месте. Они показывают цвет каждой стороны.', 'Mitten flyttar sig aldrig. Den visar varje sidas färg.'),
+      L('There are 8 steps. Each step has one trick.', 'Всего 8 шагов. В каждом шаге один приём.', 'Det finns 8 steg. Varje steg har ett trick.')], videos: [] },
+  { name: () => L('The flower', 'Цветок', 'Blomman'),
+    goal: () => L('make a flower: four white petals around the yellow middle.', 'сделать цветок: четыре белых лепестка вокруг жёлтой серединки.', 'gör en blomma: fyra vita kronblad runt den gula mitten.'),
+    how: () => [L('Find a white petal. It glows!', 'Найди белый лепесток. Он светится!', 'Hitta ett vitt kronblad. Det lyser!'), L('Turn its side to bring it up next to yellow.', 'Поверни сторону, чтобы поднять его к жёлтому.', 'Vrid sidan så att det kommer upp till det gula.')],
+    ready: null, trick: () => L('Bring the glowing petal up to yellow.', 'Подними светящийся лепесток к жёлтому.', 'Ta upp det lysande kronbladet till det gula.'),
+    show: ['R', 'L'], videos: ['2mgtMpoAd8c'] },
+  { name: () => L('The white cross', 'Белый крест', 'Vita korset'),
+    goal: () => L('make a white cross on the bottom.', 'сделать белый крест внизу.', 'gör ett vitt kors på undersidan.'),
+    how: () => [L("Turn the top until the petal's other colour matches a middle.", 'Крути верх, пока второй цвет лепестка не совпадёт с серединкой.', 'Vrid toppen tills kronbladets andra färg passar en mitt.'), L('Turn that side two times. The petal goes down!', 'Поверни эту сторону два раза. Лепесток уйдёт вниз!', 'Vrid den sidan två gånger. Kronbladet åker ner!')],
+    ready: () => L('Turn the top until the colours match.', 'Крути верх, пока цвета не совпадут.', 'Vrid toppen tills färgerna passar.'), trick: () => L('They match! Two turns, down it goes.', 'Совпало! Два поворота, и он внизу.', 'De passar! Två vrid, så åker det ner.'),
+    show: ['U', 'F', 'F'], videos: ['wkyCH2DKCsQ'] },
+  { name: () => L('The white side', 'Белая сторона', 'Vita sidan'),
+    goal: () => L('put the four white corners in. Then the bottom floor is finished.', 'поставить четыре белых уголка. Тогда первый этаж готов.', 'sätt in de fyra vita hörnen. Då är bottenvåningen klar.'),
+    how: () => [L('Turn the top to bring the corner over its home.', 'Крути верх, чтобы уголок встал над своим домиком.', 'Vrid toppen så att hörnet hamnar över sitt hem.'), L('Open the door, slide the corner in, close the door!', 'Открой дверцу, задвинь уголок, закрой дверцу!', 'Öppna dörren, skjut in hörnet, stäng dörren!')],
+    ready: () => L('Bring the glowing corner closer.', 'Подведи светящийся уголок ближе.', 'För det lysande hörnet närmare.'), trick: () => L('Open, slide in, close!', 'Открой, задвинь, закрой!', 'Öppna, skjut in, stäng!'), out: () => L('First we take this corner out.', 'Сначала вынем этот уголок.', 'Först tar vi ut det här hörnet.'),
+    show: ['U', 'R', "U'", "R'"], videos: ['EqLE2cFJFjI'] },
+  { name: () => L('The middle row', 'Средний ряд', 'Mittenraden'),
+    goal: () => L('fill the middle row. Then two floors are finished.', 'заполнить средний ряд. Тогда два этажа готовы.', 'fyll mittenraden. Då är två våningar klara.'),
+    how: () => [L('Find a piece on top with no yellow. It glows!', 'Найди наверху деталь без жёлтого. Она светится!', 'Hitta en bit där uppe utan gult. Den lyser!'), L('Open and close one door, then the door next to it. The piece slides in!', 'Открой и закрой одну дверцу, потом соседнюю. Деталь встанет на место!', 'Öppna och stäng en dörr, sedan dörren bredvid. Biten glider in!')],
+    ready: () => L('Bring the glowing piece closer.', 'Подведи светящуюся деталь ближе.', 'För den lysande biten närmare.'), trick: () => L('One door, then the other door!', 'Одна дверца, потом другая!', 'En dörr, sedan den andra!'), out: () => L('First we take this piece out.', 'Сначала вынем эту деталь.', 'Först tar vi ut den här biten.'),
+    show: ['U', 'R', "U'", "R'", "U'", "F'", 'U', 'F'], videos: ['hZ70g8HvIOo'] },
+  { name: () => L('The yellow cross', 'Жёлтый крест', 'Gula korset'),
+    goal: () => L('make a yellow cross on top.', 'сделать жёлтый крест наверху.', 'gör ett gult kors på toppen.'),
+    how: () => [L('Do three turns: front, top, side.', 'Сделай три поворота: перед, верх, бок.', 'Gör tre vrid: framsidan, toppen, sidan.'), L('Then turn them back: top, side, front.', 'Потом поверни обратно: верх, бок, перед.', 'Vrid sedan tillbaka: toppen, sidan, framsidan.'), L('Sometimes we do it again.', 'Иногда нужно повторить.', 'Ibland gör vi det igen.')],
+    ready: () => L('Turn the top to get ready.', 'Поверни верх, готовимся.', 'Vrid toppen, gör redo.'), trick: () => L('Three turns, then three turns back!', 'Три поворота, потом три обратно!', 'Tre vrid, sedan tre tillbaka!'),
+    show: ['F', 'U', 'R', "U'", "R'", "F'"], videos: ['IlDiR1ItVfw'] },
+  { name: () => L('The yellow side', 'Жёлтая сторона', 'Gula sidan'),
+    goal: () => L('make the whole top yellow.', 'сделать весь верх жёлтым.', 'gör hela toppen gul.'),
+    how: () => [L('The side goes up and down, up and down.', 'Бок ходит вверх и вниз, вверх и вниз.', 'Sidan går upp och ner, upp och ner.'), L('The top turns in between, always the same way.', 'Между ними крутится верх, всегда в одну сторону.', 'Toppen vrids emellan, alltid åt samma håll.'), L("Don't worry if it looks mixed up in the middle!", 'Не бойся, если посередине всё перепутано!', 'Det gör inget om det ser blandat ut på vägen!')],
+    ready: () => L('Turn the top to get ready.', 'Поверни верх, готовимся.', 'Vrid toppen, gör redo.'), trick: () => L('Side, top, side, top, side, top, top, side!', 'Бок, верх, бок, верх, бок, верх, верх, бок!', 'Sida, topp, sida, topp, sida, topp, topp, sida!'),
+    show: ['R', 'U', "R'", 'U', 'R', 'U', 'U', "R'"], videos: ['xby6INEmrwI'] },
+  { name: () => L('The last corners', 'Последние уголки', 'Sista hörnen'),
+    goal: () => L('send the last corners home.', 'отправить последние уголки домой.', 'skicka hem de sista hörnen.'),
+    how: () => [L('The top is yellow, but some corners are in the wrong place.', 'Верх жёлтый, но некоторые уголки не на своих местах.', 'Toppen är gul, men några hörn är på fel plats.'), L('One long trick swaps three corners. Just copy me!', 'Один длинный приём меняет местами три уголка. Просто повторяй за мной!', 'Ett långt trick byter plats på tre hörn. Gör bara som jag!')],
+    ready: () => L('Turn the top to get ready.', 'Поверни верх, готовимся.', 'Vrid toppen, gör redo.'), trick: () => L('The corners swap places!', 'Уголки меняются местами!', 'Hörnen byter plats!'),
+    show: ["R'", 'F', "R'", 'B', 'B', 'R', "F'", "R'", 'B', 'B', 'R', 'R'], videos: ['4C0lrqPq4ig'] },
+  { name: () => L('The last pieces', 'Последние детали', 'Sista bitarna'),
+    goal: () => L('send the last pieces home. Then the whole cube is finished!', 'отправить домой последние детали. И весь кубик собран!', 'skicka hem de sista bitarna. Då är hela kuben klar!'),
+    how: () => [L('The corners are right. Only pieces between them are wrong.', 'Уголки на местах. Неправильно стоят только детали между ними.', 'Hörnen är rätt. Bara bitar mellan dem är fel.'), L('The last trick moves three of them round. Copy me!', 'Последний приём двигает три детали по кругу. Повторяй за мной!', 'Det sista tricket flyttar runt tre av dem. Gör som jag!')],
+    ready: () => L('Turn the top to get ready.', 'Поверни верх, готовимся.', 'Vrid toppen, gör redo.'), trick: () => L('The pieces go round!', 'Детали идут по кругу!', 'Bitarna går runt!'),
+    show: ['F', 'F', 'U', 'L', "R'", 'F', 'F', "L'", 'R', 'U', 'F', 'F'], videos: ['5fq84H2UzuU'] },
+];
+// how the cube looks when a stage is finished, with everything that doesn't matter yet greyed out
+const GOALS = (() => {
+  const only = test => C.STICKERS.map((k, i) => i % 9 === 4 || test(k) ? C.SOLVED[i] : '?').join('');
+  const edge = k => k.pos.filter(v => v === 0).length === 1, top = k => k.face === 'U';
+  const flower = only(() => false).split(''); C.STICKERS.forEach((k, i) => { if (top(k) && edge(k)) flower[i] = 'D'; });
+  return [null, flower.join(''), only(k => k.pos[1] === -1 && edge(k)), only(k => k.pos[1] === -1), only(k => k.pos[1] < 1), only(k => k.pos[1] < 1 || top(k) && edge(k)),
+    only(k => k.pos[1] < 1 || top(k)), only(k => k.pos[1] < 1 || top(k) || !edge(k)), C.SOLVED];
+})();
 
 const say = t => Speak.speak(t, { lang: LANG });
 let talk = 0;
@@ -224,6 +317,18 @@ const cubies = [], tiles = [];
   });
 }
 const paintTiles = s => { for (let i = 0; i < 54; i++) tiles[i].material = tileMats[s[i]]; };
+
+// glowing frames round the stickers of the piece we are bringing home
+const frames = [0, 1, 2].map(() => {
+  const box = (w, r) => { const p = new THREE.Shape(), h = w / 2; p.moveTo(-h + r, -h); p.lineTo(h - r, -h); p.quadraticCurveTo(h, -h, h, -h + r); p.lineTo(h, h - r); p.quadraticCurveTo(h, h, h - r, h); p.lineTo(-h + r, h); p.quadraticCurveTo(-h, h, -h, h - r); p.lineTo(-h, -h + r); p.quadraticCurveTo(-h, -h, -h + r, -h); return p; };
+  const shape = box(0.98, 0.16); shape.holes.push(box(0.74, 0.1));
+  const m = new THREE.Mesh(new THREE.ShapeGeometry(shape, 6), new THREE.MeshBasicMaterial({ color: '#27f3ff', transparent: true, side: THREE.DoubleSide })); m.visible = false; return m;
+});
+function glowPiece(piece) {
+  const key = [...(piece || '')].sort().join('');
+  const cells = piece ? PIECES.find(c => c.length === piece.length && c.map(i => S.now[i]).sort().join('') === key) : [];
+  frames.forEach((f, k) => { f.visible = k < cells.length; if (f.visible) { tiles[cells[k]].add(f); f.position.set(0, 0, 0.04); } });
+}
 
 // Cubby's head, sitting on top of the cube
 const head = new THREE.Group(); buddy.add(head);
@@ -323,20 +428,26 @@ const setAngle = (move, a) => layer.quaternion.setFromAxisAngle(NORMAL[move[0]],
 // ---------- game state ----------
 // phase: menu, paint, turn (waiting for him), finish (his turn completes), party, ask
 const S = { phase: 'menu', mode: null, start: C.SOLVED, plan: [], i: 0, now: C.SOLVED, undo: false, best: 0, since: 0, level: 1, t: 0, demo: 0, angle: 0, dance: 0, big: false, lines: [], lastFace: null };
-const save = () => store.set('cb.state', JSON.stringify({ v: 1, mode: S.mode, start: S.start, plan: S.plan.map(p => [p.move, p.stage]), i: S.i, level: S.level }));
+const save = () => store.set('cb.state', JSON.stringify({ v: 2, mode: S.mode, start: S.start, plan: S.plan.map(p => [p.move, p.stage, p.group, p.trick ? 1 : 0, p.piece]), i: S.i, level: S.level }));
 function readSave() {
   try {
     const d = JSON.parse(store.get('cb.state'));
-    if (d.v !== 1 || !['real', 'pretend', 'practice'].includes(d.mode) || d.i >= d.plan.length || d.i < 0) return null;
-    const plan = d.plan.map(([move, stage]) => ({ move, stage }));
+    if (![1, 2].includes(d.v) || !['real', 'pretend', 'practice'].includes(d.mode) || d.i >= d.plan.length || d.i < 0) return null;
+    let plan = d.plan.map(([move, stage, group, trick, piece]) => ({ move, stage, group, trick: !!trick, piece }));
     if (C.check(d.start) || C.apply(d.start, plan.map(p => p.move)) !== C.SOLVED) return null;
+    if (d.v === 1) {   // saved by the first version, with other tricks: keep the cube, plan the rest again
+      if (d.mode === 'practice') return null;
+      const now = C.apply(d.start, plan.slice(0, d.i).map(p => p.move)); plan = C.solve(now);
+      return plan.length ? { ...d, start: now, plan, i: 0 } : null;
+    }
     return { ...d, plan };
   } catch (e) { return null; }
 }
 
 const show = (id, on) => $(id).classList.toggle('hidden', !on);
-function layout({ stages = false, controls = false, bubble = false, paint = false, ask = false, reset = false }) {
-  show('stages', stages && S.mode !== 'practice'); show('controls', controls); show('bubble', bubble); show('paint', paint); show('ask', ask); show('resetBtn', reset);
+function layout({ stages = false, controls = false, bubble = false, paint = false, ask = false, reset = false, lesson = false }) {
+  show('stages', stages && S.mode !== 'practice'); show('controls', controls); show('bubble', bubble); show('paint', paint); show('ask', ask); show('resetBtn', reset); show('lesson', lesson); show('aim', controls && S.mode !== 'practice');
+  if (!controls) glowPiece('');
 }
 function bubble(text, face) { $('words').textContent = text; $('swatch').style.display = face ? '' : 'none'; if (face) $('swatch').style.background = HEX[face]; show('bubble', !!text); }
 let askRedo = null;
@@ -351,31 +462,46 @@ function ask(build) {   // build() returns { title, text, buttons: [[label, fn, 
 
 // ---------- stage pictures ----------
 const grid9 = s => `<svg viewBox="0 0 32 32">${[...s].map((c, i) => `<rect x="${1 + (i % 3) * 10.3}" y="${1 + Math.floor(i / 3) * 10.3}" width="9.3" height="9.3" rx="2" fill="${HEX[c]}" opacity="${c === '?' ? 0.45 : 1}"/>`).join('')}</svg>`;
-const PICS = [grid9('?D?DUD?D?'), grid9('?D?DDD?D?'), grid9('DDDDDDDDD'), grid9('???LLLLLL'), grid9('UUUUUUUUU'),
+const PICS = [grid9('?D?DUD?D?'), grid9('?D?DDD?D?'), grid9('DDDDDDDDD'), grid9('???LLLLLL'), grid9('?U?UUU?U?'), grid9('UUUUUUUUU'), grid9('F?FFFFFFF'),
   `<svg viewBox="0 0 32 32"><path d="M16 1 30 8 16 15 2 8Z" fill="${HEX.U}"/><path d="M1.5 9.5 15.3 16.4V31L1.5 24Z" fill="${HEX.F}"/><path d="M30.5 9.5 16.7 16.4V31L30.5 24Z" fill="${HEX.R}"/></svg>`];
 $('stages').innerHTML = PICS.map(p => `<div class="stage">${p}<div class="bar"><i></i></div></div>`).join('');
 function drawStages(finished) {
-  const cur = finished ?? (S.plan[S.i] ? S.plan[S.i].stage - 1 : 6);
+  const cur = finished ?? (S.plan[S.i] ? S.plan[S.i].stage - 1 : 8);
   [...$('stages').children].forEach((el, k) => {
     el.classList.toggle('done', k < cur); el.classList.toggle('now', k === cur);
     if (k === cur) { const all = S.plan.filter(p => p.stage === k + 1).length, gone = S.plan.slice(0, S.i).filter(p => p.stage === k + 1).length; el.querySelector('i').style.width = (all ? 100 * gone / all : 0) + '%'; }
   });
-  S.happy = S.mode === 'practice' ? 0 : cur;
+  S.happy = S.mode === 'practice' ? 0 : cur * 0.75;
 }
 
 // ---------- playing ----------
-// pieces that are home in stage 3 (white corners) or 4 (middle edges)
-const HOMES = { 3: [], 4: [] };
-for (const c of cubies) {
-  const { x, y, z } = c.position, cells = C.STICKERS.flatMap((s, i) => s.pos[0] === x && s.pos[1] === y && s.pos[2] === z ? [i] : []);
-  if (y === -1 && cells.length === 3) HOMES[3].push(cells); if (y === 0 && cells.length === 2) HOMES[4].push(cells);
+const PIECES = cubies.map(({ position: { x, y, z } }) => C.STICKERS.flatMap((s, i) => s.pos[0] === x && s.pos[1] === y && s.pos[2] === z ? [i] : []));
+const heightOf = c => C.STICKERS[c[0]].pos[1], HOMES = { 2: PIECES.filter(c => c.length === 2 && heightOf(c) === -1), 3: PIECES.filter(c => c.length === 3 && heightOf(c) === -1), 4: PIECES.filter(c => c.length === 2 && heightOf(c) === 0) };
+// how many of this stage's four pieces are where they belong (only right between two groups of turns)
+const homeCount = (state, stage) => stage === 1 ? [1, 3, 5, 7].filter(i => state[i] === 'D').length : HOMES[stage] ? HOMES[stage].filter(cells => cells.every(i => state[i] === C.SOLVED[i])).length : 0;
+// the turns that belong with turn i: get ready, then the trick
+function groupOf(i) {
+  const g = S.plan[i].group; let a = i, b = i; while (a > 0 && S.plan[a - 1].group === g) a--; while (S.plan[b + 1] && S.plan[b + 1].group === g) b++;
+  const at = C.apply(S.start, S.plan.slice(0, a).map(p => p.move)), after = C.apply(at, S.plan.slice(a, b + 1).map(p => p.move)), stage = S.plan[i].stage;
+  return { a, b, home: homeCount(at, stage), brings: homeCount(after, stage) > homeCount(at, stage) };
 }
-const homeCount = (state, stage) => HOMES[stage] && C.stageDone(state) >= stage - 1 ? HOMES[stage].filter(cells => cells.every(i => state[i] === C.SOLVED[i])).length : 0;
+function aimLine(i, g) {
+  const p = S.plan[i], les = LESSONS[p.stage]; if (!p.trick && les.ready) return les.ready();
+  return les.out && !g.brings ? les.out() : les.trick();
+}
+function drawAim() {
+  if (S.mode === 'practice' || S.phase !== 'turn') return;
+  const i = S.undo ? S.i - 1 : S.i, stage = S.plan[i].stage, g = groupOf(i), chips = trick => S.plan.slice(g.a, g.b + 1).map((p, k) => p.trick !== trick ? '' :
+    `<span class="chip ${g.a + k < i ? 'gone' : g.a + k === i ? 'now' : ''}" style="background:${HEX[p.move[0]]}">${p.move[1] ? '↺' : '↻'}</span>`).join('');
+  const ready = chips(false), trick = chips(true);
+  $('aim').innerHTML = `<h3>${PICS[stage - 1]}<span></span></h3><div class="count">${stage <= 4 ? '●'.repeat(g.home) + '○'.repeat(4 - g.home) : ''}</div><p></p>`
+    + (ready ? `<div class="lbl">${T.setup()}</div><div class="chips">${ready}</div>` : '') + (trick ? `<div class="lbl">${T.trick()}</div><div class="chips">${trick}</div>` : '');
+  $('aim').querySelector('h3 span').textContent = LESSONS[stage].name(); $('aim').querySelector('p').textContent = aimLine(i, g);
+}
 
 function begin(mode, start, plan, i = 0) {
   Object.assign(S, { mode, start, plan, i, undo: false, since: 0, lastFace: null, dance: 0, big: false });
   S.now = C.apply(start, plan.slice(0, i).map(p => p.move));
-  S.best = 0; if (plan[i]) { let s = start; plan.slice(0, i).forEach(p => { s = C.apply(s, p.move); S.best = Math.max(S.best, homeCount(s, plan[i].stage)); }); S.best = Math.max(S.best, homeCount(S.now, plan[i].stage)); }
   letGo(); paintTiles(S.now); save(); drawStages();
 }
 function current() { return S.undo ? C.inverse(S.plan[S.i - 1].move) : S.plan[S.i].move; }
@@ -383,12 +509,14 @@ function showTurn(intro) {
   const move = current(), f = move[0], again = f === S.lastFace;
   S.phase = 'turn'; S.demo = 0; S.seen = false; S.wait = view.to === VIEW_Q[f] ? 0.25 : 0.9; S.angle = 0;
   letGo(); paintTiles(S.now); aim(f); grab(f); arrow.quaternion.copy(FACE_Q[f]); arrow.position.copy(NORMAL[f]).multiplyScalar(1.68); arrow.scale.x = move[1] ? 1 : -1;
-  layout({ stages: true, controls: true, reset: true }); drawStages();
-  const look = again ? T.same() : T.find(f);
+  layout({ stages: true, controls: true, reset: true }); drawStages(); drawAim(); glowPiece(S.undo ? '' : S.plan[S.i].piece);
+  const look = again ? T.same() : T.find(f), at = S.plan[S.i];
+  // say what this is for when a new bit starts: getting ready, or the trick itself
+  const fresh = S.mode !== 'practice' && !S.undo && (!S.i || S.plan[S.i - 1].group !== at.group || S.plan[S.i - 1].trick !== at.trick) ? [aimLine(S.i, groupOf(S.i))] : [];
   bubble(`${look} ${T.turn()}`, f);
-  S.lines = [...(S.undo ? [T.undo()] : []), look, T.turn()];
+  S.lines = [...(S.undo ? [T.undo()] : []), ...fresh, look, T.turn()];
   sayAll([...(intro ? [intro] : []), ...S.lines]);
-  $('oopsBtn').style.visibility = S.i > 0 && !S.undo ? '' : 'hidden'; $('doneBtn').classList.add('wait');
+  $('whyBtn').style.display = S.mode === 'practice' ? 'none' : ''; $('oopsBtn').style.visibility = S.i > 0 && !S.undo ? '' : 'hidden'; $('doneBtn').classList.add('wait');
 }
 function pressDone() {
   if (S.phase !== 'turn' || !S.seen || ParentCard.isOpen()) return;   // he has to see the turn once first
@@ -401,10 +529,10 @@ function turnFinished() {
   S.i++; S.since++;
   if (S.i === S.plan.length) { store.del('cb.state'); return finale(); }
   save(); const next = S.plan[S.i].stage;
-  if (next !== stage) { S.best = homeCount(S.now, next); return S.mode === 'practice' ? showTurn(T.fixIt()) : stageParty(next - 1); }
-  const homeNow = homeCount(S.now, stage);
-  let intro; if (homeNow > S.best) { S.best = homeNow; sfx.piece(); burst(26, buddy.position.x, 1.5, 5, 2); S.hop = 0.6; intro = T.piece(); }
-  if (S.mode === 'real' && S.since >= 8) return checkLook(() => showTurn());
+  if (next !== stage) return S.mode === 'practice' ? showTurn(T.fixIt()) : stageParty(next - 1, next);
+  const ended = S.plan[S.i].group !== S.plan[S.i - 1].group;   // a trick is finished: is another piece home?
+  let intro; if (S.mode !== 'practice' && ended && groupOf(S.i - 1).brings) { sfx.piece(); burst(26, buddy.position.x, 1.5, 5, 2); S.hop = 0.6; intro = T.piece(); }
+  if (S.mode === 'real' && S.since >= 8 && (ended || S.since >= 14)) return checkLook(() => showTurn());
   showTurn(intro);
 }
 function oops() { if (S.phase !== 'turn' || S.undo || !S.i) return; S.undo = true; S.lastFace = null; showTurn(); }
@@ -420,14 +548,14 @@ function trouble() {
 }
 
 function party(big) { S.phase = 'party'; S.dance = big ? 6 : 3.2; S.danceLen = S.dance; S.big = big; S.boom = 0; big ? sfx.win() : sfx.stage(); burst(110, buddy.position.x, 1, 9, 3); }
-function stageParty(stage) {
-  layout({ stages: true, reset: true }); bubble(''); drawStages(stage); party(false); aim('UDDFU'[stage - 1]);   // show off what he made
+function stageParty(stage, next) {
+  layout({ stages: true, reset: true }); bubble(''); drawStages(stage); party(false); aim('UDDFUUF'[stage - 1]);   // show off what he made
   const line = STAGE_SAY[stage]; sayAll([line()]);
-  S.after = () => { S.phase = 'ask'; ask(() => ({ title: line(), text: T.saved(), buttons: [[T.next(), () => S.mode === 'real' ? checkLook(() => showTurn()) : showTurn()], [T.rest(), () => { location.href = 'index.html'; }, true]] })); };
+  S.after = () => { S.phase = 'ask'; ask(() => ({ title: line(), text: T.saved(), buttons: [[T.next(), () => S.mode === 'real' ? checkLook(() => lesson(next)) : lesson(next)], [T.rest(), () => { location.href = 'index.html'; }, true]] })); };
 }
 function finale() {
   const practice = S.mode === 'practice', line = practice ? T.praDone : T.win;
-  layout({ stages: true }); bubble(''); drawStages(6); party(true); sayAll(practice ? [line()] : [line(), T.after()]);
+  layout({ stages: true }); bubble(''); drawStages(8); party(true); sayAll(practice ? [line()] : [line(), T.after()]);
   S.after = () => {
     S.phase = 'ask';
     ask(() => practice
@@ -436,6 +564,51 @@ function finale() {
   };
 }
 
+// ---------- the lesson before each stage ----------
+function lesson(stage, back) {   // stage 0 is the plan for the whole cube
+  hush(); S.phase = 'lesson'; S.les = { stage, back, i: 0, t: 0, wait: 0.8 }; S.undo = false; S.lastFace = null; letGo(); aim('F'); bubble('');
+  layout({ stages: true, lesson: true, reset: true }); drawStages(stage ? stage - 1 : 0); drawLesson();
+  const les = LESSONS[stage]; sayAll([les.name(), `${T.goal()} ${les.goal()}`, ...les.how()]);
+  lessonStart();
+}
+function drawLesson() {
+  const { stage, back } = S.les, les = LESSONS[stage], el = $('lesson');
+  el.querySelector('small').textContent = stage ? T.step(stage) : 'CUBE BUDDY'; el.querySelector('h2').innerHTML = (stage ? PICS[stage - 1] : PICS[7]) + '<span></span>'; el.querySelector('h2 span').textContent = les.name();
+  el.querySelector('p').innerHTML = '🎯 <b></b> <span></span>'; el.querySelector('p b').textContent = T.goal(); el.querySelector('p span').textContent = les.goal();
+  el.querySelector('ol').replaceChildren(...les.how().map(t => { const li = document.createElement('li'); li.textContent = t; return li; }));
+  const btn = (text, fn, alt) => { const b = document.createElement('button'); b.className = 'bigbtn' + (alt ? ' alt' : ''); b.textContent = text; b.onclick = () => { b.blur(); fn(); }; return b; };
+  el.querySelector('.row').replaceChildren(btn(back ? T.keep() : T.go(), lessonDone), ...les.videos.map(id => btn(T.watch(), () => openVideo(id), true)));
+}
+function lessonStart() {   // the demo loops: just before the trick -> the trick -> this stage's goal
+  const l = S.les, show = LESSONS[l.stage].show; l.i = 0; l.t = 0; l.wait = 0.9; letGo();
+  l.now = show ? C.apply(GOALS[l.stage], show.slice().reverse().map(C.inverse)) : GOALS[1]; paintTiles(l.now);
+}
+function lessonDone() { if (S.phase !== 'lesson') return; const { stage } = S.les; hush(); if (!stage) return lesson(S.plan[S.i].stage); showTurn(); }
+function lessonDemo(dt) {
+  const l = S.les, show = LESSONS[l.stage].show;
+  if (l.wait > 0) { l.wait -= dt; return; }
+  if (!show) { l.i = (l.i + 1) % 8; paintTiles(GOALS[l.i + 1]); l.wait = l.i === 7 ? 2.6 : 1.1; return; }   // the plan: every stage in turn
+  if (l.i >= show.length) return lessonStart();
+  const move = show[l.i]; grab(move[0]); l.t += dt / 0.6; setAngle(move, ease(clamp(l.t, 0, 1)) * Math.PI / 2);
+  if (l.t >= 1) { l.now = C.apply(l.now, move); letGo(); paintTiles(l.now); l.t = 0; l.i++; l.wait = l.i === show.length ? 2.2 : 0.12; if (l.i === show.length) S.hop = 0.6; }
+}
+
+// ---------- videos: only loaded from YouTube when somebody asks for one ----------
+const videoOpen = () => !$('video').classList.contains('hidden');
+function openVideo(id) {
+  hush(); const f = document.createElement('iframe');
+  f.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1&enablejsapi=1&hl=${LANG}` + (LANG === 'sv' ? '&cc_load_policy=1&cc_lang_pref=sv' : '');
+  f.allow = 'autoplay; encrypted-media; fullscreen'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin'; f.title = LESSONS[S.les.stage].name();
+  f.onload = () => f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 'cb' }), '*');   // ask the player to report when it ends
+  $('video').querySelector('.frame').replaceChildren(f); $('video').querySelector('p').textContent = T.videoNote();
+  const b = document.createElement('button'); b.className = 'bigbtn alt'; b.textContent = T.closeVideo(); b.onclick = closeVideo; $('video').querySelector('.row').replaceChildren(b); show('video', true);
+}
+function closeVideo() { $('video').querySelector('.frame').replaceChildren(); show('video', false); }
+addEventListener('message', e => {   // finished: close it, so no other videos are offered
+  if (e.origin !== 'https://www.youtube-nocookie.com' || !videoOpen()) return;
+  try { const d = JSON.parse(e.data); if ((d.event === 'infoDelivery' || d.event === 'onStateChange') && (d.info === 0 || d.info?.playerState === 0)) closeVideo(); } catch (err) {}
+});
+
 // ---------- ways to start ----------
 function menu() {
   hush(); S.phase = 'menu'; S.mode = null; S.dance = 0; S.happy = 0; letGo(); S.now = C.SOLVED; paintTiles(S.now); aim('F'); layout({});
@@ -443,21 +616,21 @@ function menu() {
   const go = f => () => { layout({}); f(); };
   bubble(T.hello());
   ask(() => ({ title: 'Cube Buddy', buttons: [
-    ...(saved ? [[T.carry(), go(() => { S.level = saved.level || 1; begin(saved.mode, saved.start, saved.plan, saved.i); showTurn(); })]] : []),
+    ...(saved ? [[T.carry(), go(() => { S.level = saved.level || 1; begin(saved.mode, saved.start, saved.plan, saved.i); saved.mode === 'practice' ? showTurn() : lesson(saved.plan[saved.i].stage); })]] : []),
     [T.mixed(), go(() => openPaint(null)), !!saved], [T.practise(), go(() => practise(1)), true],
     [T.pretend(), go(() => solveFrom('pretend', C.apply(C.SOLVED, C.scramble(25)))), true]] }));
 }
 function practise(level) {
   S.level = level; const mix = C.scramble(level);
-  begin('practice', C.SOLVED, [...mix.map(move => ({ move, stage: 0 })), ...mix.slice().reverse().map(m => ({ move: C.inverse(m), stage: 7 }))]);
+  begin('practice', C.SOLVED, [...mix.map(move => ({ move, stage: 0, group: 0, piece: '' })), ...mix.slice().reverse().map(m => ({ move: C.inverse(m), stage: 99, group: 1, piece: '' }))]);
   showTurn(T.mixIt());
 }
-function solveFrom(mode, state) {
+function solveFrom(mode, state, again) {
   S.phase = 'think'; layout({}); letGo(); paintTiles(state); bubble(T.think());
   setTimeout(() => {   // let the words appear first: a slow computer needs a moment
     const plan = C.solve(state);
     if (!plan.length) { sayAll([T.already()]); menu(); bubble(T.already()); return; }
-    begin(mode, state, plan); showTurn();
+    begin(mode, state, plan); lesson(again || plan[0].stage > 2 ? plan[0].stage : 0);
   }, 60);
 }
 
@@ -491,7 +664,7 @@ function setCell(i, c) {
 function paintReady() {
   clearTimeout(P.timer);
   const state = P.cells.join(''), bad = C.check(state);
-  if (!bad) return solveFrom('real', state);
+  if (!bad) return solveFrom('real', state, P.again);
   P.bad = bad.cells; P.many = bad.many;
   P.msg = { unfinished: T.pUnfinished, count: () => T.pCount() + P.many.map(colour).join(', '), piece: T.pPiece, twice: T.pTwice, impossible: T.pImpossible }[bad.code];
   if (bad.cells.length && !bad.cells.some(i => C.FACES[Math.floor(i / 9)] === P.face)) P.face = C.FACES[Math.floor(bad.cells[0] / 9)];
@@ -503,9 +676,11 @@ $('paintCancel').onclick = () => { clearTimeout(P.timer); if (P.again) { paintTi
 // ---------- buttons and keys ----------
 $('doneBtn').onclick = () => { $('doneBtn').blur(); pressDone(); };
 $('oopsBtn').onclick = () => { $('oopsBtn').blur(); oops(); };
+$('whyBtn').onclick = $('aim').onclick = () => { $('whyBtn').blur(); if (S.phase === 'turn') lesson(S.plan[S.i].stage, true); };
 $('hearBtn').onclick = () => { $('hearBtn').blur(); if (S.phase === 'turn') sayAll(S.lines); };
 addEventListener('keydown', e => {
   if (ParentCard.isOpen()) return;
+  if (videoOpen()) { if (e.key === 'Escape') closeVideo(); return; }
   if (S.phase === 'paint' && e.key >= '1' && e.key <= '6') {
     clearTimeout(P.timer);
     let k = P.cells.slice(cellAt(P.face, 0), cellAt(P.face, 9)).indexOf('?');
@@ -513,7 +688,7 @@ addEventListener('keydown', e => {
     P.colour = PAL[e.key - 1]; setCell(cellAt(P.face, k), P.colour); return;
   }
   if ((e.key === ' ' || e.key === 'Enter') && !(e.target.closest && e.target.closest('button,a'))) {
-    e.preventDefault(); if (!e.repeat) pressDone();
+    e.preventDefault(); if (!e.repeat) S.phase === 'lesson' ? lessonDone() : pressDone();
   }
 });
 // reset needs a long press, so a stray click can't lose his place
@@ -522,7 +697,7 @@ const holdOff = () => { clearTimeout(hold); $('resetBtn').classList.remove('hold
 $('resetBtn').addEventListener('pointerdown', () => { $('resetBtn').classList.add('holding'); hold = setTimeout(() => { holdOff(); resetMenu(); }, 1100); });
 for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('resetBtn').addEventListener(ev, holdOff);
 function resetMenu() {
-  if (!['turn', 'ask', 'party', 'finish'].includes(S.phase)) return;
+  if (!['turn', 'ask', 'party', 'finish', 'lesson'].includes(S.phase)) return;
   hush(); S.dance = 0; S.phase = 'ask'; letGo(); paintTiles(S.now); layout({ stages: true }); bubble(''); $('resetBtn').blur();
   const real = S.mode === 'real', i = S.i;
   ask(() => ({ title: T.resetQ(), buttons: [[T.keep(), () => { S.undo = false; S.lastFace = null; S.i = i; showTurn(); }], ...(real ? [[T.differ(), () => openPaint(S.now), true]] : []), [T.fresh(), () => { store.del('cb.state'); menu(); }, true]] }));
@@ -530,17 +705,17 @@ function resetMenu() {
 
 function setLang() {
   document.documentElement.lang = LANG; $('langBtn').textContent = { en: '🇬🇧 EN', ru: '🇷🇺 RU', sv: '🇸🇪 SV' }[LANG];
-  $('doneBtn').textContent = T.done(); $('hearBtn').lastElementChild.textContent = T.hear(); $('oopsBtn').lastElementChild.textContent = T.oops(); $('resetBtn').lastElementChild.textContent = T.reset();
-  if (S.phase === 'turn') showTurn(); else if (S.phase === 'paint') drawPaint(); else if (askRedo) { askRedo(); if (S.phase === 'menu') bubble(T.hello()); }
+  $('doneBtn').textContent = T.done(); $('hearBtn').lastElementChild.textContent = T.hear(); $('oopsBtn').lastElementChild.textContent = T.oops(); $('resetBtn').lastElementChild.textContent = T.reset(); $('whyBtn').lastElementChild.textContent = T.why();
+  if (S.phase === 'turn') showTurn(); else if (S.phase === 'paint') drawPaint(); else if (S.phase === 'lesson') drawLesson(); else if (askRedo) { askRedo(); if (S.phase === 'menu') bubble(T.hello()); }
 }
 $('langBtn').onclick = () => { $('langBtn').blur(); hush(); LANG = LANGS[(LANGS.indexOf(LANG) + 1) % 3]; store.set('cb.lang', LANG); setLang(); };
 
 ParentCard.mount({
   container: $('topbar'), title: 'Cube Buddy',
   goal: 'Following steps in order, looking closely, matching colours, and sticking with a long job. He is not expected to learn how to solve a cube by himself.',
-  say: ['Which colour is in the middle?', 'Which way is the arrow going?', 'What changed when you turned it?', 'Does your cube look like Cubby\'s?'],
+  say: ['Which colour is in the middle?', 'Which way is the arrow going?', 'What are we trying to make now?', 'Does your cube look like Cubby\'s?'],
   focus: 'The middle square. It never moves, so it tells you which side to turn. He looks straight at that side and turns it the way the arrow goes. How he holds the rest of the cube does not matter.',
-  keepGoing: ['Start with Practise: mix with one turn, then fix it. Add turns when it feels easy.', 'A whole mixed cube is about 80 turns. Stop after any stage: his place is saved.', 'Wrong turn? Press Oops to go back, or hold Reset and change the colours that are different.', 'Swap jobs: he says the colour, you turn.'],
+  keepGoing: ['Start with Practise: mix with one turn, then fix it. Add turns when it feels easy.', 'Before each step, watch its short video together, then let him tell you what we are trying to make. 💡 brings the lesson back.', 'The videos sometimes hold the cube another way up. The trick is the same.', 'A whole mixed cube is about 95 turns. Stop after any stage: his place is saved.', 'Wrong turn? Press Oops to go back, or hold Reset and change the colours that are different.', 'Swap jobs: he says the colour, you turn.'],
   offScreen: 'Show somebody the finished cube. Then find something red, something blue and something yellow in the room.',
   words: ['middle', 'side', 'turn', 'same', 'different', 'again', 'flower', 'cross', 'row', 'finished'],
   onOpen() { hush(); }, onClose() { if (S.phase === 'turn') sayAll(S.lines); },
@@ -552,7 +727,7 @@ function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h
 addEventListener('resize', resize); resize();
 const TURN = 1.15, HOLD = 0.75;
 function update(dt) {
-  if (ParentCard.isOpen()) return;
+  if (ParentCard.isOpen() || videoOpen()) return;
   S.t += dt;
   if (view.k < 1) view.k = Math.min(1, view.k + dt / 0.75);
   cube.quaternion.slerpQuaternions(view.from, view.to, ease(view.k));
@@ -569,7 +744,8 @@ function update(dt) {
   } else if (S.phase === 'finish') {
     S.angle = Math.min(Math.PI / 2, S.angle + dt * 7); setAngle(current(), S.angle);
     if (S.angle >= Math.PI / 2) turnFinished();
-  }
+  } else if (S.phase === 'lesson') lessonDemo(dt);
+  for (const f of frames) if (f.visible) f.material.opacity = 0.65 + 0.35 * Math.sin(S.t * 5);
   if (tiles[S.pulse]) tiles[S.pulse].scale.setScalar(1);      // the middle to look for gently pulses
   S.pulse = S.phase === 'turn' ? C.FACES.indexOf(current()[0]) * 9 + 4 : -1;
   if (S.pulse >= 0) tiles[S.pulse].scale.setScalar(1 + 0.1 * Math.sin(S.t * 5));
@@ -587,10 +763,10 @@ function update(dt) {
     if (S.big && (S.boom -= dt) < 0) { S.boom = 0.42; burst(45, rand(-5, 5), rand(0, 3.2), 6); tone(rand(500, 1200), 0, 0.25, 0.04); }
     if (S.dance <= 0) { S.dance = 0; const f = S.after; S.after = null; f && f(); }
   }
-  const busy = S.phase === 'ask' || S.phase === 'menu', side = S.phase === 'paint' && wide ? -2.6 : 0;
+  const busy = S.phase === 'ask' || S.phase === 'menu', side = (S.phase === 'paint' || S.phase === 'lesson') && wide ? -2.6 : 0;
   buddy.position.x += (side - buddy.position.x) * Math.min(1, dt * 6);
-  S.lift = (S.lift || 0) + ((S.phase === 'ask' ? 1.3 : busy ? 0.75 : 0) - (S.lift || 0)) * Math.min(1, dt * 6);
-  const size = S.phase === 'ask' ? 0.66 : busy ? 0.8 : 1;   // small enough that the panel never hides the cube
+  S.lift = (S.lift || 0) + ((S.phase === 'ask' || S.phase === 'lesson' && !wide ? 1.3 : busy ? 0.75 : 0) - (S.lift || 0)) * Math.min(1, dt * 6);
+  const size = S.phase === 'ask' || S.phase === 'lesson' && !wide ? 0.66 : busy ? 0.8 : 1;   // small enough that the panel never hides the cube
   S.size = (S.size || 1) + (size - (S.size || 1)) * Math.min(1, dt * 6);
   buddy.scale.setScalar(S.size * (1 + (S.pop > 0 ? 0.025 * Math.sin(Math.PI * S.pop / 0.2) : 0)));
   buddy.position.y = y - 0.3 + S.lift; buddy.rotation.set(0, spin, lean);
@@ -611,7 +787,7 @@ $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 450);
 
 // for testing from the console: __cb.go(5) plays five turns, __cb.step(2) moves time on, __cb.load(state) starts a cube
 window.__cb = {
-  S, step(s) { for (let i = 0; i < s * 60; i++) update(1 / 60); renderer.render(scene, camera); },
+  S, lesson, step(s) { for (let i = 0; i < s * 60; i++) update(1 / 60); renderer.render(scene, camera); },
   go(n = 1) { for (let k = 0; k < n && S.phase === 'turn'; k++) { this.step(3); pressDone(); this.step(0.5); } return this.state(); },
   load: s => solveFrom('real', s), practise,
   state: () => ({ phase: S.phase, mode: S.mode, i: S.i, of: S.plan.length, stage: S.plan[S.i]?.stage, move: S.plan[S.i] && current(), now: S.now }),

@@ -12,7 +12,14 @@ assert.equal(times('R U', 105), C.SOLVED); assert.notEqual(times('R U', 35), C.S
 // after R on a solved cube, the right column of U shows the F colour
 assert.equal(C.apply(C.SOLVED, ['R']).slice(0, 9), 'UUFUUFUUF');
 
-const lens = [], perStage = [0, 0, 0, 0, 0, 0, 0], ms = [];
+const SIDE = { F: 'R', R: 'B', B: 'L', L: 'F', U: 'U' }, ALLOWED = {};
+const TRICKS = { ...C.TRICKS, 3: ["R U R'", "R U2 R'", "R U' R'", "F' U F", "F' U2 F", "F' U' F"], 4: ["R U' R' U' F' U F", "F' U F U R U' R'"] };
+for (const k in TRICKS) ALLOWED[k] = new Set([].concat(TRICKS[k]).flatMap(alg => {
+  let m = alg.split(' ').flatMap(x => x[1] === '2' ? [x[0], x[0]] : [x]);
+  return [0, 1, 2, 3].map(() => { const text = m.join(' '); m = m.map(x => SIDE[x[0]] + x.slice(1)); return text; });
+}));
+
+const lens = [], perStage = new Array(9).fill(0), ms = [];
 for (let i = 0; i < total; i++) {
   const start = C.apply(C.SOLVED, C.scramble(30));
   assert.equal(C.check(start), null);
@@ -24,6 +31,14 @@ for (let i = 0; i < total; i++) {
     if (!plan[k + 1] || plan[k + 1].stage > p.stage) assert(C.stageDone(s) >= p.stage, `stage ${p.stage} finished`);
   });
   assert.equal(s, C.SOLVED); lens.push(plan.length);
+  // from stage 3 on, every group must be: turns of the top, then exactly one well-known trick (or only turns of the top)
+  for (let g = 0, k = 0; k < plan.length; g++) {
+    const part = plan.filter(p => p.group === g), trick = part.filter(p => p.trick).map(p => p.move).join(' '); k += part.length;
+    assert(part.length && new Set(part.map(p => p.stage)).size === 1, 'one stage per group');
+    assert(part.every((p, i) => p.trick || (p.move[0] === 'U' && !(i && part[i - 1].trick))), 'get ready first, then the trick');
+    if (part[0].stage >= 3 && trick) assert(ALLOWED[part[0].stage].has(trick), `stage ${part[0].stage} uses its own trick: ${trick}`);
+    if (part[0].stage <= 4) assert(part[0].piece, 'a piece to follow');
+  }
 }
 // cubes already partly solved, and tiny mixes
 assert.deepEqual(C.solve(C.SOLVED), []);
