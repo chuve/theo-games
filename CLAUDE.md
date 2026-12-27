@@ -4,11 +4,11 @@
 
 - Static site for Theo: plain HTML, CSS and JS, **no build step**. Each game is one `*.html` file in the repo root,
   with a card in `index.html`. Three.js games load it from jsDelivr through an import map.
-- Shared scripts: `speak.js` (voice), `parent-card.js` (👪 card), `cube-solver.js` (Cube Buddy only).
+- Shared scripts: `speak.js` (voice), `parent-card.js` (👪 card), `cube-solver.js` and `cube-scan.js` (Cube Buddy only).
   `parent-card.js` and `speak.js` are used by many games, so check another game after changing them.
 - **Run it:** `python3 -m http.server 8788`, then open `http://localhost:8788/<game>.html`. The voice proxy only
   works on the live site; locally you hear the browser's own voice.
-- **Tests:** only the cube solver has any: `node scripts/test-cube-solver.js [cubes]`. Check games in the browser;
+- **Tests:** only Cube Buddy has any: `node scripts/test-cube-solver.js [cubes]` and `node scripts/test-cube-scan.js [cubes]`. Check games in the browser;
   the newer ones have console test hooks such as `__cb` or `__sr` (see `GAME-ROADMAP.md`).
 
 ## Deploying

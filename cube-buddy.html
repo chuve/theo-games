@@ -82,6 +82,17 @@
   .chip.gone{opacity:.28} .chip.now{border-color:#fff;outline:4px solid #ff2fa0}
   .chips+.lbl,.lbl{font-size:14px;opacity:.8;margin-top:8px}
 
+  #scan{position:fixed;left:4vw;top:50%;transform:translateY(-46%);z-index:30;width:min(54vw,calc((100vh - 330px)*1.3333));min-width:380px;padding:16px 16px 18px;box-sizing:border-box;text-align:center;transition:opacity .25s}
+  #cam{position:relative;aspect-ratio:4/3;border-radius:14px;overflow:hidden;background:#0c0a22} #cam video{width:100%;height:100%;object-fit:cover;display:block;transform:scaleX(-1)}
+  #aimBox{position:absolute;left:50%;top:50%;height:78%;aspect-ratio:1;transform:translate(-50%,-50%);border:6px dashed #fff;border-radius:22px;box-sizing:border-box;box-shadow:0 0 0 2000px rgba(12,10,34,.45);display:grid;grid-template-columns:repeat(3,1fr);place-items:center;transition:border-color .15s}
+  #aimBox i{width:26%;aspect-ratio:1;border-radius:50%;border:4px solid #14112f;box-shadow:0 0 0 3px #fff;opacity:0;transition:opacity .15s} #aimBox.seen{border-color:#27f3ff;border-style:solid} #aimBox.seen i{opacity:1} #aimBox.got{border-color:#5be08a;border-style:solid}
+  #still{height:12px;border-radius:9px;background:rgba(0,0,0,.4);overflow:hidden;margin:12px 0 10px} #still i{display:block;height:100%;width:0;background:#27f3ff;border-radius:9px}
+  #scanGot{display:flex;gap:10px;justify-content:center;margin-bottom:14px} #scanGot span{width:34px;height:34px;border-radius:9px;border:3px solid rgba(255,255,255,.35);box-sizing:border-box;background:transparent} #scanGot span.on{border-color:#fff}
+  #scan .bigbtn{font-size:22px;padding:11px 24px} #scan .bigbtn.alt{font-size:16px;padding:9px 18px}
+  #scanTest{position:fixed;right:10px;bottom:10px;z-index:60;width:330px;max-height:60vh;overflow:auto;background:#fffdf7;color:#222;font:12px/1.4 ui-monospace,monospace;padding:10px;border-radius:10px;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
+  @media (min-width:901px){body.scanning #bubble{left:79%;max-width:36vw;font-size:26px}}
+  @media (max-width:900px){#scan{left:50%;transform:translate(-50%,-46%);width:min(92vw,calc((100vh - 330px)*1.3333))}}
+
   #video{position:fixed;inset:0;z-index:120;background:rgba(12,9,36,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
   #video .frame{width:min(1100px,88vw,calc((100vh - 190px)*1.777));aspect-ratio:16/9;border-radius:18px;overflow:hidden;background:#000} #video iframe{width:100%;height:100%;border:0;display:block}
   #video p{margin:0;font-size:18px;max-width:900px;text-align:center;padding:0 20px}
@@ -95,6 +106,7 @@
 <script src="speak.js"></script>
 <script src="parent-card.js?v=2"></script>
 <script src="cube-solver.js?v=2"></script>
+<script src="cube-scan.js?v=2"></script>
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -115,6 +127,7 @@
   <h2></h2><p></p><div id="tabs"></div><div id="cells"></div><div id="palette"></div><div id="paintMsg"></div>
   <div class="row"><button id="paintCancel" class="bigbtn alt"></button><button id="paintOk" class="bigbtn"></button></div>
 </div>
+<div id="scan" class="panel hidden"><div id="cam"><video autoplay muted playsinline></video><div id="aimBox"></div></div><div id="still"><i></i></div><div id="scanGot"></div><div class="row"></div></div>
 <div id="ask" class="screen hidden"><div class="box panel"><h2></h2><p></p><div class="row"></div></div></div>
 <div id="loading">CUBE BUDDY…</div>
 
@@ -125,7 +138,9 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 /* =========================================================
    Cube Buddy: Cubby shows how to solve a real 3x3 cube, one
    quarter turn at a time, and Theo copies each turn.
-   Simple version, no camera: a grown-up clicks the colours in.
+   He shows the six sides to the webcam (cube-scan.js), or a grown-up
+   clicks the colours in. The camera is only on while scanning, and
+   no picture is saved or sent.
    The turns come from cube-solver.js, in eight stages with one
    trick each. A lesson before every stage gives its goal, shows the
    trick, and links to the matching official Rubik's video. The cube on
@@ -153,7 +168,6 @@ const COLOUR = {
 const colour = f => L(...COLOUR[f]);
 const T = {
   carry: () => L('▶ Carry on', '▶ Продолжить', '▶ Fortsätt'),
-  mixed: () => L('🎨 My cube is mixed up', '🎨 Мой кубик перепутан', '🎨 Min kub är blandad'),
   practise: () => L('🧩 Practise', '🧩 Тренировка', '🧩 Öva'),
   home: () => L('🏠 Menu', '🏠 Меню', '🏠 Meny'),
   hello: () => L("Hi! I'm Cubby. Let's fix a cube together!", 'Привет! Я Кубби. Давай вместе соберём кубик!', 'Hej! Jag heter Cubby. Nu löser vi en kub tillsammans!'),
@@ -168,14 +182,13 @@ const T = {
   check: () => L('Does your cube look like mine?', 'Твой кубик такой же, как мой?', 'Ser din kub ut som min?'),
   yes: () => L('✓ Yes!', '✓ Да!', '✓ Ja!'), no: () => L('✗ No', '✗ Нет', '✗ Nej'),
   fix: () => L("That's OK! Let's sort it out.", 'Ничего страшного! Сейчас разберёмся.', 'Det gör inget! Vi ordnar det.'),
-  fixHow: () => L('Go back turn by turn, or ask a grown-up to change the colours that are different.', 'Вернитесь на ход назад или попросите взрослого исправить цвета.', 'Gå tillbaka ett steg i taget, eller be en vuxen ändra färgerna.'),
+  fixHow: () => L('Show me your cube again, or go back turn by turn.', 'Покажи мне кубик ещё раз или вернись на ход назад.', 'Visa mig kuben igen, eller gå tillbaka ett steg i taget.'),
   back1: () => L('↩ Go back a turn', '↩ На ход назад', '↩ Ett steg tillbaka'),
   recolour: () => L('🎨 Change the colours', '🎨 Исправить цвета', '🎨 Ändra färgerna'),
   next: () => L('Next ▶', 'Дальше ▶', 'Nästa ▶'), rest: () => L('Stop for now', 'Пока хватит', 'Sluta för nu'),
   saved: () => L('Your place is saved.', 'Твоё место сохранено.', 'Din plats är sparad.'),
   reset: () => L('🔄 Hold to reset', '🔄 Держи: сброс', '🔄 Håll: börja om'),
   resetQ: () => L('What shall we do?', 'Что сделаем?', 'Vad ska vi göra?'),
-  differ: () => L('🎨 My cube looks different', '🎨 Мой кубик не такой', '🎨 Min kub ser annorlunda ut'),
   fresh: () => L('✨ New cube', '✨ Новый кубик', '✨ Ny kub'), keep: () => L('← Keep playing', '← Играть дальше', '← Fortsätt spela'),
   mixIt: () => L("Start with a finished cube. First, let's mix it up!", 'Возьми собранный кубик. Сначала перепутаем его!', 'Börja med en färdig kub. Först blandar vi den!'),
   fixIt: () => L("Now let's fix it!", 'А теперь соберём!', 'Nu löser vi den!'),
@@ -184,6 +197,26 @@ const T = {
   win: () => L('You did it! The whole cube is finished!', 'Ура! Весь кубик собран!', 'Du klarade det! Hela kuben är klar!'),
   after: () => L('Now show somebody your cube! Then find something red, something blue and something yellow in your room.', 'Покажи кому-нибудь свой кубик! А потом найди в комнате что-то красное, синее и жёлтое.', 'Visa någon din kub! Hitta sedan något rött, något blått och något gult i rummet.'),
   already: () => L('This cube is already finished!', 'Этот кубик уже собран!', 'Den här kuben är redan klar!'),
+  // showing the cube to the camera
+  scan: () => L('📷 Show me your cube', '📷 Покажи мне кубик', '📷 Visa mig din kub'), again6: () => L('📷 Show me your cube again', '📷 Покажи кубик ещё раз', '📷 Visa mig kuben igen'),
+  sOpen: () => L('Ask a grown-up to allow the camera.', 'Попроси взрослого разрешить камеру.', 'Be en vuxen att tillåta kameran.'),
+  sFirst: () => L('Show me a side! Fill the square.', 'Покажи мне сторону! Заполни квадрат.', 'Visa mig en sida! Fyll rutan.'),
+  sNext: () => L('Got it! Now show me another side.', 'Есть! Теперь покажи другую сторону.', 'Jag har den! Visa mig en annan sida.'),
+  sSeen: () => L("I've seen that one! Show me another.", 'Эту я уже видел! Покажи другую.', 'Den har jag sett! Visa mig en annan.'),
+  sStill: () => L('Hold it still…', 'Держи, не двигай…', 'Håll den stilla…'),
+  sOne: f => L(`Show me the side with the ${colour(f)} middle once more.`, `Покажи ещё раз сторону, где видно ${colour(f)} серединку.`, `Visa mig sidan med den ${colour(f)} mitten en gång till.`),
+  sAll: () => L('I have seen all the sides!', 'Я увидел все стороны!', 'Jag har sett alla sidor!'),
+  sTake: () => L('📸 Take it', '📸 Снять', '📸 Ta bilden'), sClick: () => L('🎨 Click the colours in', '🎨 Отметить цвета', '🎨 Klicka i färgerna'), sSwap: () => L('🔁 Other camera', '🔁 Другая камера', '🔁 Annan kamera'),
+  sMine: () => L('I turn round so you can see every side.', 'Я поворачиваюсь, чтобы ты увидел все стороны.', 'Jag vänder mig så att du ser alla sidor.'),
+  sOther: () => L('Or does it look like this?', 'А может, он такой?', 'Eller ser den ut så här?'),
+  sBad: () => L("Hmm, I didn't see all the colours well.", 'Хм, я не все цвета разглядел.', 'Hmm, jag såg inte alla färger så bra.'),
+  sOnce: () => L('📷 Show it once more', '📷 Показать ещё раз', '📷 Visa den igen'), sRestart: () => L('📷 Show all sides again', '📷 Показать все стороны заново', '📷 Visa alla sidor igen'),
+  sFix: () => L('🎨 A grown-up fixes the colours', '🎨 Взрослый исправит цвета', '🎨 En vuxen rättar färgerna'),
+  sNo: () => L("I can't see anything!", 'Я ничего не вижу!', 'Jag ser ingenting!'),
+  sWhy: e => ({ NotAllowedError: L('Grown-up: the camera is blocked. Allow it with the camera icon in the address bar, then try again.', 'Взрослый: камера заблокирована. Разрешите её значком камеры в адресной строке и попробуйте снова.', 'Vuxen: kameran är blockerad. Tillåt den med kameraikonen i adressfältet och försök igen.'),
+    NotFoundError: L('Grown-up: no camera was found. Is it plugged in?', 'Взрослый: камера не найдена. Она подключена?', 'Vuxen: ingen kamera hittades. Är den inkopplad?'),
+    NotReadableError: L('Grown-up: another program may be using the camera.', 'Взрослый: возможно, камеру использует другая программа.', 'Vuxen: ett annat program kanske använder kameran.') })[e] || L('Grown-up: the camera did not start.', 'Взрослый: камера не запустилась.', 'Vuxen: kameran startade inte.'),
+  retry: () => L('Try again', 'Попробовать снова', 'Försök igen'),
   // lessons
   step: n => L(`STEP ${n} OF 8`, `ШАГ ${n} ИЗ 8`, `STEG ${n} AV 8`), goal: () => L('Goal:', 'Цель:', 'Mål:'),
   go: () => L("Let's go! ▶", 'Поехали! ▶', 'Nu kör vi! ▶'), watch: () => L('🎬 Watch the video', '🎬 Посмотреть видео', '🎬 Se videon'),
@@ -446,8 +479,8 @@ function readSave() {
 }
 
 const show = (id, on) => $(id).classList.toggle('hidden', !on);
-function layout({ stages = false, controls = false, bubble = false, paint = false, ask = false, reset = false, lesson = false }) {
-  show('stages', stages && S.mode !== 'practice'); show('controls', controls); show('bubble', bubble); show('paint', paint); show('ask', ask); show('resetBtn', reset); show('lesson', lesson); show('aim', controls && S.mode !== 'practice');
+function layout({ stages = false, controls = false, bubble = false, paint = false, ask = false, reset = false, lesson = false, scan = false }) {
+  show('stages', stages && S.mode !== 'practice'); show('controls', controls); show('bubble', bubble); show('paint', paint); show('ask', ask); show('resetBtn', reset); show('lesson', lesson); show('scan', scan); document.body.classList.toggle('scanning', scan); S.tour = 0; show('aim', controls && S.mode !== 'practice');
   if (!controls) glowPiece('');
 }
 function bubble(text, face) { $('words').textContent = text; $('swatch').style.display = face ? '' : 'none'; if (face) $('swatch').style.background = HEX[face]; show('bubble', !!text); }
@@ -545,7 +578,7 @@ function checkLook(then) {
 }
 function trouble() {
   S.phase = 'ask'; sayAll([T.fix()]);
-  ask(() => ({ title: T.fix(), text: T.fixHow(), buttons: [[T.back1(), () => { S.phase = 'turn'; oops(); }], [T.recolour(), () => openPaint(S.now), true]] }));
+  ask(() => ({ title: T.fix(), text: T.fixHow(), buttons: [[T.again6(), () => openScan(true)], [T.back1(), () => { S.phase = 'turn'; oops(); }, true], [T.recolour(), () => openPaint(S.now), true]] }));
 }
 
 function party(big) { S.phase = 'party'; S.dance = big ? 6 : 3.2; S.danceLen = S.dance; S.big = big; S.boom = 0; big ? sfx.win() : sfx.stage(); burst(110, buddy.position.x, 1, 9, 3); }
@@ -612,13 +645,13 @@ addEventListener('message', e => {   // finished: close it, so no other videos a
 
 // ---------- ways to start ----------
 function menu() {
-  hush(); S.phase = 'menu'; S.mode = null; S.dance = 0; S.happy = 0; letGo(); S.now = C.SOLVED; paintTiles(S.now); aim('F'); layout({});
+  hush(); stopCam(); S.phase = 'menu'; S.mode = null; S.dance = 0; S.happy = 0; letGo(); S.now = C.SOLVED; paintTiles(S.now); aim('F'); layout({});
   const saved = readSave();
   const go = f => () => { layout({}); f(); };
   bubble(T.hello());
   ask(() => ({ title: 'Cube Buddy', buttons: [
     ...(saved ? [[T.carry(), go(() => { S.level = saved.level || 1; begin(saved.mode, saved.start, saved.plan, saved.i); saved.mode === 'practice' ? showTurn() : lesson(saved.plan[saved.i].stage); })]] : []),
-    [T.mixed(), go(() => openPaint(null)), !!saved], [T.practise(), go(() => practise(1)), true]] }));
+    [T.scan(), go(() => openScan(false)), !!saved], [T.practise(), go(() => practise(1)), true], [T.sClick(), go(() => openPaint(null)), true]] }));
 }
 function practise(level) {
   S.level = level; const mix = C.scramble(level);
@@ -634,12 +667,109 @@ function solveFrom(mode, state, again) {
   }, 60);
 }
 
+// ---------- showing the cube to the camera ----------
+// Six sides in any order, any way up. A side is taken when it has been held still for a moment.
+const Scan = window.CubeScan, CAM = { stream: null, run: 0 }, N = { sides: [], again: false, prev: null, still: 0, last: null, line: null, t: 0 }, PIC = 160, TEST = location.search.includes('test');
+const camVideo = $('scan').querySelector('video'), camPic = Object.assign(document.createElement('canvas'), { width: PIC, height: PIC }), camCtx = camPic.getContext('2d', { willReadFrequently: true });
+$('aimBox').innerHTML = '<i></i>'.repeat(9); $('scanGot').innerHTML = '<span></span>'.repeat(6);
+function stopCam() { CAM.run++; if (CAM.stream) CAM.stream.getTracks().forEach(t => t.stop()); CAM.stream = null; camVideo.srcObject = null; }
+addEventListener('pagehide', stopCam);
+async function openScan(again, keep) {   // again: a cube is already being solved; keep: sides already seen
+  hush(); stopCam(); const run = CAM.run;
+  Object.assign(N, { sides: keep || [], again, prev: null, still: 0, last: null, lastIndex: undefined, line: keep ? null : T.sFirst }); S.phase = 'scan'; letGo(); scanLayout(); bubble(T.sOpen());
+  try {
+    const id = store.get('cb.cam'), size = { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 30 } };
+    if (!navigator.mediaDevices) throw { name: 'none' };
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: id ? { ...size, deviceId: { ideal: id } } : { ...size, facingMode: 'user' } });
+    if (run !== CAM.run || S.phase !== 'scan') { stream.getTracks().forEach(t => t.stop()); return; }
+    CAM.stream = stream; camVideo.srcObject = stream; camVideo.play().catch(() => {});
+    CAM.list = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); if (run !== CAM.run) return;
+    drawScan(); if (N.line) tell(N.line); else { N.line = () => T.sOne(N.want); tell(N.line); }
+  } catch (e) {
+    if (run !== CAM.run) return; stopCam(); S.phase = 'ask'; bubble(''); layout({ ask: true }); sayAll([T.sNo()]);
+    ask(() => ({ title: T.sNo(), text: T.sWhy(e.name), buttons: [[T.retry(), () => openScan(again, keep)], [T.sClick(), () => openPaint(again ? S.now : null), true], [again ? T.keep() : T.home(), scanLeave, true]] }));
+  }
+}
+function scanLeave() { stopCam(); if (N.again) { paintTiles(S.now); showTurn(); } else menu(); }
+function scanLayout() { layout({ scan: true, bubble: true }); drawScan(); }
+const tell = line => { N.line = line; bubble(line()); sayAll([line()]); };
+function drawScan() {   // words, buttons and which sides have been seen; Cubby shows them too
+  const btn = (text, fn, alt) => { const b = document.createElement('button'); b.className = 'bigbtn' + (alt ? ' alt' : ''); b.textContent = text; b.onclick = () => { b.blur(); fn(); }; return b; };
+  $('scan').querySelector('.row').replaceChildren(btn(T.sTake(), () => takeSide(true)), btn(T.sClick(), () => { stopCam(); openPaint(N.again ? S.now : null); }, true),
+    ...(CAM.list && CAM.list.length > 1 ? [btn(T.sSwap(), () => { const now = CAM.stream?.getVideoTracks()[0].getSettings().deviceId, k = CAM.list.findIndex(d => d.deviceId === now); store.set('cb.cam', CAM.list[(k + 1) % CAM.list.length].deviceId); openScan(N.again, N.sides); }, true)] : []),
+    btn(N.again ? T.keep() : T.home(), scanLeave, true));
+  const seen = Scan.names(N.sides), state = [...'?'.repeat(54)];
+  [...$('scanGot').children].forEach((el, i) => { el.classList.toggle('on', !!seen[i]); el.style.background = seen[i] ? HEX[seen[i][4]] : ''; });
+  C.FACES.split('').forEach((f, i) => { state[i * 9 + 4] = '?'; const s = seen.find(x => x[4] === f); if (s) [...s].forEach((c, k) => { state[i * 9 + k] = c; }); });
+  paintTiles(state); if (seen.length) aim(seen[N.lastIndex ?? seen.length - 1]?.[4] || 'F');
+}
+function lookNow() {
+  const w = camVideo.videoWidth, h = camVideo.videoHeight; if (!w || camVideo.readyState < 2) return null;
+  const d = Math.min(w, h * 4 / 3) * 0.75 * 0.78 / Scan.GUIDE;   // the square on screen and a bit round it
+  camCtx.drawImage(camVideo, (w - d) / 2, (h - d) / 2, d, d, 0, 0, PIC, PIC);
+  return Scan.look(camCtx.getImageData(0, 0, PIC, PIC).data, PIC);
+}
+const STILL = 0.8;
+function scanStep(dt) {   // about eight looks a second
+  if (!CAM.stream || S.phase !== 'scan') return;
+  if ((N.t += dt) < 0.12) return; const gone = N.t; N.t = 0;
+  const now = lookNow(); if (!now) return; N.now = now;
+  const box = $('aimBox'), steady = now.cube && N.prev && Scan.far(now.cells, N.prev) < 6; N.prev = now.cube ? now.cells : null;
+  const fresh = !N.last || !now.cube || Scan.far(now.cells, N.last) > 14; if (fresh && N.last) { N.last = null; box.classList.remove('got'); }   // he has moved on from the side just taken
+  box.classList.toggle('seen', now.cube && !N.last);
+  if (now.cube) { const l = Scan.names([...N.sides, now.cells]).length && Scan.names([now.cells])[0]; [...box.children].forEach((el, i) => { el.style.background = HEX[l[Math.floor(i / 3) * 3 + 2 - i % 3]]; }); }   // mirrored, like the picture
+  N.still = steady && !N.last ? N.still + gone : 0; $('still').firstElementChild.style.width = Math.min(100, 100 * N.still / STILL) + '%';
+  if (TEST) testPanel(now);
+  if (N.still >= STILL) takeSide();
+}
+function takeSide(byHand) {
+  const now = byHand ? lookNow() : N.now; if (!now || S.phase !== 'scan') return;
+  const cells = now.cells, k = N.sides.findIndex(s => Scan.sameSide(s, cells)); N.still = 0; N.last = cells; $('aimBox').classList.remove('seen'); $('aimBox').classList.add('got');
+  if (k >= 0) N.sides[k] = cells; else if (N.sides.length < 6) N.sides.push(cells); else return;
+  N.lastIndex = k >= 0 ? k : N.sides.length - 1;   // a side shown twice: the newer look counts
+  drawScan(); S.hop = 0.6;
+  if (N.sides.length === 6) { sfx.piece(); return scanDone(); }
+  if (k >= 0) { tone(440, 0, 0.12, 0.07); tell(T.sSeen); } else { sfx.piece(); burst(18, buddy.position.x, 1.5, 4, 2); tell(T.sNext); }
+}
+function scanDone() {
+  stopCam(); S.phase = 'think'; layout({}); bubble(T.sAll()); N.line = null; const run = CAM.run;
+  setTimeout(() => {
+    if (run !== CAM.run || S.phase !== 'think') return;
+    const out = Scan.fit(N.sides); if (TEST) testResult(out);
+    out.states.length ? confirmScan(out.states, 0) : scanFailed(out);
+  }, 500);
+}
+const keepBtn = () => N.again ? [T.keep(), () => { paintTiles(S.now); showTurn(); }, true] : [T.home(), menu, true];
+function confirmScan(states, i) {
+  S.phase = 'ask'; layout({}); bubble(''); letGo(); paintTiles(states[i]); aim('F'); sayAll([i ? T.sOther() : T.check(), T.sMine()]); S.tour = 3;   // Cubby turns round to show all sides
+  ask(() => ({ title: i ? T.sOther() : T.check(), text: T.sMine(), buttons: [[T.yes(), () => { S.tour = 0; solveFrom('real', states[i], N.again); }],
+    [T.no(), () => i + 1 < Math.min(states.length, 4) ? confirmScan(states, i + 1) : scanWrong(states[0]), true]] }));
+}
+function scanWrong(state) {
+  S.phase = 'ask'; S.tour = 0; sayAll([T.fix()]);
+  ask(() => ({ title: T.fix(), buttons: [[T.sRestart(), () => openScan(N.again)], [T.sFix(), () => openPaint(state, true), true], keepBtn()] }));
+}
+function scanFailed(out) {
+  S.phase = 'ask'; layout({}); bubble(''); paintTiles(out.best); N.want = Scan.names(N.sides)[out.doubt][4]; aim(N.want); sayAll([T.sBad(), T.sOne(N.want)]);
+  ask(() => ({ title: T.sBad(), text: T.sOne(N.want), buttons: [[T.sOnce(), () => openScan(N.again, N.sides.filter((_, i) => i !== out.doubt))], [T.sRestart(), () => openScan(N.again), true], [T.sFix(), () => openPaint(out.best, true), true], keepBtn()] }));
+}
+// ?test in the address: what the camera reads, for tuning
+function testPanel(now) {
+  const el = $('scanTest') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'scanTest' })), g = now.grid, l = Scan.names([now.cells])[0];
+  el.textContent = `looks like a cube: ${now.cube ? 'YES' : 'no'}\nlines ${g.clear}/12 (10+)  rough ${g.rough.toFixed(1)} (<13)  worst ${g.worst.toFixed(1)} (<30)\n${now.cells.map((c, i) => `${l[i]} ${c.join(',')}`.padEnd(15) + (i % 3 === 2 ? '\n' : ' ')).join('')}sides: ${Scan.names(N.sides).join(' ')}`;
+}
+function testResult(out) {
+  const el = $('scanTest'); if (!el) return; const text = JSON.stringify({ sides: N.sides, states: out.states, best: out.best });
+  el.textContent = `possible cubes: ${out.states.length}\n${out.best}\n\nCopy this if a colour is wrong:\n${text}`;
+}
+
 // ---------- a grown-up clicks the colours in ----------
 const ORDER = ['F', 'R', 'B', 'L', 'U', 'D'], PAL = ['D', 'U', 'L', 'R', 'F', 'B'];
 const P = { cells: [], face: 'F', colour: 'D', bad: [], msg: null, back: null };
 const cellAt = (f, k) => C.FACES.indexOf(f) * 9 + k;
-function openPaint(state) {
-  P.cells = state ? [...state] : [...C.SOLVED].map((c, i) => i % 9 === 4 ? c : '?'); P.bad = []; P.msg = null; P.face = 'F'; P.again = !!state;
+function openPaint(state, scanned) {   // scanned: colours read by the camera that need fixing
+  if (state) { const bad = C.check(state.toString()); P.scanBad = scanned && bad ? bad.cells : []; }
+  P.cells = state ? [...state] : [...C.SOLVED].map((c, i) => i % 9 === 4 ? c : '?'); P.bad = scanned ? P.scanBad : []; P.msg = null; P.face = P.bad.length ? C.FACES[Math.floor(P.bad[0] / 9)] : 'F'; P.again = scanned ? N.again : !!state;
   hush(); S.phase = 'paint'; letGo(); layout({ paint: true }); bubble(''); drawPaint();
 }
 function drawPaint() {
@@ -688,7 +818,7 @@ addEventListener('keydown', e => {
     P.colour = PAL[e.key - 1]; setCell(cellAt(P.face, k), P.colour); return;
   }
   if ((e.key === ' ' || e.key === 'Enter') && !(e.target.closest && e.target.closest('button,a'))) {
-    e.preventDefault(); if (!e.repeat) S.phase === 'lesson' ? lessonDone() : pressDone();
+    e.preventDefault(); if (!e.repeat) S.phase === 'scan' ? takeSide(true) : S.phase === 'lesson' ? lessonDone() : pressDone();
   }
 });
 // reset needs a long press, so a stray click can't lose his place
@@ -700,13 +830,13 @@ function resetMenu() {
   if (!['turn', 'ask', 'party', 'finish', 'lesson'].includes(S.phase)) return;
   hush(); S.dance = 0; S.phase = 'ask'; letGo(); paintTiles(S.now); layout({ stages: true }); bubble(''); $('resetBtn').blur();
   const real = S.mode === 'real', i = S.i;
-  ask(() => ({ title: T.resetQ(), buttons: [[T.keep(), () => { S.undo = false; S.lastFace = null; S.i = i; showTurn(); }], ...(real ? [[T.differ(), () => openPaint(S.now), true]] : []), S.mode === 'preview' ? [T.home(), menu, true] : [T.fresh(), () => { store.del('cb.state'); menu(); }, true]] }));
+  ask(() => ({ title: T.resetQ(), buttons: [[T.keep(), () => { S.undo = false; S.lastFace = null; S.i = i; showTurn(); }], ...(real ? [[T.again6(), () => openScan(true), true], [T.recolour(), () => openPaint(S.now), true]] : []), S.mode === 'preview' ? [T.home(), menu, true] : [T.fresh(), () => { store.del('cb.state'); menu(); }, true]] }));
 }
 
 function setLang() {
   document.documentElement.lang = LANG; $('langBtn').textContent = { en: '🇬🇧 EN', ru: '🇷🇺 RU', sv: '🇸🇪 SV' }[LANG];
   $('doneBtn').textContent = T.done(); $('hearBtn').lastElementChild.textContent = T.hear(); $('oopsBtn').lastElementChild.textContent = T.oops(); $('resetBtn').lastElementChild.textContent = T.reset(); $('whyBtn').lastElementChild.textContent = T.why();
-  if (S.phase === 'turn') showTurn(); else if (S.phase === 'paint') drawPaint(); else if (S.phase === 'lesson') drawLesson(); else if (askRedo) { askRedo(); if (S.phase === 'menu') bubble(T.hello()); }
+  if (S.phase === 'turn') showTurn(); else if (S.phase === 'paint') drawPaint(); else if (S.phase === 'lesson') drawLesson(); else if (S.phase === 'scan') { drawScan(); bubble(N.line && CAM.stream ? N.line() : T.sOpen()); } else if (askRedo) { askRedo(); if (S.phase === 'menu') bubble(T.hello()); }
 }
 $('langBtn').onclick = () => { $('langBtn').blur(); hush(); LANG = LANGS[(LANGS.indexOf(LANG) + 1) % 3]; store.set('cb.lang', LANG); setLang(); };
 
@@ -715,10 +845,10 @@ ParentCard.mount({
   goal: 'Following steps in order, looking closely, matching colours, and sticking with a long job. He is not expected to learn how to solve a cube by himself.',
   say: ['Which colour is in the middle?', 'Which way is the arrow going?', 'What are we trying to make now?', 'Does your cube look like Cubby\'s?'],
   focus: 'The middle square. It never moves, so it tells you which side to turn. He looks straight at that side and turns it the way the arrow goes. How he holds the rest of the cube does not matter.',
-  keepGoing: ['Start with Practise: mix with one turn, then fix it. Add turns when it feels easy.', 'Before each step, watch its short video together, then let him tell you what we are trying to make. 💡 brings the lesson back.', 'The videos sometimes hold the cube another way up. The trick is the same.', 'A whole mixed cube is about 95 turns. Stop after any stage: his place is saved.', 'Wrong turn? Press Oops to go back, or hold Reset and change the colours that are different.', 'Swap jobs: he says the colour, you turn.'],
+  keepGoing: ['For the camera: bright, even light from the front, no lamp behind him, fingers on the edges of the cube. The picture is never saved or sent.', 'Start with Practise: mix with one turn, then fix it. Add turns when it feels easy.', 'Before each step, watch its short video together, then let him tell you what we are trying to make. 💡 brings the lesson back.', 'The videos sometimes hold the cube another way up. The trick is the same.', 'A whole mixed cube is about 95 turns. Stop after any stage: his place is saved.', 'Wrong turn? Press Oops to go back, or hold Reset and show the cube to the camera again.', 'Swap jobs: he says the colour, you turn.'],
   offScreen: 'Show somebody the finished cube. Then find something red, something blue and something yellow in the room.',
   words: ['middle', 'side', 'turn', 'same', 'different', 'again', 'flower', 'cross', 'row', 'finished'],
-  actions: [{ label: '👀 Preview without a cube', run() { hush(); clearTimeout(P.timer); solveFrom('preview', C.apply(C.SOLVED, C.scramble(25))); } }],
+  actions: [{ label: '👀 Preview without a cube', run() { hush(); stopCam(); clearTimeout(P.timer); solveFrom('preview', C.apply(C.SOLVED, C.scramble(25))); } }],
   onOpen() { hush(); }, onClose() { if (S.phase === 'turn') sayAll(S.lines); },
 });
 
@@ -746,6 +876,8 @@ function update(dt) {
     S.angle = Math.min(Math.PI / 2, S.angle + dt * 7); setAngle(current(), S.angle);
     if (S.angle >= Math.PI / 2) turnFinished();
   } else if (S.phase === 'lesson') lessonDemo(dt);
+  else if (S.phase === 'scan') scanStep(dt);
+  if (S.tour > 0 && (S.tour -= dt) <= 0) { const f = 'FRBLUD', k = [...f].findIndex(x => view.to === VIEW_Q[x]); aim(f[(k + 1) % 6]); S.tour = 2.6; }
   for (const f of frames) if (f.visible) f.material.opacity = 0.65 + 0.35 * Math.sin(S.t * 5);
   if (tiles[S.pulse]) tiles[S.pulse].scale.setScalar(1);      // the middle to look for gently pulses
   S.pulse = S.phase === 'turn' ? C.FACES.indexOf(current()[0]) * 9 + 4 : -1;
@@ -764,10 +896,10 @@ function update(dt) {
     if (S.big && (S.boom -= dt) < 0) { S.boom = 0.42; burst(45, rand(-5, 5), rand(0, 3.2), 6); tone(rand(500, 1200), 0, 0.25, 0.04); }
     if (S.dance <= 0) { S.dance = 0; const f = S.after; S.after = null; f && f(); }
   }
-  const busy = S.phase === 'ask' || S.phase === 'menu', side = (S.phase === 'paint' || S.phase === 'lesson') && wide ? -2.6 : 0;
+  const busy = S.phase === 'ask' || S.phase === 'menu', side = (S.phase === 'paint' || S.phase === 'lesson') && wide ? -2.6 : S.phase === 'scan' && wide ? 3.1 : 0;
   buddy.position.x += (side - buddy.position.x) * Math.min(1, dt * 6);
   S.lift = (S.lift || 0) + ((S.phase === 'ask' || S.phase === 'lesson' && !wide ? 1.3 : busy ? 0.75 : 0) - (S.lift || 0)) * Math.min(1, dt * 6);
-  const size = S.phase === 'ask' || S.phase === 'lesson' && !wide ? 0.66 : busy ? 0.8 : 1;   // small enough that the panel never hides the cube
+  const size = S.phase === 'scan' ? 0.72 : S.phase === 'ask' || S.phase === 'lesson' && !wide ? 0.66 : busy ? 0.8 : 1;   // small enough that the panel never hides the cube
   S.size = (S.size || 1) + (size - (S.size || 1)) * Math.min(1, dt * 6);
   buddy.scale.setScalar(S.size * (1 + (S.pop > 0 ? 0.025 * Math.sin(Math.PI * S.pop / 0.2) : 0)));
   buddy.position.y = y - 0.3 + S.lift; buddy.rotation.set(0, spin, lean);
@@ -788,7 +920,7 @@ $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 450);
 
 // for testing from the console: __cb.go(5) plays five turns, __cb.step(2) moves time on, __cb.load(state) starts a cube
 window.__cb = {
-  S, lesson, step(s) { for (let i = 0; i < s * 60; i++) update(1 / 60); renderer.render(scene, camera); },
+  S, N, takeSide, lesson, step(s) { for (let i = 0; i < s * 60; i++) update(1 / 60); renderer.render(scene, camera); },
   go(n = 1) { for (let k = 0; k < n && S.phase === 'turn'; k++) { this.step(3); pressDone(); this.step(0.5); } return this.state(); },
   load: s => solveFrom('real', s), practise,
   state: () => ({ phase: S.phase, mode: S.mode, i: S.i, of: S.plan.length, stage: S.plan[S.i]?.stage, move: S.plan[S.i] && current(), now: S.now }),
