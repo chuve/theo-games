@@ -93,8 +93,8 @@
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
 <script src="speak.js"></script>
-<script src="parent-card.js"></script>
-<script src="cube-solver.js"></script>
+<script src="parent-card.js?v=2"></script>
+<script src="cube-solver.js?v=2"></script>
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -155,7 +155,7 @@ const T = {
   carry: () => L('▶ Carry on', '▶ Продолжить', '▶ Fortsätt'),
   mixed: () => L('🎨 My cube is mixed up', '🎨 Мой кубик перепутан', '🎨 Min kub är blandad'),
   practise: () => L('🧩 Practise', '🧩 Тренировка', '🧩 Öva'),
-  pretend: () => L('🖥 On-screen cube', '🖥 Кубик на экране', '🖥 Kub på skärmen'),
+  home: () => L('🏠 Menu', '🏠 Меню', '🏠 Meny'),
   hello: () => L("Hi! I'm Cubby. Let's fix a cube together!", 'Привет! Я Кубби. Давай вместе соберём кубик!', 'Hej! Jag heter Cubby. Nu löser vi en kub tillsammans!'),
   find: f => L(`Find the ${colour(f)} middle.`, `Найди ${colour(f)} серединку.`, `Hitta den ${colour(f)} mitten.`),
   same: () => L('The same side again!', 'Ещё раз ту же сторону!', 'Samma sida igen!'),
@@ -428,7 +428,8 @@ const setAngle = (move, a) => layer.quaternion.setFromAxisAngle(NORMAL[move[0]],
 // ---------- game state ----------
 // phase: menu, paint, turn (waiting for him), finish (his turn completes), party, ask
 const S = { phase: 'menu', mode: null, start: C.SOLVED, plan: [], i: 0, now: C.SOLVED, undo: false, best: 0, since: 0, level: 1, t: 0, demo: 0, angle: 0, dance: 0, big: false, lines: [], lastFace: null };
-const save = () => store.set('cb.state', JSON.stringify({ v: 2, mode: S.mode, start: S.start, plan: S.plan.map(p => [p.move, p.stage, p.group, p.trick ? 1 : 0, p.piece]), i: S.i, level: S.level }));
+// a grown-up's preview never touches the saved cube ('pretend' is the first version's on-screen cube: only read, so it can be finished)
+const save = () => S.mode === 'preview' || store.set('cb.state', JSON.stringify({ v: 2, mode: S.mode, start: S.start, plan: S.plan.map(p => [p.move, p.stage, p.group, p.trick ? 1 : 0, p.piece]), i: S.i, level: S.level }));
 function readSave() {
   try {
     const d = JSON.parse(store.get('cb.state'));
@@ -527,7 +528,7 @@ function turnFinished() {
   S.lastFace = move[0]; S.now = C.apply(S.now, move); letGo(); S.angle = 0; paintTiles(S.now);
   if (S.undo) { S.i--; S.undo = false; S.lastFace = null; save(); return showTurn(); }
   S.i++; S.since++;
-  if (S.i === S.plan.length) { store.del('cb.state'); return finale(); }
+  if (S.i === S.plan.length) { if (S.mode !== 'preview') store.del('cb.state'); return finale(); }
   save(); const next = S.plan[S.i].stage;
   if (next !== stage) return S.mode === 'practice' ? showTurn(T.fixIt()) : stageParty(next - 1, next);
   const ended = S.plan[S.i].group !== S.plan[S.i - 1].group;   // a trick is finished: is another piece home?
@@ -551,7 +552,7 @@ function party(big) { S.phase = 'party'; S.dance = big ? 6 : 3.2; S.danceLen = S
 function stageParty(stage, next) {
   layout({ stages: true, reset: true }); bubble(''); drawStages(stage); party(false); aim('UDDFUUF'[stage - 1]);   // show off what he made
   const line = STAGE_SAY[stage]; sayAll([line()]);
-  S.after = () => { S.phase = 'ask'; ask(() => ({ title: line(), text: T.saved(), buttons: [[T.next(), () => S.mode === 'real' ? checkLook(() => lesson(next)) : lesson(next)], [T.rest(), () => { location.href = 'index.html'; }, true]] })); };
+  S.after = () => { S.phase = 'ask'; ask(() => ({ title: line(), text: S.mode === 'preview' ? '' : T.saved(), buttons: [[T.next(), () => S.mode === 'real' ? checkLook(() => lesson(next)) : lesson(next)], S.mode === 'preview' ? [T.home(), menu, true] : [T.rest(), () => { location.href = 'index.html'; }, true]] })); };
 }
 function finale() {
   const practice = S.mode === 'practice', line = practice ? T.praDone : T.win;
@@ -559,7 +560,7 @@ function finale() {
   S.after = () => {
     S.phase = 'ask';
     ask(() => practice
-      ? { title: line(), buttons: [[T.harder(S.level + 1), () => practise(S.level + 1)], [T.again(), () => practise(S.level), true], [L('🏠 Menu', '🏠 Меню', '🏠 Meny'), menu, true]] }
+      ? { title: line(), buttons: [[T.harder(S.level + 1), () => practise(S.level + 1)], [T.again(), () => practise(S.level), true], [T.home(), menu, true]] }
       : { title: line(), text: T.after(), buttons: [[T.fresh(), menu], [T.rest(), () => { location.href = 'index.html'; }, true]] });
   };
 }
@@ -617,8 +618,7 @@ function menu() {
   bubble(T.hello());
   ask(() => ({ title: 'Cube Buddy', buttons: [
     ...(saved ? [[T.carry(), go(() => { S.level = saved.level || 1; begin(saved.mode, saved.start, saved.plan, saved.i); saved.mode === 'practice' ? showTurn() : lesson(saved.plan[saved.i].stage); })]] : []),
-    [T.mixed(), go(() => openPaint(null)), !!saved], [T.practise(), go(() => practise(1)), true],
-    [T.pretend(), go(() => solveFrom('pretend', C.apply(C.SOLVED, C.scramble(25)))), true]] }));
+    [T.mixed(), go(() => openPaint(null)), !!saved], [T.practise(), go(() => practise(1)), true]] }));
 }
 function practise(level) {
   S.level = level; const mix = C.scramble(level);
@@ -700,7 +700,7 @@ function resetMenu() {
   if (!['turn', 'ask', 'party', 'finish', 'lesson'].includes(S.phase)) return;
   hush(); S.dance = 0; S.phase = 'ask'; letGo(); paintTiles(S.now); layout({ stages: true }); bubble(''); $('resetBtn').blur();
   const real = S.mode === 'real', i = S.i;
-  ask(() => ({ title: T.resetQ(), buttons: [[T.keep(), () => { S.undo = false; S.lastFace = null; S.i = i; showTurn(); }], ...(real ? [[T.differ(), () => openPaint(S.now), true]] : []), [T.fresh(), () => { store.del('cb.state'); menu(); }, true]] }));
+  ask(() => ({ title: T.resetQ(), buttons: [[T.keep(), () => { S.undo = false; S.lastFace = null; S.i = i; showTurn(); }], ...(real ? [[T.differ(), () => openPaint(S.now), true]] : []), S.mode === 'preview' ? [T.home(), menu, true] : [T.fresh(), () => { store.del('cb.state'); menu(); }, true]] }));
 }
 
 function setLang() {
@@ -718,6 +718,7 @@ ParentCard.mount({
   keepGoing: ['Start with Practise: mix with one turn, then fix it. Add turns when it feels easy.', 'Before each step, watch its short video together, then let him tell you what we are trying to make. 💡 brings the lesson back.', 'The videos sometimes hold the cube another way up. The trick is the same.', 'A whole mixed cube is about 95 turns. Stop after any stage: his place is saved.', 'Wrong turn? Press Oops to go back, or hold Reset and change the colours that are different.', 'Swap jobs: he says the colour, you turn.'],
   offScreen: 'Show somebody the finished cube. Then find something red, something blue and something yellow in the room.',
   words: ['middle', 'side', 'turn', 'same', 'different', 'again', 'flower', 'cross', 'row', 'finished'],
+  actions: [{ label: '👀 Preview without a cube', run() { hush(); clearTimeout(P.timer); solveFrom('preview', C.apply(C.SOLVED, C.scramble(25))); } }],
   onOpen() { hush(); }, onClose() { if (S.phase === 'turn') sayAll(S.lines); },
 });
 

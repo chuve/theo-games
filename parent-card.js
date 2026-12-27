@@ -5,6 +5,7 @@
  *     container,            // element to put the 👪 button in (default: fixed top-right)
  *     title, goal, focus, offScreen,                 // strings
  *     say: [], keepGoing: [], words: [],             // string lists
+ *     actions: [{ label, run }],                     // optional extra buttons; the card closes first
  *     onOpen(), onClose(),  // e.g. pause / resume the game
  *   })
  *   ParentCard.isOpen()
@@ -34,6 +35,8 @@
   .pc-words{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
   .pc-words span{background:#eef2ff;color:#3730a3;border-radius:999px;padding:2px 10px;font-size:14px}
   .pc-habits{margin-top:16px;padding-top:12px;border-top:1px solid #e7e3d8;color:#5b6075;font-size:14px}
+  .pc-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  .pc-actions button{font:600 15px system-ui,sans-serif;padding:9px 18px;border-radius:999px;border:2px solid #262a3a;background:transparent;color:#262a3a;cursor:pointer}
   .pc-close{display:block;margin:18px auto 0;font:600 16px system-ui,sans-serif;padding:10px 26px;border-radius:999px;
     border:0;background:#262a3a;color:#fff;cursor:pointer}
   `;
@@ -79,14 +82,17 @@
         <h3>Words</h3><div class="pc-words">${(c.words || []).map(w => `<span>${esc(w)}</span>`).join('')}</div>
         <div class="pc-habits"><b>Always:</b> let him hold the mouse · ask before showing · wait 5 seconds ·
           describe, don't judge · wrong guesses are the fun part · stop while it's still fun.</div>
+        ${c.actions ? `<div class="pc-actions">${c.actions.map(a => `<button>${esc(a.label)}</button>`).join('')}</div>` : ''}
         <button class="pc-close">Back to the game</button>
       </div>`;
     overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
     overlay.querySelector('.pc-close').addEventListener('click', close);
+    overlay.querySelectorAll('.pc-actions button').forEach((b, i) => b.addEventListener('click', () => { b.blur(); close(); c.actions[i].run(); }));
     overlay.addEventListener('pointerdown', e => e.stopPropagation());
     document.body.appendChild(overlay);
 
     addEventListener('keydown', e => {
+      if (e.key !== 'Escape' && e.target.closest && e.target.closest('.pc-actions')) return;   // Enter presses that button
       if (overlay.classList.contains('open') && (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ')) {
         e.preventDefault(); e.stopImmediatePropagation(); close();
       }
